@@ -195,7 +195,9 @@ on the free plan). Publish by hand with the same `eas update` command when a shi
 skipped or failed. JS-only changes go out as an OTA update to the `preview` channel, for the
 preview build with the same native fingerprint.
 A native change starts a new preview build instead (iOS simulator, one EAS build credit),
-which has to be installed by hand; the old build gets no more updates. The fingerprint skips
+which has to be installed by hand; the old build gets no more updates.
+The `preview-device` profile is the same build for Leo's iPhone (ad hoc, on the same channel); after a
+native change, build it again on the Mac (`eas build --local`). The fingerprint skips
 `extra` (`fingerprint.config.js`), so keep native settings out of it.
 
 `main` has a ruleset ("main: human gate"): changes land only through a PR approved by a code
