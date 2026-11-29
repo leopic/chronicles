@@ -3,7 +3,15 @@ import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
 import * as syncService from '@/services/syncService';
 import { seedDatabase } from '../../../test/database';
-import { launchApp, pressHeaderButton } from '../../../test/screen';
+import { getTestDatabase } from '../../../test/expoSqliteNode';
+import { router } from 'expo-router';
+import { findNativeHeader, launchApp, pressHeaderButton } from '../../../test/screen';
+
+// Flipped per test: the phone layout is the default.
+let mockIsTablet = false;
+jest.mock('@/utils/tablet', () => ({
+  useTabletLayout: () => ({ isTablet: mockIsTablet, sidebarWidth: 360 }),
+}));
 
 beforeAll(seedDatabase);
 
@@ -15,6 +23,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  mockIsTablet = false;
   jest.restoreAllMocks();
   await syncService.setStoredUsername('e2e-seed');
 });
@@ -22,7 +31,7 @@ afterEach(async () => {
 async function openSettings() {
   await launchApp();
   await pressHeaderButton('Open settings');
-  await screen.findByText('Settings');
+  await screen.findByText('Account');
 }
 
 it('shows the account, sync, about and data sections', async () => {
@@ -76,8 +85,62 @@ it('leaves the username alone when the edit is cancelled', async () => {
   expect(syncService.syncConcertData).not.toHaveBeenCalled();
 });
 
-it('goes back to the dashboard from the header', async () => {
+// On a phone, the native large title and the bar's back button, like the Dashboard.
+it('has the native title and back button on a phone', async () => {
   await openSettings();
+
+  expect(findNativeHeader('Settings')?.props).toMatchObject({
+    largeTitle: true,
+    hidden: false,
+    hideBackButton: false,
+  });
+  expect(screen.queryByLabelText('Go back')).not.toBeOnTheScreen();
+  // The sections start below the title, which collapses as they scroll.
+  expect(screen.getByTestId('settings-scroll')).toHaveProp(
+    'contentInsetAdjustmentBehavior',
+    'automatic',
+  );
+});
+
+// Header options outlive the branch that set them: an iPad window that grows past the phone
+// width must hide the native bar, or it sits above the iPad's own header.
+it('hides the native bar when the window grows to the iPad layout', async () => {
+  await openSettings();
+  mockIsTablet = true;
+  // Any change renders the screen again.
+  await fireEvent.press(screen.getByText('Change'));
+
+  expect(findNativeHeader('Settings')?.props.hidden).toBe(true);
+  expect(screen.getByLabelText('Go back')).toBeOnTheScreen();
+});
+
+// The back button reads the Dashboard's title, also when its empty state hides the bar: the
+// phone's loading branch set it, and options outlive the branch that set them.
+it('gives the back button the Dashboard title from the empty state', async () => {
+  const db = getTestDatabase();
+  db.exec('PRAGMA foreign_keys = OFF');
+  db.exec('DELETE FROM setlists');
+  db.exec('PRAGMA foreign_keys = ON');
+  try {
+    await launchApp();
+    expect(await screen.findByText('Your chronicle starts here')).toBeOnTheScreen();
+    expect(findNativeHeader('Chronicles')?.props.hidden).toBe(true);
+  } finally {
+    await seedDatabase();
+  }
+});
+
+// The iPad keeps its own header, as its Dashboard does.
+it('goes back to the dashboard from its own header on the iPad', async () => {
+  mockIsTablet = true;
+  await launchApp();
+  await act(async () => router.push('/(home)/settings'));
+  await screen.findByText('Account');
+  expect(findNativeHeader('Settings')).toBeUndefined();
+  expect(screen.getByText('Settings')).toBeOnTheScreen();
+  expect(
+    screen.getByTestId('settings-scroll').props.contentInsetAdjustmentBehavior,
+  ).toBeUndefined();
 
   await fireEvent.press(screen.getByLabelText('Go back'));
 
