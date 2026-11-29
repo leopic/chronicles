@@ -83,9 +83,10 @@ it('venues → continents → continent detail → back chain', async () => {
   await fireEvent.press(continents.getByTestId('continent-Europe'));
   expect(screen).toHaveSegments(['(tabs)', '(venues)', 'continent-detail']);
 
-  // Continent detail has no screen testID; its back button is the topmost one.
-  const backButtons = await screen.findAllByTestId('back-button');
-  await fireEvent.press(backButtons[backButtons.length - 1]);
+  // On a phone it has the native large title and back button, like the list it opens from.
+  await findScreen('continent-detail-screen');
+  expect(findNativeHeader('Europe')?.props).toMatchObject({ largeTitle: true, hidden: false });
+  await goBackThroughNativeBar('continent-detail-screen');
   await goBackThroughNativeBar('continents-screen');
   expect(screen).toHaveSegments(['(tabs)', '(venues)']);
 });
