@@ -61,6 +61,7 @@ function groupConcertsByYear(concertsToGroup: ConcertWithDetails[]): YearGroup[]
 }
 
 // The groups of the picked year (all when null), keeping only the concerts that match the search.
+// A group's count is then its matches, like the list shows.
 function filterYearGroups(yearGroups: YearGroup[], year: string | null, searchQuery: string) {
   const groups = year ? yearGroups.filter((g) => g.year === year) : yearGroups;
   if (!searchQuery.trim()) return groups;
@@ -73,7 +74,7 @@ function filterYearGroups(yearGroups: YearGroup[], year: string | null, searchQu
         (c.cityName && c.cityName.toLowerCase().includes(q)) ||
         (c.countryName && c.countryName.toLowerCase().includes(q)),
     );
-    return concerts.length > 0 ? [{ ...group, concerts }] : [];
+    return concerts.length > 0 ? [{ ...group, concerts, totalConcerts: concerts.length }] : [];
   });
 }
 
@@ -209,11 +210,12 @@ export default function ConcertsScreen() {
   // year menu agree.
   const pickedYear = yearGroups.find((g) => g.year === yearFilter);
   const activeYear = pickedYear?.year ?? null;
-  const listData = toListData(filterYearGroups(yearGroups, activeYear, searchQuery), sortOption);
+  const shownGroups = filterYearGroups(yearGroups, activeYear, searchQuery);
+  const listData = toListData(shownGroups, sortOption);
 
-  const totalConcerts = yearGroups.reduce((sum, g) => sum + g.totalConcerts, 0);
-  // The subtitle counts the picked year's shows (search aside, like the total), and names the year.
-  const subtitleCount = pickedYear?.totalConcerts ?? totalConcerts;
+  // The subtitle counts the shows the list shows (the picked year's, the search's), and names
+  // the year.
+  const subtitleCount = shownGroups.reduce((sum, g) => sum + g.totalConcerts, 0);
 
   const handleSelectYear = (year: string | null) => {
     setYearFilter(year);

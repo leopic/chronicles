@@ -23,7 +23,6 @@ import type { GeoStats, VenueWithStats } from './types';
 
 type Props = {
   styles: VenueStyles;
-  venueCount: number;
   filteredVenues: VenueWithStats[];
   geoStats: GeoStats | null;
   searchQuery: string;
@@ -41,7 +40,6 @@ type Props = {
 
 export default function VenueListPane({
   styles,
-  venueCount,
   filteredVenues,
   geoStats,
   searchQuery,
@@ -55,12 +53,14 @@ export default function VenueListPane({
   underLargeTitle = false,
 }: Props) {
   const { t } = useTranslation();
+  // Counts the venues the list shows, so a search counts its matches.
+  const count = filteredVenues.length;
   const subtitle =
     sortOption === 'top'
-      ? t('venues.subtitleSorted', { count: venueCount })
+      ? t('venues.subtitleSorted', { count })
       : sortOption === 'recent'
-        ? t('venues.subtitleRecent', { count: venueCount })
-        : t('venues.subtitle', { count: venueCount });
+        ? t('venues.subtitleRecent', { count })
+        : t('venues.subtitle', { count });
 
   // Search and sort sit above the list (under a large title, at its top), so new results start
   // at the top, not where the old ones were.

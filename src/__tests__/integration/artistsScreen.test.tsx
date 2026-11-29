@@ -110,6 +110,14 @@ describe('with the fixture', () => {
     expect(artists.queryByTestId('artist-artist-1')).not.toBeOnTheScreen();
   });
 
+  it('counts the artists the search leaves', async () => {
+    const artists = await openArtists();
+    await typeInHeaderSearch('Search artists...', 'strokes');
+    expect(await artists.findByText('1 artist')).toBeOnTheScreen();
+    await pickSort('Most Concerts');
+    expect(await artists.findByText('1 artist (sorted by concert count)')).toBeOnTheScreen();
+  });
+
   it('shows every artist again when the search is cancelled', async () => {
     const artists = await openArtists();
     await typeInHeaderSearch('Search artists...', 'strokes');
