@@ -1,4 +1,4 @@
-import { Modal, Pressable, View, Text, StyleSheet } from 'react-native';
+import { Pressable, View, Text, StyleSheet } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Icon } from '@/components/ui';
 import { useChronicleColors } from '@/utils/colors';
@@ -7,12 +7,13 @@ import { toOrdinal } from '@/utils/ordinal';
 import type { ConcertRecognitionFacts } from '@/database/factQueries';
 import { buildRecognitionChips } from './recognitionChips';
 import { Space } from '@/utils/spacing';
-import { Corner, Radius } from '@/utils/radius';
+import { Corner } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { IconSize } from '@/utils/iconSize';
 
+// The content of the recognition sheet; RecognitionSheetScreen presents it as a native form
+// sheet, which draws the grabber and the background.
 interface Props {
-  visible: boolean;
   onClose: () => void;
   artistName: string;
   currentCityName?: string | null;
@@ -22,7 +23,6 @@ interface Props {
 }
 
 export default function RecognitionSheet({
-  visible,
   onClose,
   artistName,
   currentCityName,
@@ -35,29 +35,11 @@ export default function RecognitionSheet({
   const accent = isLandmark ? colors.gold : colors.accent;
 
   const styles = StyleSheet.create({
-    overlay: {
-      flex: 1,
-      justifyContent: 'flex-end',
-      backgroundColor: 'rgba(0,0,0,0.55)',
-    },
     sheet: {
-      backgroundColor: colors.surface,
-      borderTopLeftRadius: Radius.lg,
-      borderTopRightRadius: Radius.lg,
-      borderCurve: 'continuous',
-      borderTopWidth: 1,
-      borderColor: colors.border,
       paddingHorizontal: Space.s20,
-      paddingTop: Space.s12,
-      paddingBottom: Space.s32,
-    },
-    grip: {
-      alignSelf: 'center',
-      width: 36,
-      height: 4,
-      borderRadius: Radius.full,
-      backgroundColor: colors.borderLight,
-      marginBottom: Space.s16,
+      // Room for the native grabber above the hero.
+      paddingTop: Space.s32,
+      paddingBottom: Space.s16,
     },
     hero: {
       alignItems: 'center',
@@ -121,57 +103,51 @@ export default function RecognitionSheet({
   });
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.overlay} onPress={onClose} accessibilityLabel={t('common.close')}>
-        <Pressable testID="recognition-sheet" style={styles.sheet} onPress={() => {}}>
-          <View style={styles.grip} />
+    <View testID="recognition-sheet" style={styles.sheet}>
+      <View style={styles.hero}>
+        <View style={styles.heroIcon}>
+          <Icon
+            sf={isLandmark ? 'trophy.fill' : 'music.note'}
+            md={isLandmark ? 'trophy' : 'musical-notes'}
+            size={IconSize.title1}
+            color={accent}
+          />
+        </View>
+        <Text style={styles.heroCount}>
+          {t('recognition.ordinalShow', {
+            ordinal: toOrdinal(facts.ordinalForArtist),
+            artist: artistName,
+          })}
+        </Text>
+        <Text style={styles.heroLabel}>{heroLabel}</Text>
+      </View>
 
-          <View style={styles.hero}>
-            <View style={styles.heroIcon}>
+      <View style={styles.grid}>
+        {chips.map((chip) => (
+          // Chip text is unique: each chip kind has its own template and values.
+          <View key={chip.text} style={styles.chip}>
+            <View style={styles.chipIcon}>
               <Icon
-                sf={isLandmark ? 'trophy.fill' : 'music.note'}
-                md={isLandmark ? 'trophy' : 'musical-notes'}
-                size={IconSize.title1}
-                color={accent}
+                sf={chip.icon.sf}
+                md={chip.icon.md}
+                size={IconSize.subheadline}
+                color={colors.textMuted}
               />
             </View>
-            <Text style={styles.heroCount}>
-              {t('recognition.ordinalShow', {
-                ordinal: toOrdinal(facts.ordinalForArtist),
-                artist: artistName,
-              })}
-            </Text>
-            <Text style={styles.heroLabel}>{heroLabel}</Text>
+            <Text style={styles.chipText}>{chip.text}</Text>
           </View>
+        ))}
+      </View>
 
-          <View style={styles.grid}>
-            {chips.map((chip) => (
-              // Chip text is unique: each chip kind has its own template and values.
-              <View key={chip.text} style={styles.chip}>
-                <View style={styles.chipIcon}>
-                  <Icon
-                    sf={chip.icon.sf}
-                    md={chip.icon.md}
-                    size={IconSize.subheadline}
-                    color={colors.textMuted}
-                  />
-                </View>
-                <Text style={styles.chipText}>{chip.text}</Text>
-              </View>
-            ))}
-          </View>
-
-          <Pressable
-            testID="recognition-done-button"
-            style={styles.doneButton}
-            onPress={onClose}
-            accessibilityRole="button"
-            accessibilityLabel={t('common.close')}
-          >
-            <Text style={styles.doneText}>{t('recognition.done')}</Text>
-          </Pressable>
-        </Pressable>
+      <Pressable
+        testID="recognition-done-button"
+        style={styles.doneButton}
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel={t('common.close')}
+      >
+        <Text style={styles.doneText}>{t('recognition.done')}</Text>
       </Pressable>
-    </Modal>
+    </View>
   );
 }
