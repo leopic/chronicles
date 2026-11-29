@@ -60,7 +60,7 @@ describe.each([
   });
 
   it('shows the title while the list loads', async () => {
-    const loading = jest.spyOn(dbOperations, load).mockReturnValue(new Promise(() => {}));
+    const loading = jest.spyOn(dbOperations, load).mockReturnValue(new Promise<never>(() => {}));
     try {
       await open();
 
