@@ -239,6 +239,12 @@ export async function typeInHeaderSearch(placeholder: string, text: string) {
   await act(async () => change({ nativeEvent: { text } }));
 }
 
+/** Taps into the native search bar, which then takes over the bar. */
+export async function focusHeaderSearch(placeholder: string) {
+  const bar = await waitForHeaderSearchBar(placeholder);
+  await act(async () => (bar.props.onSearchFocus as () => void)());
+}
+
 /** Taps Cancel next to the native search bar. */
 export async function cancelHeaderSearch(placeholder: string) {
   const bar = await waitForHeaderSearchBar(placeholder);

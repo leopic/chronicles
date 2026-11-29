@@ -63,13 +63,15 @@ export default function VenueListPane({
         : t('venues.subtitle', { count });
 
   // Search and sort sit above the list (under a large title, at its top), so new results start
-  // at the top, not where the old ones were.
+  // at the top, not where the old ones were. The search in the native bar does it once, as it
+  // opens (see HeaderSearchBar).
   const listRef = useRef<LegendListRef>(null);
   const listTop = useListTop(listRef);
   const handleSortChange = (option: SortOption) => {
     onSortChange(option);
     scrollListToTop(listRef.current, listTop.top.current);
   };
+  // The search field in the list (iPad, Android).
   const handleSearchChange = (query: string) => {
     onSearchChange(query);
     scrollListToTop(listRef.current, listTop.top.current);
@@ -101,7 +103,8 @@ export default function VenueListPane({
       {searchInHeader(underLargeTitle) && (
         <HeaderSearchBar
           placeholder={t('venues.searchPlaceholder')}
-          onChangeText={handleSearchChange}
+          onChangeText={onSearchChange}
+          onFocus={() => scrollListToTop(listRef.current, listTop.top.current)}
         />
       )}
       {!underLargeTitle && (

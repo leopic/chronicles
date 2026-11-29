@@ -1,6 +1,14 @@
 import { Stack } from 'expo-router';
 
-type Props = { placeholder: string; onChangeText: (text: string) => void };
+type Props = {
+  placeholder: string;
+  onChangeText: (text: string) => void;
+  // Scroll the list to its top here, once, not on each change: iOS then moves the list up
+  // under the search field as the field takes over the bar. A scroll on each letter pins the
+  // list under the large title the search hid, which left a gap above the results.
+  // (None while the screen loads: there is no list yet.)
+  onFocus?: () => void;
+};
 
 /**
  * The search field in the native bar under a large title (see searchInHeader). Render it in the
@@ -9,7 +17,7 @@ type Props = { placeholder: string; onChangeText: (text: string) => void };
  * the list is pulled down. Stack.SearchBar also sets headerShown, so keep it out of branches
  * that hide the header.
  */
-export default function HeaderSearchBar({ placeholder, onChangeText }: Props) {
+export default function HeaderSearchBar({ placeholder, onChangeText, onFocus }: Props) {
   return (
     <Stack.SearchBar
       placeholder={placeholder}
@@ -17,6 +25,7 @@ export default function HeaderSearchBar({ placeholder, onChangeText }: Props) {
       hideWhenScrolling={false}
       onChangeText={(event) => onChangeText(event.nativeEvent.text)}
       onCancelButtonPress={() => onChangeText('')}
+      onFocus={onFocus}
     />
   );
 }
