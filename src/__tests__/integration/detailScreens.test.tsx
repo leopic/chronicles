@@ -1,9 +1,9 @@
 import { StyleSheet, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { act, fireEvent, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import { findScreen, launchApp, openTab } from '../../../test/screen';
+import { findNativeHeader, findScreen, launchApp, openTab } from '../../../test/screen';
 
 beforeAll(async () => {
   await seedDatabase();
@@ -103,7 +103,8 @@ it('shows city coordinates and the country flag', async () => {
   await act(async () =>
     router.navigate({ pathname: '/(venues)/country-detail', params: { country: 'Germany' } }),
   );
-  expect(await screen.findByText('🇩🇪 Germany')).toBeOnTheScreen();
+  // On a phone the name and flag are the native large title.
+  await waitFor(() => expect(findNativeHeader('🇩🇪 Germany')).toBeDefined());
 });
 
 it('shows "Setlist not found" in the middle of the screen', async () => {

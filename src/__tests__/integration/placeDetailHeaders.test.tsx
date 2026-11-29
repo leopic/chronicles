@@ -16,55 +16,73 @@ afterEach(() => {
   mockIsTablet = false;
 });
 
-async function openContinent() {
-  await launchApp();
-  await act(async () => router.push('/(venues)/continent-detail?continentName=Europe'));
-}
-
 // A place screen has the native large title and back button on a phone, like the list it opens
 // from. Without them, a swipe back brought the list's bar (and its search field) in at once,
 // over the screen that was still leaving.
-describe('continent detail', () => {
-  it('has the native large title and back button on a phone', async () => {
-    await openContinent();
-    const detail = await findScreen('continent-detail-screen');
+describe.each([
+  {
+    place: 'continent detail',
+    href: '/(venues)/continent-detail?continentName=Europe',
+    testID: 'continent-detail-screen',
+    // Seed: Germany and the United Kingdom.
+    title: 'Europe',
+    loadingTitle: 'Europe',
+    subtitle: '2 countries',
+    load: 'getCountriesWithStats',
+  },
+  {
+    place: 'country detail',
+    href: '/(venues)/country-detail?country=Germany',
+    testID: 'country-detail-screen',
+    // The flag joins the title once the cities, which hold the country code, have loaded.
+    title: '🇩🇪 Germany',
+    loadingTitle: 'Germany',
+    subtitle: '1 city',
+    load: 'getCitiesWithStats',
+  },
+] as const)('$place', ({ href, testID, title, loadingTitle, subtitle, load }) => {
+  async function open() {
+    await launchApp();
+    await act(async () => router.push(href));
+  }
 
-    expect(findNativeHeader('Europe')?.props).toMatchObject({
+  it('has the native large title and back button on a phone', async () => {
+    await open();
+    const detail = await findScreen(testID);
+
+    expect(findNativeHeader(title)?.props).toMatchObject({
       largeTitle: true,
       hidden: false,
       hideBackButton: false,
     });
     expect(detail.queryByTestId('back-button')).not.toBeOnTheScreen();
-    // Seed: Germany and the United Kingdom.
-    expect(detail.getByText('2 countries')).toBeOnTheScreen();
+    expect(detail.getByText(subtitle)).toBeOnTheScreen();
   });
 
-  it('shows the title while the countries load', async () => {
-    const load = jest
-      .spyOn(dbOperations, 'getCountriesWithStats')
-      .mockReturnValue(new Promise(() => {}));
+  it('shows the title while the list loads', async () => {
+    const loading = jest.spyOn(dbOperations, load).mockReturnValue(new Promise<never>(() => {}));
     try {
-      await openContinent();
+      await open();
 
       await waitFor(() =>
-        expect(findNativeHeader('Europe')?.props).toMatchObject({
+        expect(findNativeHeader(loadingTitle)?.props).toMatchObject({
           largeTitle: true,
           hidden: false,
         }),
       );
-      expect(screen.queryByTestId('continent-detail-screen')).not.toBeOnTheScreen();
+      expect(screen.queryByTestId(testID)).not.toBeOnTheScreen();
     } finally {
-      load.mockRestore();
+      loading.mockRestore();
     }
   });
 
   it('keeps its own header on the iPad', async () => {
     mockIsTablet = true;
-    await openContinent();
-    const detail = await findScreen('continent-detail-screen');
+    await open();
+    const detail = await findScreen(testID);
 
-    expect(findNativeHeader('Europe')).toBeUndefined();
+    expect(findNativeHeader(title)).toBeUndefined();
     expect(detail.getByTestId('back-button')).toBeOnTheScreen();
-    expect(detail.getByText('Europe')).toBeOnTheScreen();
+    expect(detail.getByText(title)).toBeOnTheScreen();
   });
 });
