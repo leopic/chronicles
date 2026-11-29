@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { act, screen, waitFor } from 'expo-router/testing-library';
+import { act, screen, waitFor, within } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
 import { findNativeHeader, findScreen, launchApp } from '../../../test/screen';
@@ -39,6 +39,16 @@ describe.each([
     loadingTitle: 'Germany',
     subtitle: '1 city',
     load: 'getCitiesWithStats',
+  },
+  {
+    place: 'city detail',
+    href: '/(venues)/city-detail?city=Berlin&country=Germany',
+    testID: 'city-detail-screen',
+    // Seed: Columbiahalle and Astra.
+    title: 'Berlin',
+    loadingTitle: 'Berlin',
+    subtitle: 'Germany · 2 venues',
+    load: 'getVenuesWithStats',
   },
 ] as const)('$place', ({ href, testID, title, loadingTitle, subtitle, load }) => {
   async function open() {
@@ -84,5 +94,36 @@ describe.each([
     expect(findNativeHeader(title)).toBeUndefined();
     expect(detail.getByTestId('back-button')).toBeOnTheScreen();
     expect(detail.getByText(title)).toBeOnTheScreen();
+  });
+});
+
+// The city's details (country, venue count, coordinates) sit under the phone's native title at
+// the top of the list, which starts below the title; the iPad keeps them in its header.
+describe('city details', () => {
+  const href = '/(venues)/city-detail?city=Berlin&country=Germany';
+
+  it('are at the top of the list on a phone', async () => {
+    await launchApp();
+    await act(async () => router.push(href));
+    const list = within((await findScreen('city-detail-screen')).getByTestId('city-venues-scroll'));
+
+    expect(list.getByText('Germany · 2 venues')).toBeOnTheScreen();
+    expect(list.getByText(/°N/)).toBeOnTheScreen();
+    expect(screen.getByTestId('city-venues-scroll')).toHaveProp(
+      'contentInsetAdjustmentBehavior',
+      'automatic',
+    );
+  });
+
+  it('are in the header on the iPad', async () => {
+    mockIsTablet = true;
+    await launchApp();
+    await act(async () => router.push(href));
+    const detail = await findScreen('city-detail-screen');
+    const list = within(detail.getByTestId('city-venues-scroll'));
+
+    expect(detail.getByText('Germany · 2 venues')).toBeOnTheScreen();
+    expect(detail.getByText(/°N/)).toBeOnTheScreen();
+    expect(list.queryByText('Germany · 2 venues')).not.toBeOnTheScreen();
   });
 });
