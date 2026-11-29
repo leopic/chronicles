@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { waitFor } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
@@ -66,6 +67,29 @@ describe.each(tabs)('$tab loading', ({ tab, label, title, load, search }) => {
     expect(headerSearchBar(search)).toBeDefined();
   });
 
+  // On a phone the order is a Sort By menu in the native bar, so pills would go away on load.
+  it('has no sort pills on a phone', async () => {
+    mockIsTablet = false;
+    await launchApp();
+    await openTab(`(${tab})`);
+    await waitFor(() => expect(inTab(label, 'loading-skeleton-scroll')).toHaveLength(1));
+    expect(inTab(label, 'loading-skeleton-sort')).toHaveLength(0);
+  });
+
+  // Android has no native menu, so its list keeps the pills (see sortMenuInHeader).
+  it('keeps its sort pills on Android', async () => {
+    mockIsTablet = false;
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await launchApp();
+      await openTab(`(${tab})`);
+      await waitFor(() => expect(inTab(label, 'loading-skeleton-scroll')).toHaveLength(1));
+      expect(inTab(label, 'loading-skeleton-sort')).toHaveLength(1);
+    } finally {
+      platform.restore();
+    }
+  });
+
   it('keeps its own header on iPad', async () => {
     mockIsTablet = true;
     await launchApp();
@@ -73,5 +97,6 @@ describe.each(tabs)('$tab loading', ({ tab, label, title, load, search }) => {
     await waitFor(() => expect(inTab(label, 'loading-skeleton')).toHaveLength(1));
     expect(inTab(label, 'loading-skeleton-scroll')).toHaveLength(0);
     expect(findNativeHeader(title)).toBeUndefined();
+    expect(inTab(label, 'loading-skeleton-sort')).toHaveLength(1);
   });
 });

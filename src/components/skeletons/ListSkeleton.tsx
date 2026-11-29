@@ -2,6 +2,7 @@ import {} from 'react';
 import { ScrollView, View, StyleSheet } from 'react-native';
 import { geoMenuInHeader } from '@/components/venues/geoMenuInHeader';
 import { searchInHeader } from '@/utils/searchInHeader';
+import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SkeletonBox from '@/components/SkeletonBox';
 import { useChronicleColors } from '@/utils/colors';
@@ -25,7 +26,8 @@ interface Props {
 }
 
 export default function ListSkeleton({ cardCount = 5, variant, underLargeTitle = false }: Props) {
-  const showSortBar = !!variant;
+  // On an iPhone the real order is a Sort By menu in the native bar, with no pills.
+  const showSortBar = !!variant && !sortMenuInHeader(underLargeTitle);
   const showGeoStrip = variant === 'venues' && !geoMenuInHeader(underLargeTitle);
   // On an iPhone the real search field is already in the native bar.
   const showSearchBar = !searchInHeader(underLargeTitle);
@@ -159,18 +161,25 @@ export default function ListSkeleton({ cardCount = 5, variant, underLargeTitle =
       )}
 
       {/* Search + sort */}
-      <View style={styles.controls}>
-        {showSearchBar && (
-          <SkeletonBox width="auto" height={40} borderRadius={Radius.md} style={styles.searchBar} />
-        )}
-        {showSortBar && (
-          <View style={styles.sortPills}>
-            <SkeletonBox width={88} height={28} borderRadius={Radius.full} />
-            <SkeletonBox width={60} height={28} borderRadius={Radius.full} />
-            <SkeletonBox width={80} height={28} borderRadius={Radius.full} />
-          </View>
-        )}
-      </View>
+      {(showSearchBar || showSortBar) && (
+        <View style={styles.controls}>
+          {showSearchBar && (
+            <SkeletonBox
+              width="auto"
+              height={40}
+              borderRadius={Radius.md}
+              style={styles.searchBar}
+            />
+          )}
+          {showSortBar && (
+            <View style={styles.sortPills} testID="loading-skeleton-sort">
+              <SkeletonBox width={88} height={28} borderRadius={Radius.full} />
+              <SkeletonBox width={60} height={28} borderRadius={Radius.full} />
+              <SkeletonBox width={80} height={28} borderRadius={Radius.full} />
+            </View>
+          )}
+        </View>
+      )}
 
       {/* List rows */}
       {Array.from({ length: cardCount }).map((_, i) => (
