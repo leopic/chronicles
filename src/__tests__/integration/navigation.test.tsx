@@ -58,7 +58,8 @@ it('venues → venue concerts → setlist → back chain', async () => {
   expect(setlist.getByText('Kraftwerk')).toBeOnTheScreen();
 
   await goBackFrom('setlist-screen');
-  await goBackFrom('venue-concerts-screen');
+  // On a phone the venue has the native bar's back button.
+  await goBackThroughNativeBar('venue-concerts-screen');
   expect(screen).toHaveSegments(['(tabs)', '(venues)']);
 });
 
