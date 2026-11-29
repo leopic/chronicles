@@ -4,6 +4,8 @@ export default {
     error: 'Error',
     // The A–Z strip on a list sorted by name (VoiceOver)
     letterIndex: 'Index',
+    // What VoiceOver says for the strip's '#' (names that start with a digit or a sign)
+    letterIndexOther: 'Numbers and symbols',
     success: 'Success',
     cancel: 'Cancel',
     close: 'Close',

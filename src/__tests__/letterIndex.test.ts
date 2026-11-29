@@ -1,4 +1,4 @@
-import { buildLetterIndex, letterAt, letterOf } from '@/utils/letterIndex';
+import { buildLetterIndex, hasLetterIndex, letterAt, letterOf } from '@/utils/letterIndex';
 
 it('files a name under its first letter, without accents', () => {
   expect(letterOf('Radiohead')).toBe('R');
@@ -21,6 +21,14 @@ it("files a digit, a sign or no name under '#'", () => {
   expect(letterOf('')).toBe('#');
   expect(letterOf(null)).toBe('#');
   expect(letterOf(undefined)).toBe('#');
+});
+
+// One letter has nowhere to jump to.
+it('shows the strip from two letters on', () => {
+  const name = (n: string) => n;
+  expect(hasLetterIndex(['AFI', 'Bad Religion'], name)).toBe(true);
+  expect(hasLetterIndex(['AFI', 'Alkaline Trio'], name)).toBe(false);
+  expect(hasLetterIndex([], name)).toBe(false);
 });
 
 it('lists the letters in list order, each with its first row', () => {

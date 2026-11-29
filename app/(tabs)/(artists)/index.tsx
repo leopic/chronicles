@@ -8,6 +8,7 @@ import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import type { SortOption } from '@/utils/sort';
 import { scrollListToTop, useListTop } from '@/utils/scrollListToTop';
 import { sortByOption } from '@/utils/sort';
+import { hasLetterIndex } from '@/utils/letterIndex';
 import { useSyncContext } from '@/contexts/SyncContext';
 import {
   EmptyState,
@@ -28,6 +29,9 @@ import { useTabletLayout } from '@/utils/tablet';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
+
+// The A–Z strip files an artist under its name.
+const artistName = (artist: ArtistWithStats) => artist.name;
 
 export default function ArtistsScreen() {
   const { t } = useTranslation();
@@ -199,6 +203,8 @@ export default function ArtistsScreen() {
   );
 
   // On a phone the subtitle and controls scroll with the list, under the large title.
+  const showLetterIndex =
+    sortOption === 'alphabetical' && hasLetterIndex(filteredArtists, artistName);
   const list = (largeTitleHeader?: React.ReactElement) => (
     <LegendList
       ref={listRef}
@@ -208,7 +214,7 @@ export default function ArtistsScreen() {
       onScroll={largeTitleHeader ? listTop.onScroll : undefined}
       scrollToOverflowEnabled={!!largeTitleHeader}
       // Room on the right for the A–Z strip.
-      contentContainerStyle={[tabBarContentStyle, sortOption === 'alphabetical' && letterIndexRoom]}
+      contentContainerStyle={[tabBarContentStyle, showLetterIndex && letterIndexRoom]}
       keyboardShouldPersistTaps="handled"
       data={filteredArtists}
       keyExtractor={(item) => item.mbid}
@@ -229,13 +235,8 @@ export default function ArtistsScreen() {
   );
 
   // By name, the A–Z strip on the right jumps to a letter.
-  const letterIndex = sortOption === 'alphabetical' && (
-    <ListLetterIndex
-      list={listRef}
-      items={filteredArtists}
-      nameOf={(artist) => artist.name}
-      top={listTop.top}
-    />
+  const letterIndex = showLetterIndex && (
+    <ListLetterIndex list={listRef} items={filteredArtists} nameOf={artistName} top={listTop.top} />
   );
 
   if (isTablet) {

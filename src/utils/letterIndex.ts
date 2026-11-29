@@ -34,6 +34,20 @@ export function letterAt(
   return letters[Math.min(letters.length - 1, Math.max(0, at))];
 }
 
+// A list with one letter has nowhere to jump to: no strip.
+export const MIN_LETTERS = 2;
+
+/**
+ * Whether a list sorted by name shows the A–Z strip. The list keeps room on its right only
+ * while the strip shows.
+ */
+export function hasLetterIndex<T>(
+  items: readonly T[],
+  nameOf: (item: T) => string | null | undefined,
+): boolean {
+  return buildLetterIndex(items, nameOf).letters.length >= MIN_LETTERS;
+}
+
 /**
  * The letters of a list sorted by name, in list order, each with the index of its first row.
  * List order, not A to Z: localeCompare puts digits and signs ('#') first.

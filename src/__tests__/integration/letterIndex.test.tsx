@@ -1,10 +1,17 @@
-import { ScrollView } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import type { LegendListRef } from '@legendapp/list/react-native';
 import { ListLetterIndex } from '@/components/ui';
 import { seedDatabase } from '../../../test/database';
-import { findScreen, launchApp, layOutLists, openTab, pickSort } from '../../../test/screen';
+import {
+  findScreen,
+  launchApp,
+  layOutLists,
+  openTab,
+  pickSort,
+  typeInHeaderSearch,
+} from '../../../test/screen';
 
 // Flipped per test: the phone layout is the default.
 let mockIsTablet = false;
@@ -33,10 +40,50 @@ const letters = (strip: ReturnType<typeof screen.getByTestId>) =>
 
 // Like the Music app's library: a list sorted by name gets an A–Z strip on its right.
 describe.each([
-  ['Concerts', '(concerts)', 'concerts-screen', 'Artist', ['A', 'D', 'K', 'R', 'T']],
-  ['Artists', '(artists)', 'artists-screen', 'Name', ['A', 'D', 'K', 'R', 'T']],
-  ['Venues', '(venues)', 'venues-screen', 'Name', ['A', 'C', 'M', 'O']],
-] as const)('the %s list', (_name, tab, screenId, byName, expected) => {
+  [
+    'Concerts',
+    '(concerts)',
+    'concerts-screen',
+    'Artist',
+    ['A', 'D', 'K', 'R', 'T'],
+    ['Search by artist, venue, city...', 'radiohead'],
+  ],
+  [
+    'Artists',
+    '(artists)',
+    'artists-screen',
+    'Name',
+    ['A', 'D', 'K', 'R', 'T'],
+    ['Search artists...', 'strokes'],
+  ],
+  [
+    'Venues',
+    '(venues)',
+    'venues-screen',
+    'Name',
+    ['A', 'C', 'M', 'O'],
+    ['Search venues, cities, countries...', 'madison'],
+  ],
+] as const)('the %s list', (_name, tab, screenId, byName, expected, [search, oneLetter]) => {
+  // The strip covers the right edge of the rows, so the list keeps room there while it shows.
+  it('keeps room for the strip only while it shows', async () => {
+    await openTab(tab);
+    const list = await findScreen(screenId);
+    const roomOnTheRight = () => {
+      const [scroller] = screen
+        .getByTestId(screenId)
+        .queryAll((n) => n.type === 'RCTScrollView' && !n.props.horizontal);
+      return StyleSheet.flatten(scroller?.props.contentContainerStyle).paddingRight;
+    };
+    await pickSort(byName);
+    expect(roomOnTheRight()).toBe(20);
+
+    // A search that leaves one letter hides the strip, and its room goes too.
+    await typeInHeaderSearch(search, oneLetter);
+    expect(list.queryByTestId('letter-index')).not.toBeOnTheScreen();
+    expect(roomOnTheRight()).toBeUndefined();
+  });
+
   it('shows the A–Z strip only when sorted by name', async () => {
     await openTab(tab);
     const list = await findScreen(screenId);
@@ -94,6 +141,8 @@ it('jumps the list to the first row of the letter', async () => {
     index: () => <ListLetterIndex list={list} items={names} nameOf={(name) => name} />,
   });
   const strip = screen.getByTestId('letter-index');
+  // VoiceOver would say "number sign" for '#'.
+  expect(strip.props.accessibilityValue).toEqual({ text: 'Numbers and symbols' });
 
   await fireEvent(strip, 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
   expect(scrollToIndex).toHaveBeenLastCalledWith(jumpTo(1));
