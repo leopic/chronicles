@@ -73,19 +73,19 @@ describe.each([
 });
 
 describe.each([
-  ['continents', 'Continents', 'continents-screen', 'Top'],
-  ['countries', 'Countries', 'countries-screen', 'Top'],
-  ['cities', 'Cities', 'cities-screen', 'Top'],
-] as const)('the %s list', (_name, menuItem, screenId, pill) => {
+  ['continents', 'Continents', 'continents-screen', 'Most Venues'],
+  ['countries', 'Countries', 'countries-screen', 'Most Venues'],
+  ['cities', 'Cities', 'cities-screen', 'Most Venues'],
+] as const)('the %s list', (_name, menuItem, screenId, order) => {
   // A plain ScrollView draws every row, so it animates even from far down.
   it('animates back to the top when the sort changes', async () => {
     await openTab('(venues)');
     await findScreen('venues-screen');
     await pressHeaderMenuItem('Browse by place', menuItem);
-    const list = await findScreen(screenId);
+    await findScreen(screenId);
     await scrollDown(screenId, 3000);
 
-    await fireEvent.press(list.getByText(pill));
+    await pickSort(order);
 
     await scrolledToTop(true);
   });
@@ -165,6 +165,32 @@ describe('the artists list under its large title', () => {
     await waitFor(() =>
       expect(scrollTo).toHaveBeenLastCalledWith(
         expect.objectContaining({ y: REST, animated: false }),
+      ),
+    );
+  });
+});
+
+// The place lists are plain ScrollViews (see useScrollViewTop), and rest the same way.
+describe.each([
+  ['Continents', 'continents-screen'],
+  ['Countries', 'countries-screen'],
+  ['Cities', 'cities-screen'],
+] as const)('the %s list under its large title', (place, screenId) => {
+  const REST = -168;
+
+  it('animates back to its top when the sort changes', async () => {
+    await openTab('(venues)');
+    await findScreen('venues-screen');
+    await pressHeaderMenuItem('Browse by place', place);
+    await findScreen(screenId);
+    await scrollDown(screenId, REST);
+    await scrollDown(screenId, 3000);
+
+    await pickSort('Most Venues');
+
+    await waitFor(() =>
+      expect(scrollTo).toHaveBeenLastCalledWith(
+        expect.objectContaining({ y: REST, animated: true }),
       ),
     );
   });

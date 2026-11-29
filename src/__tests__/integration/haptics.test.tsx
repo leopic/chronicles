@@ -1,13 +1,16 @@
-import { fireEvent, screen } from 'expo-router/testing-library';
-import { Alert } from 'react-native';
+import { router } from 'expo-router';
+import { act, fireEvent, screen } from 'expo-router/testing-library';
+import { Alert, Platform } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import * as syncService from '@/services/syncService';
 import { seedDatabase } from '../../../test/database';
 import {
   findScreen,
+  headerMenuActions,
   launchApp,
   openTab,
   pressHeaderButton,
+  pickSort,
   pressHeaderMenuItem,
 } from '../../../test/screen';
 
@@ -51,13 +54,45 @@ it.each([
   await expectOneTick(() => fireEvent.press(list.getByText(pill)));
 });
 
-it('ticks when a sort pill on Countries changes the sort', async () => {
-  await openTab('(venues)');
-  await findScreen('venues-screen');
-  await pressHeaderMenuItem('Browse by place', 'Countries');
-  const countries = await findScreen('countries-screen');
-  await expectOneTick(() => fireEvent.press(countries.getByText('Top')));
+const PLACES = [
+  ['Continents', 'continents-screen', 'Top', 'Most Venues'],
+  ['Countries', 'countries-screen', 'Top', 'Most Venues'],
+  ['Cities', 'cities-screen', 'Top', 'Most Venues'],
+] as const;
+
+// The pills are the iPad's and Android's, as on the tabs' lists.
+describe.each([
+  ['the iPad', true, 'ios'],
+  ['Android', false, 'android'],
+] as const)('on %s', (_layout, tablet, os) => {
+  it.each(PLACES)('ticks when a sort pill on %s changes the sort', async (place, testID, pill) => {
+    mockIsTablet = tablet;
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    try {
+      await openTab('(venues)');
+      await findScreen('venues-screen');
+      // Neither has the globe menu.
+      await act(async () => router.push(`/(venues)/${place.toLowerCase()}`));
+      const list = await findScreen(testID);
+      await expectOneTick(() => fireEvent.press(list.getByText(pill)));
+    } finally {
+      platform.restore();
+    }
+  });
 });
+
+it.each(PLACES)(
+  'leaves the tick to iOS on the %s Sort By menu',
+  async (place, testID, _pill, order) => {
+    await openTab('(venues)');
+    await findScreen('venues-screen');
+    await pressHeaderMenuItem('Browse by place', place);
+    await findScreen(testID);
+    await pickSort(order);
+    expect(headerMenuActions('Sort By').find((action) => action.on)?.title).toBe(order);
+    expect(Haptics.selectionAsync).not.toHaveBeenCalled();
+  },
+);
 
 // The year sheet is the iPad's and Android's; the iPhone's native year menu ticks by itself.
 it('ticks when the year list picks another year', async () => {

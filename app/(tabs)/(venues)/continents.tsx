@@ -9,7 +9,7 @@ import {
   type ScrollViewInstance,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { dbOperations } from '@/database/operations';
 import { formatDate } from '@/utils/date';
@@ -17,13 +17,17 @@ import type { SortOption } from '@/utils/sort';
 import { sortByOption } from '@/utils/sort';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
-import { TOUCH_TARGET } from '@/utils/touchTarget';
 import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import ListScreenHeader from '@/components/ListScreenHeader';
-import { TabScrollView } from '@/components/ui';
+import { SortToolbar, TabScrollView, type SortChoice } from '@/components/ui';
 import { Space } from '@/utils/spacing';
 import { Radius } from '@/utils/radius';
 import { Haptic } from '@/utils/haptics';
+import PlaceSortPills from '@/components/venues/PlaceSortPills';
+import { useLargeTitleOptions } from '@/utils/largeTitle';
+import { scrollViewToTop, useScrollViewTop } from '@/utils/scrollListToTop';
+import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
+import { useTabletLayout } from '@/utils/tablet';
 
 interface ContinentWithStats {
   name: string;
@@ -41,36 +45,6 @@ export default function ContinentsScreen() {
     container: {
       flex: 1,
       backgroundColor: colors.background,
-    },
-    sortPills: {
-      flexDirection: 'row',
-      gap: Space.s8,
-      paddingHorizontal: Space.edge,
-      paddingBottom: Space.s12,
-      paddingTop: Space.s12,
-    },
-    pill: {
-      minHeight: TOUCH_TARGET,
-      justifyContent: 'center',
-      borderRadius: Radius.full,
-      paddingHorizontal: Space.s12,
-      borderWidth: 1,
-    },
-    pillActive: {
-      backgroundColor: colors.accentSoft,
-      borderColor: colors.accent,
-    },
-    pillInactive: {
-      backgroundColor: 'transparent',
-      borderColor: colors.border,
-    },
-    pillTextActive: {
-      ...Type.footnote,
-      color: colors.accent,
-    },
-    pillTextInactive: {
-      ...Type.footnote,
-      color: colors.textMuted,
     },
     row: {
       flexDirection: 'row',
@@ -131,13 +105,27 @@ export default function ContinentsScreen() {
       ...Type.footnote,
       color: colors.accent,
     },
+    // Under the native large title: the title's own inset, as in the tabs' lists.
+    largeTitleSubtitle: {
+      ...Type.subheadline,
+      color: colors.textSecondary,
+      paddingHorizontal: Space.edge,
+      paddingBottom: Space.s4,
+    },
   });
 
   const router = useRouter();
+  const { isTablet } = useTabletLayout();
+  // Phone: the native large title and back button, like the Venues list it opens from, with
+  // the order in a Sort By menu on an iPhone. The iPad keeps its own header and the pills.
+  const nativeHeader = !isTablet;
+  const nativeSort = sortMenuInHeader(nativeHeader);
+  const largeTitle = useLargeTitleOptions(t('geo.continentsTitle'));
+  const listTop = useScrollViewTop();
   const [rawContinents, setRawContinents] = useState<ContinentWithStats[]>([]);
   const [loading, setLoading] = useState(true);
   const [sortOption, setSortOption] = useState<SortOption>('recent');
-  // The sort pills sit above the list, so a new order starts at the top, not where the old one was.
+  // The order (pills, or the Sort By menu) sits above the list, so a new one starts at the top.
   const listRef = useRef<ScrollViewInstance>(null);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -166,9 +154,10 @@ export default function ContinentsScreen() {
   }, [t]);
 
   const handleSortChange = (newSortOption: SortOption) => {
-    if (newSortOption !== sortOption) Haptic.selection();
+    // The pills tick here; iOS ticks on a pick from the Sort By menu by itself.
+    if (!nativeSort && newSortOption !== sortOption) Haptic.selection();
     setSortOption(newSortOption);
-    listRef.current?.scrollTo({ y: 0, animated: true });
+    scrollViewToTop(listRef.current, listTop.top.current);
   };
 
   const handleContinentPress = (continent: ContinentWithStats) => {
@@ -235,55 +224,75 @@ export default function ContinentsScreen() {
     </Pressable>
   );
 
+  const sortChoices: SortChoice[] = [
+    { option: 'recent', label: t('sort.mostRecent') },
+    { option: 'top', label: t('sort.mostVenues') },
+  ];
+
+  // Also while the list loads, so the title and buttons don't pop in when it arrives. Header
+  // options outlive the branch that set them (an iPad window can grow past the phone width), so
+  // each branch sets them.
+  const bar = nativeHeader ? (
+    <>
+      <Stack.Screen options={largeTitle} />
+      {nativeSort && (
+        <SortToolbar choices={sortChoices} selected={sortOption} onSelect={handleSortChange} />
+      )}
+    </>
+  ) : (
+    <Stack.Screen options={{ headerShown: false }} />
+  );
+
   if (loading) {
-    return <ListSkeleton variant="sort" />;
+    return (
+      <>
+        {bar}
+        <ListSkeleton variant="sort" underLargeTitle={nativeHeader} />
+      </>
+    );
   }
+
+  const subtitle =
+    sortOption === 'top'
+      ? t('geo.continentsSubtitleSorted', { count: continents.length })
+      : t('geo.continentsSubtitle', { count: continents.length });
+
+  // Sort pills
+  const pills = !nativeSort && (
+    <PlaceSortPills options={sortOptions} selected={sortOption} onSelect={handleSortChange} />
+  );
 
   return (
     <SafeAreaView
-      edges={['top', 'left', 'right']}
+      edges={nativeHeader ? ['left', 'right'] : ['top', 'left', 'right']}
       style={styles.container}
       testID="continents-screen"
     >
-      {/* Inline header */}
-      <ListScreenHeader
-        title={t('geo.continentsTitle')}
-        subtitle={
-          sortOption === 'top'
-            ? t('geo.continentsSubtitleSorted', { count: continents.length })
-            : t('geo.continentsSubtitle', { count: continents.length })
-        }
-      />
-
-      {/* Sort pills */}
-      <View style={styles.sortPills}>
-        {sortOptions.map((option) => (
-          <Pressable
-            key={option.value}
-            style={({ pressed }) => [
-              styles.pill,
-              sortOption === option.value ? styles.pillActive : styles.pillInactive,
-              { opacity: pressed ? 0.7 : 1 },
-            ]}
-            onPress={() => handleSortChange(option.value)}
-            accessibilityRole="button"
-            accessibilityState={{ selected: sortOption === option.value }}
-            accessibilityLabel={option.label}
-          >
-            <Text
-              style={sortOption === option.value ? styles.pillTextActive : styles.pillTextInactive}
-            >
-              {option.label}
-            </Text>
-          </Pressable>
-        ))}
-      </View>
+      {bar}
+      {!nativeHeader && (
+        <>
+          {/* Inline header */}
+          <ListScreenHeader title={t('geo.continentsTitle')} subtitle={subtitle} />
+          {pills}
+        </>
+      )}
 
       <TabScrollView
         ref={listRef}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        // Under the native large title: see useLargeTitleOptions and useScrollViewTop.
+        contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
+        scrollToOverflowEnabled={nativeHeader}
+        onScroll={nativeHeader ? listTop.onScroll : undefined}
       >
+        {/* Android's pills scroll with the list, as in the tabs' lists. */}
+        {nativeHeader && (
+          <>
+            <Text style={styles.largeTitleSubtitle}>{subtitle}</Text>
+            {pills}
+          </>
+        )}
         {continents.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyStateText}>{t('geo.noContinentsFound')}</Text>
