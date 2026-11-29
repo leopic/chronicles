@@ -1,12 +1,11 @@
 import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { useIsPreview } from 'expo-router';
+import { useIsPreview, useRouter, useSegments, type Href } from 'expo-router';
 import { BackButton, Icon, TabScrollView } from '@/components/ui';
 import PhotoChip from '@/components/ui/PhotoChip';
 import ArtistGlow from '@/components/ArtistGlow';
 import ArtistHero, { useArtistHeroPhoto } from '@/components/ArtistHero';
 import { useArtistTint } from '@/utils/useArtistTint';
-import RecognitionSheet from '@/components/RecognitionSheet';
 import { useTranslation } from 'react-i18next';
 import type { SetlistWithDetails, SetWithSongs } from '@/types/database';
 import { getConcertRecognitionFacts, type ConcertRecognitionFacts } from '@/database/factQueries';
@@ -80,7 +79,10 @@ export default function Setlist({ setlist, sets, onBackPress }: SetlistProps) {
     facts: ConcertRecognitionFacts | null;
   } | null>(null);
   const facts = loadedFacts?.setlistId === setlist.id ? loadedFacts.facts : null;
-  const [sheetVisible, setSheetVisible] = useState(false);
+  const router = useRouter();
+  // The tab the setlist sits in ('(concerts)', '(home)'...): its stack has the sheet route.
+  const segments: string[] = useSegments();
+  const tab = segments[1];
   const [songPlays, setSongPlays] = useState<SongPlays[]>([]);
 
   useEffect(() => {
@@ -337,7 +339,9 @@ export default function Setlist({ setlist, sets, onBackPress }: SetlistProps) {
             <Pressable
               testID="recognition-badge"
               style={({ pressed }) => [styles.navBadgeTarget, { opacity: pressed ? 0.7 : 1 }]}
-              onPress={() => setSheetVisible(true)}
+              // A native form sheet (see TabStack). navigate, not push: a quick second tap
+              // finds the sheet already open and doesn't stack another one.
+              onPress={() => router.navigate(`/${tab}/recognition/${setlist.id}` as Href)}
               accessibilityRole="button"
               accessibilityLabel={t('recognition.badgeAccessibilityLabel')}
             >
@@ -446,18 +450,6 @@ export default function Setlist({ setlist, sets, onBackPress }: SetlistProps) {
           </View>
         )}
       </TabScrollView>
-
-      {facts && (
-        <RecognitionSheet
-          visible={sheetVisible}
-          onClose={() => setSheetVisible(false)}
-          artistName={setlist.artist?.name || t('common.unknownArtist')}
-          currentCityName={setlist.city?.name}
-          currentCountryName={setlist.country?.name}
-          facts={facts}
-          isLandmark={isLandmark}
-        />
-      )}
     </>
   );
 }
