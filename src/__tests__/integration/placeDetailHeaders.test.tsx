@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { act, screen, waitFor, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
 import { findNativeHeader, findScreen, launchApp } from '../../../test/screen';
@@ -49,16 +49,6 @@ describe.each([
     loadingTitle: 'Berlin',
     subtitle: 'Germany · 2 venues',
     load: 'getVenuesWithStats',
-  },
-  {
-    place: 'venue',
-    href: '/(venues)/concerts?venue=venue-2',
-    testID: 'venue-concerts-screen',
-    title: 'Columbiahalle',
-    // The venue comes before its concerts, so the name is there while they load.
-    loadingTitle: 'Columbiahalle',
-    subtitle: /^\d+ visits?/,
-    load: 'getSetlistsByVenue',
   },
 ] as const)('$place', ({ href, testID, title, loadingTitle, subtitle, load }) => {
   async function open() {
@@ -138,20 +128,33 @@ describe('city details', () => {
   });
 });
 
-// The venue's tile, visits and setlist.fm link sit under the phone's native title at the top of
-// the timeline; the iPad keeps them in its header.
-describe('venue details', () => {
+// A venue's name can be long, and a one-line large title cuts it off. So on a phone the native bar
+// holds just the back button, and the page has the name, where it can wrap, with the tile, the
+// visits and the setlist.fm link. The bar shows the name once it has scrolled under it.
+describe('venue', () => {
   const href = '/(venues)/concerts?venue=venue-2';
   const link = 'setlist.fm/venue/columbiahalle.html';
 
-  it('are at the top of the timeline on a phone', async () => {
+  async function openVenue() {
     await launchApp();
     await act(async () => router.push(href));
-    const timeline = within(
-      (await findScreen('venue-concerts-screen')).getByTestId('venue-concerts-scroll'),
-    );
+    return findScreen('venue-concerts-screen');
+  }
 
-    expect(timeline.getByText('C')).toBeOnTheScreen();
+  it('has the native bar and back button on a phone, with the name in the page', async () => {
+    const venue = await openVenue();
+    const timeline = within(venue.getByTestId('venue-concerts-scroll'));
+
+    expect(findNativeHeader('Columbiahalle')?.props).toMatchObject({
+      hidden: false,
+      hideBackButton: false,
+      largeTitle: false,
+      translucent: true,
+      titleColor: 'transparent',
+    });
+    expect(venue.queryByTestId('back-button')).not.toBeOnTheScreen();
+    expect(timeline.getByText('Columbiahalle')).toBeOnTheScreen();
+    expect(within(timeline.getByTestId('venue-title')).getByText('C')).toBeOnTheScreen();
     expect(timeline.getByText(/^\d+ visits?/)).toBeOnTheScreen();
     expect(timeline.getByText(link)).toBeOnTheScreen();
     expect(screen.getByTestId('venue-concerts-scroll')).toHaveProp(
@@ -160,13 +163,50 @@ describe('venue details', () => {
     );
   });
 
-  it('are in the header on the iPad', async () => {
+  it('shows the name in the bar once it has scrolled under it', async () => {
+    const venue = await openVenue();
+    const scroll = venue.getByTestId('venue-concerts-scroll');
+    const titleColor = () => findNativeHeader('Columbiahalle')?.props.titleColor;
+    // The title row is 40 pt high at the top of the page, which rests 106 pt under the bar.
+    await fireEvent(venue.getByTestId('venue-title'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 40 } },
+    });
+    const scrollTo = (y: number) =>
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y } } });
+
+    await scrollTo(-106);
+    expect(titleColor()).toBe('transparent');
+    await scrollTo(-106 + 50);
+    expect(titleColor()).not.toBe('transparent');
+    await scrollTo(-106 + 20);
+    expect(titleColor()).toBe('transparent');
+  });
+
+  it('shows the bar while the concerts load', async () => {
+    const loading = jest
+      .spyOn(dbOperations, 'getSetlistsByVenue')
+      .mockReturnValue(new Promise<never>(() => {}));
+    try {
+      await launchApp();
+      await act(async () => router.push(href));
+
+      // The venue comes before its concerts, so the name is there while they load.
+      await waitFor(() =>
+        expect(findNativeHeader('Columbiahalle')?.props).toMatchObject({ hidden: false }),
+      );
+      expect(screen.queryByTestId('venue-concerts-screen')).not.toBeOnTheScreen();
+    } finally {
+      loading.mockRestore();
+    }
+  });
+
+  it('keeps its own header on the iPad', async () => {
     mockIsTablet = true;
-    await launchApp();
-    await act(async () => router.push(href));
-    const venue = await findScreen('venue-concerts-screen');
+    const venue = await openVenue();
     const timeline = within(venue.getByTestId('venue-concerts-scroll'));
 
+    expect(findNativeHeader('Columbiahalle')).toBeUndefined();
+    expect(venue.getByTestId('back-button')).toBeOnTheScreen();
     expect(venue.getByText(link)).toBeOnTheScreen();
     expect(timeline.queryByText(link)).not.toBeOnTheScreen();
   });

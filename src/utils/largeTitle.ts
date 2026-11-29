@@ -4,7 +4,7 @@ import type { Stack } from 'expo-router';
 import { useChronicleColors } from './colors';
 import { Type } from './typography';
 
-type ScreenOptions = Exclude<
+export type ScreenOptions = Exclude<
   NonNullable<ComponentProps<typeof Stack.Screen>['options']>,
   (...args: never[]) => unknown
 >;

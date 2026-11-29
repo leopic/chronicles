@@ -9,10 +9,10 @@ import { Radius } from '@/utils/radius';
 interface Props {
   showHeader?: boolean;
   /**
-   * Phone: the screen's native large title stands in for the fake header. iOS ties the title to
-   * the first scroll view it sees, so the chapters sit in one under it, like the list that follows.
+   * Phone: the screen's native bar holds the back button, and the header (without one) scrolls
+   * with the chapters under it, like the timeline that follows.
    */
-  underLargeTitle?: boolean;
+  underNativeBar?: boolean;
 }
 
 function buildStyles(colors: ReturnType<typeof useChronicleColors>) {
@@ -104,14 +104,23 @@ function YearChapter({
   );
 }
 
-export default function ConcertListSkeleton({ showHeader = true, underLargeTitle = false }: Props) {
+export default function ConcertListSkeleton({ showHeader = true, underNativeBar = false }: Props) {
   const colors = useChronicleColors();
   const styles = buildStyles(colors);
 
-  if (underLargeTitle) {
+  if (underNativeBar) {
     return (
       <SafeAreaView edges={['left', 'right']} style={styles.container} testID="loading-skeleton">
         <ScrollView testID="loading-skeleton-scroll" contentInsetAdjustmentBehavior="automatic">
+          <View style={styles.header}>
+            <SkeletonBox width={180} height={22} borderRadius={Radius.full} />
+            <SkeletonBox
+              width={140}
+              height={13}
+              borderRadius={Radius.full}
+              style={{ marginTop: Space.s4 }}
+            />
+          </View>
           <YearChapter styles={styles} entryCount={3} dim={false} />
           <YearChapter styles={styles} entryCount={2} dim={true} />
         </ScrollView>

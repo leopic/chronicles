@@ -17,7 +17,7 @@ import { Space } from '@/utils/spacing';
 import { RIVER_DOT_TOP } from '@/components/river';
 import { Corner, Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
-import { useLargeTitleOptions } from '@/utils/largeTitle';
+import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
 
 // Up to three initials for the venue tile: "Madison Square Garden" → "MSG".
@@ -121,10 +121,12 @@ export default function VenueConcertsListScreen() {
       ...Type.subheadline,
       color: colors.textSecondary,
     },
-    // Under the native large title: the title's own inset, as in the tabs' lists.
-    largeTitleDetails: {
+    // The phone's header scrolls with the timeline, under the native bar and its back button.
+    pageHeader: {
       paddingHorizontal: Space.edge,
-      paddingBottom: Space.s4,
+      paddingBottom: Space.s12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
     },
     // ── Timeline river ──────────────────────────────────────────────────
     scrollView: {
@@ -231,10 +233,10 @@ export default function VenueConcertsListScreen() {
   // Get venue parameter from navigation
   const venueId = params.venue as string;
   const { isTablet } = useTabletLayout();
-  // Phone: the native large title and back button, like the list it opens from. The iPad keeps
-  // its own header.
+  // Phone: the native bar and back button, like the list it opens from, with the name in the
+  // page, where a long one can wrap. The iPad keeps its own header.
   const nativeHeader = !isTablet;
-  const largeTitle = useLargeTitleOptions(venueName);
+  const scrollTitle = useScrollTitle(venueName);
 
   useEffect(() => {
     if (!venueId) return;
@@ -303,16 +305,17 @@ export default function VenueConcertsListScreen() {
       .sort((a, b) => parseInt(b.year) - parseInt(a.year));
   })();
 
-  // Also while the concerts load: the name arrives first, so the title doesn't wait for them.
-  // Header options outlive the branch that set them (an iPad window can grow past the phone
-  // width), so each branch sets them.
-  const bar = <Stack.Screen options={nativeHeader ? largeTitle : { headerShown: false }} />;
+  // Also while the concerts load. Header options outlive the branch that set them (an iPad
+  // window can grow past the phone width), so each branch sets them.
+  const bar = (
+    <Stack.Screen options={nativeHeader ? scrollTitle.options : { headerShown: false }} />
+  );
 
   if (loading) {
     return (
       <>
         {bar}
-        <ConcertListSkeleton underLargeTitle={nativeHeader} />
+        <ConcertListSkeleton underNativeBar={nativeHeader} />
       </>
     );
   }
@@ -341,6 +344,22 @@ export default function VenueConcertsListScreen() {
     </Pressable>
   );
 
+  // The tile and name, the visits and the setlist.fm link.
+  const headerBody = (
+    <>
+      <View
+        style={styles.titleRow}
+        onLayout={nativeHeader ? scrollTitle.onTitleLayout : undefined}
+        testID="venue-title"
+      >
+        {initials}
+        <Text style={styles.headerTitle}>{venueName}</Text>
+      </View>
+      {subtitle}
+      {link}
+    </>
+  );
+
   return (
     <SafeAreaView
       edges={nativeHeader ? ['left', 'right'] : ['top', 'left', 'right']}
@@ -354,12 +373,7 @@ export default function VenueConcertsListScreen() {
           <View style={styles.backRow}>
             <BackButton onPress={() => router.back()} />
           </View>
-          <View style={styles.titleRow}>
-            {initials}
-            <Text style={styles.headerTitle}>{venueName}</Text>
-          </View>
-          {subtitle}
-          {link}
+          {headerBody}
         </View>
       )}
 
@@ -370,18 +384,10 @@ export default function VenueConcertsListScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
-        scrollToOverflowEnabled={nativeHeader}
+        onScroll={nativeHeader ? scrollTitle.onScroll : undefined}
+        scrollEventThrottle={16}
       >
-        {/* Under the phone's native title: the tile, the visits and the setlist.fm link. */}
-        {nativeHeader && (
-          <View style={styles.largeTitleDetails}>
-            <View style={styles.titleRow}>
-              {initials}
-              {subtitle}
-            </View>
-            {link}
-          </View>
-        )}
+        {nativeHeader && <View style={styles.pageHeader}>{headerBody}</View>}
         {concerts.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyStateText}>{t('venues.noConcertsFound')}</Text>
