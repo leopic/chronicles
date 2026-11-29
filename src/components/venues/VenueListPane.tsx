@@ -3,6 +3,7 @@ import { View, Text, RefreshControl } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import type { SortOption } from '@/utils/sort';
+import { hasLetterIndex } from '@/utils/letterIndex';
 import { scrollListToTop, useListTop } from '@/utils/scrollListToTop';
 import {
   EmptyState,
@@ -37,6 +38,9 @@ type Props = {
   // geo strip and controls scroll with the list.
   underLargeTitle?: boolean;
 };
+
+// The A–Z strip files a venue under its name.
+const venueName = (venue: VenueWithStats) => venue.name;
 
 export default function VenueListPane({
   styles,
@@ -76,6 +80,9 @@ export default function VenueListPane({
     onSearchChange(query);
     scrollListToTop(listRef.current, listTop.top.current);
   };
+
+  const showLetterIndex =
+    sortOption === 'alphabetical' && hasLetterIndex(filteredVenues, venueName);
 
   const geoStripAndControls = (
     <>
@@ -130,10 +137,7 @@ export default function VenueListPane({
         // the keyboard open.
         keyboardShouldPersistTaps="handled"
         // Room on the right for the A–Z strip.
-        contentContainerStyle={[
-          tabBarContentStyle,
-          sortOption === 'alphabetical' && letterIndexRoom,
-        ]}
+        contentContainerStyle={[tabBarContentStyle, showLetterIndex && letterIndexRoom]}
         data={filteredVenues}
         keyExtractor={(item) => item.id}
         renderItem={({ item: venue }) => (
@@ -165,11 +169,11 @@ export default function VenueListPane({
         showsVerticalScrollIndicator={false}
       />
       {/* By name, the A–Z strip on the right jumps to a letter */}
-      {sortOption === 'alphabetical' && (
+      {showLetterIndex && (
         <ListLetterIndex
           list={listRef}
           items={filteredVenues}
-          nameOf={(venue) => venue.name}
+          nameOf={venueName}
           top={listTop.top}
         />
       )}

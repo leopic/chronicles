@@ -3,7 +3,7 @@ import { StyleSheet, Text, View, type GestureResponderEvent } from 'react-native
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { LegendListRef } from '@legendapp/list/react-native';
-import { buildLetterIndex, letterAt } from '@/utils/letterIndex';
+import { MIN_LETTERS, buildLetterIndex, letterAt } from '@/utils/letterIndex';
 import { useChronicleColors } from '@/utils/colors';
 import { Haptic } from '@/utils/haptics';
 import { Space, TAB_BAR_PADDING } from '@/utils/spacing';
@@ -87,7 +87,8 @@ export default function LetterIndex({ letters, onSelect }: Props) {
         accessible
         accessibilityRole="adjustable"
         accessibilityLabel={t('common.letterIndex')}
-        accessibilityValue={{ text: shown }}
+        // VoiceOver would say "number sign" for '#'.
+        accessibilityValue={{ text: shown === '#' ? t('common.letterIndexOther') : shown }}
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => {
           last.current = null;
@@ -125,7 +126,7 @@ export function ListLetterIndex<T>({ list, items, nameOf, top }: ListProps<T>) {
   const secondJump = useRef<number | null>(null);
   const { letters, firstIndex } = buildLetterIndex(items, nameOf);
   // One letter has nowhere to jump to.
-  if (letters.length < 2) return null;
+  if (letters.length < MIN_LETTERS) return null;
   return (
     <LetterIndex
       letters={letters}

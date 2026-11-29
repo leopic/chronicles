@@ -8,6 +8,7 @@ import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { dbOperations } from '@/database/operations';
 import { parseSetlistDate } from '@/utils/date';
 import type { SortOption } from '@/utils/sort';
+import { hasLetterIndex } from '@/utils/letterIndex';
 import { scrollListToTop, useListTop } from '@/utils/scrollListToTop';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
@@ -334,6 +335,7 @@ export default function ConcertsScreen() {
   );
 
   // On a phone the subtitle and controls scroll with the list, under the large title.
+  const showLetterIndex = sortOption === 'alphabetical' && hasLetterIndex(listData, artistOf);
   const list = (largeTitleHeader?: React.ReactElement) => (
     <LegendList
       ref={listRef}
@@ -346,7 +348,7 @@ export default function ConcertsScreen() {
       // One tap works with the keyboard up (under a large title the controls are in the list).
       keyboardShouldPersistTaps="handled"
       // Room on the right for the A–Z strip.
-      contentContainerStyle={[tabBarContentStyle, sortOption === 'alphabetical' && letterIndexRoom]}
+      contentContainerStyle={[tabBarContentStyle, showLetterIndex && letterIndexRoom]}
       data={listData}
       keyExtractor={keyExtractor}
       renderItem={renderItem}
@@ -365,7 +367,7 @@ export default function ConcertsScreen() {
   );
 
   // By artist, the A–Z strip on the right jumps to a letter.
-  const letterIndex = sortOption === 'alphabetical' && (
+  const letterIndex = showLetterIndex && (
     <ListLetterIndex list={listRef} items={listData} nameOf={artistOf} top={listTop.top} />
   );
 
