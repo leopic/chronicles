@@ -7,6 +7,8 @@ import { useArtistsStyles } from '@/components/artists/useArtistsStyles';
 import ConcertsControls from '@/components/concerts/ConcertsControls';
 import { useConcertsStyles } from '@/components/concerts/useConcertsStyles';
 import HeaderActions from '@/components/dashboard/HeaderActions';
+import SettingsHeader from '@/components/settings/SettingsHeader';
+import { useSettingsStyles } from '@/components/settings/useSettingsStyles';
 import { SearchInput } from '@/components/ui';
 import VenueControls from '@/components/venues/VenueControls';
 import VenueGeoStrip from '@/components/venues/VenueGeoStrip';
@@ -144,10 +146,16 @@ it('gives back buttons and the venue link 44 pt targets', async () => {
   expectTouchTarget((await findScreen('artist-concerts-screen')).getByTestId('back-button'));
 });
 
-it('gives the settings back button and "Change" 44 pt targets', async () => {
+// On a phone the back button is the native bar's, which iOS sizes; the iPad keeps this header.
+it('gives the iPad settings back button a 44 pt target', async () => {
+  const Header = () => <SettingsHeader styles={useSettingsStyles()} />;
+  await renderRouter({ index: Header });
+  expectTouchTarget(screen.getByTestId('back-button'));
+});
+
+it('gives "Change" a 44 pt target', async () => {
   await pressHeaderButton('Open settings');
-  expectTouchTarget(await screen.findByTestId('back-button'));
-  expectTouchTarget(screen.getByText('Change').parent as Element);
+  expectTouchTarget((await screen.findByText('Change')).parent as Element);
 });
 
 it('gives the username edit field, Save and Cancel 44 pt targets', async () => {

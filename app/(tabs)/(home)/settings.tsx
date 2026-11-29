@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Stack } from 'expo-router';
 import { dbOperations } from '@/database/operations';
 import { getStoredUsername, setStoredUsername, syncConcertData } from '@/services/syncService';
 import { useSyncContext } from '@/contexts/SyncContext';
@@ -14,6 +15,8 @@ import SyncSection from '@/components/settings/SyncSection';
 import AboutSection from '@/components/settings/AboutSection';
 import DataSection from '@/components/settings/DataSection';
 import { Haptic } from '@/utils/haptics';
+import { useLargeTitleOptions } from '@/utils/largeTitle';
+import { useTabletLayout } from '@/utils/tablet';
 
 export default function SettingsScreen() {
   const { t } = useTranslation();
@@ -27,6 +30,12 @@ export default function SettingsScreen() {
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
 
   const styles = useSettingsStyles();
+  const { isTablet } = useTabletLayout();
+  // Phone: the native large title and back button, like the Dashboard it opens from. The iPad
+  // keeps its own header, as the Dashboard does. Header options outlive the branch that set
+  // them (an iPad window can grow past the phone width), so each branch sets them.
+  const nativeHeader = !isTablet;
+  const largeTitle = useLargeTitleOptions(t('settings.title'));
 
   useEffect(() => {
     (async () => {
@@ -97,15 +106,24 @@ export default function SettingsScreen() {
   };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
+    <SafeAreaView
+      edges={nativeHeader ? ['left', 'right'] : ['top', 'left', 'right']}
+      style={styles.container}
+    >
+      <Stack.Screen options={nativeHeader ? largeTitle : { headerShown: false }} />
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Header */}
-        <SettingsHeader styles={styles} />
+        {!nativeHeader && <SettingsHeader styles={styles} />}
 
-        <TabScrollView showsVerticalScrollIndicator={false}>
+        <TabScrollView
+          testID="settings-scroll"
+          showsVerticalScrollIndicator={false}
+          // Under the native large title: see useLargeTitleOptions.
+          contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
+        >
           {/* ── Account ─────────────────────────────────────────────────── */}
           <AccountSection
             styles={styles}
