@@ -149,7 +149,7 @@ describe('the year menu', () => {
         accessibilityLabel: 'Filtered by 2024',
         sfSymbolName: 'calendar.badge.checkmark',
       }),
-      expect.objectContaining({ accessibilityLabel: 'Sort By' }),
+      expect.objectContaining({ accessibilityLabel: 'Sort By, Most Recent' }),
     ]);
     expect(headerMenuActions('Filtered by 2024').filter((action) => action.on)).toEqual([
       { title: '2024', subtitle: '4 concerts', on: true },

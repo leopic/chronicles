@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import i18n from '@/i18n';
 import type { SortOption } from '@/utils/sort';
 
 export type SortChoice = { option: SortOption; label: string };
@@ -17,12 +18,15 @@ type Props = {
  * other menu (the Concerts calendar, the Venues globe) shares the same toolbar. iOS ticks on a pick.
  */
 export function headerSortMenu({ title, choices, selected, onSelect }: Props) {
+  const order = choices.find(({ option }) => option === selected)?.label;
   return (
     <Stack.Toolbar.Menu
       key="sort"
       icon="arrow.up.arrow.down"
       title={title}
-      accessibilityLabel={title}
+      // VoiceOver hears the order that is on with the button ("Sort By, Name"), not only in
+      // the menu.
+      accessibilityLabel={order ? i18n.t('sort.menuLabel', { title, order }) : title}
     >
       {choices.map(({ option, label }) => (
         <Stack.Toolbar.MenuAction

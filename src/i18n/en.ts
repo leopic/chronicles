@@ -448,6 +448,8 @@ export default {
     top: 'Top',
     // The Sort By menu in the native bar (iPhone)
     menuTitle: 'Sort By',
+    // The Sort By button for VoiceOver, with the order that is on
+    menuLabel: '{{title}}, {{order}}',
     name: 'Name',
     artist: 'Artist',
     mostConcerts: 'Most Concerts',
