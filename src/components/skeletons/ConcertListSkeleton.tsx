@@ -1,5 +1,5 @@
 import {} from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SkeletonBox from '@/components/SkeletonBox';
 import { useChronicleColors } from '@/utils/colors';
@@ -8,6 +8,11 @@ import { Radius } from '@/utils/radius';
 
 interface Props {
   showHeader?: boolean;
+  /**
+   * Phone: the screen's native large title stands in for the fake header. iOS ties the title to
+   * the first scroll view it sees, so the chapters sit in one under it, like the list that follows.
+   */
+  underLargeTitle?: boolean;
 }
 
 function buildStyles(colors: ReturnType<typeof useChronicleColors>) {
@@ -99,9 +104,20 @@ function YearChapter({
   );
 }
 
-export default function ConcertListSkeleton({ showHeader = true }: Props) {
+export default function ConcertListSkeleton({ showHeader = true, underLargeTitle = false }: Props) {
   const colors = useChronicleColors();
   const styles = buildStyles(colors);
+
+  if (underLargeTitle) {
+    return (
+      <SafeAreaView edges={['left', 'right']} style={styles.container} testID="loading-skeleton">
+        <ScrollView testID="loading-skeleton-scroll" contentInsetAdjustmentBehavior="automatic">
+          <YearChapter styles={styles} entryCount={3} dim={false} />
+          <YearChapter styles={styles} entryCount={2} dim={true} />
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView

@@ -50,6 +50,16 @@ describe.each([
     subtitle: 'Germany · 2 venues',
     load: 'getVenuesWithStats',
   },
+  {
+    place: 'venue',
+    href: '/(venues)/concerts?venue=venue-2',
+    testID: 'venue-concerts-screen',
+    title: 'Columbiahalle',
+    // The venue comes before its concerts, so the name is there while they load.
+    loadingTitle: 'Columbiahalle',
+    subtitle: /^\d+ visits?/,
+    load: 'getSetlistsByVenue',
+  },
 ] as const)('$place', ({ href, testID, title, loadingTitle, subtitle, load }) => {
   async function open() {
     await launchApp();
@@ -125,5 +135,39 @@ describe('city details', () => {
     expect(detail.getByText('Germany · 2 venues')).toBeOnTheScreen();
     expect(detail.getByText(/°N/)).toBeOnTheScreen();
     expect(list.queryByText('Germany · 2 venues')).not.toBeOnTheScreen();
+  });
+});
+
+// The venue's tile, visits and setlist.fm link sit under the phone's native title at the top of
+// the timeline; the iPad keeps them in its header.
+describe('venue details', () => {
+  const href = '/(venues)/concerts?venue=venue-2';
+  const link = 'setlist.fm/venue/columbiahalle.html';
+
+  it('are at the top of the timeline on a phone', async () => {
+    await launchApp();
+    await act(async () => router.push(href));
+    const timeline = within(
+      (await findScreen('venue-concerts-screen')).getByTestId('venue-concerts-scroll'),
+    );
+
+    expect(timeline.getByText('C')).toBeOnTheScreen();
+    expect(timeline.getByText(/^\d+ visits?/)).toBeOnTheScreen();
+    expect(timeline.getByText(link)).toBeOnTheScreen();
+    expect(screen.getByTestId('venue-concerts-scroll')).toHaveProp(
+      'contentInsetAdjustmentBehavior',
+      'automatic',
+    );
+  });
+
+  it('are in the header on the iPad', async () => {
+    mockIsTablet = true;
+    await launchApp();
+    await act(async () => router.push(href));
+    const venue = await findScreen('venue-concerts-screen');
+    const timeline = within(venue.getByTestId('venue-concerts-scroll'));
+
+    expect(venue.getByText(link)).toBeOnTheScreen();
+    expect(timeline.queryByText(link)).not.toBeOnTheScreen();
   });
 });
