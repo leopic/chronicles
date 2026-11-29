@@ -130,8 +130,8 @@ it('filters rows by the search text and says so when nothing matches', async () 
   await typeInHeaderSearch(search, 'berlin');
   await layOutLists();
   expect(rowIds(venues).sort()).toEqual(['venue-venue-2', 'venue-venue-4']);
-  // The subtitle counts all venues, not the filtered ones.
-  expect(venues.getByText('4 venues (sorted by most recent)')).toBeOnTheScreen();
+  // The subtitle counts the venues the search leaves.
+  expect(venues.getByText('2 venues (sorted by most recent)')).toBeOnTheScreen();
 
   await typeInHeaderSearch(search, 'zzz-no-such-venue');
   await layOutLists();

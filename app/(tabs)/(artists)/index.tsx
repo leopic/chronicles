@@ -175,10 +175,11 @@ export default function ArtistsScreen() {
     );
   }
 
+  // Counts the artists the list shows, so a search counts its matches.
   const subtitle =
     sortOption === 'top'
-      ? t('artists.subtitleSorted', { count: artists.length })
-      : t('artists.subtitle', { count: artists.length });
+      ? t('artists.subtitleSorted', { count: filteredArtists.length })
+      : t('artists.subtitle', { count: filteredArtists.length });
 
   // Search + sort (on an iPhone both are in the native bar)
   const nativeSort = sortMenuInHeader(!isTablet);

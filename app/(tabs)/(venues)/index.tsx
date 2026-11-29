@@ -154,7 +154,6 @@ export default function VenuesScreen() {
   const venueList = (
     <VenueListPane
       styles={styles}
-      venueCount={venues.length}
       filteredVenues={filteredVenues}
       geoStats={geoStats}
       searchQuery={searchQuery}

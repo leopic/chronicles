@@ -96,6 +96,24 @@ it('filters by search text and shows the no-match state', async () => {
   await typeInHeaderSearch(search, 'no such band');
   expect(concertIds(concerts)).toEqual([]);
   expect(await concerts.findByText('No matches found')).toBeOnTheScreen();
+  expect(concerts.getByText('0 concerts grouped by year')).toBeOnTheScreen();
+});
+
+// The counts follow the search: the subtitle and each year's header count the matches.
+it('counts the concerts the search leaves', async () => {
+  const concerts = await findScreen('concerts-screen');
+  const search = 'Search by artist, venue, city...';
+
+  await typeInHeaderSearch(search, 'radiohead');
+  expect(concertIds(concerts).sort()).toEqual(['concert-set-1', 'concert-set-5']);
+  expect(await concerts.findByText('2 concerts grouped by year')).toBeOnTheScreen();
+  expect(concerts.getAllByText('1 concert')).toHaveLength(2);
+
+  await pressHeaderMenuItem('Filter by year', '2024');
+  expect(await concerts.findByText('1 concert in 2024')).toBeOnTheScreen();
+
+  await pickSort('Artist');
+  expect(await concerts.findByText('1 concert in 2024 (alphabetical by artist)')).toBeOnTheScreen();
 });
 
 const ALL_CONCERT_IDS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `concert-set-${n}`);

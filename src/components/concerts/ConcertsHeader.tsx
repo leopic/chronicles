@@ -6,7 +6,7 @@ import type { ConcertsStyles } from './useConcertsStyles';
 type Props = {
   sortOption: SortOption;
   totalConcerts: number;
-  /** The year the list is filtered to; totalConcerts then counts that year's shows. */
+  /** The year the list is filtered to. totalConcerts counts the shows the list shows. */
   year?: string;
   styles: ConcertsStyles;
 };
