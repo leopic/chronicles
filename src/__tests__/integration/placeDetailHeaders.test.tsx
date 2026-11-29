@@ -1,3 +1,4 @@
+import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
@@ -176,6 +177,9 @@ describe('venue', () => {
 
     await scrollTo(-106);
     expect(titleColor()).toBe('transparent');
+    // A pull to refresh goes past the rest offset; the top stays where the page rested.
+    await scrollTo(-180);
+    expect(titleColor()).toBe('transparent');
     await scrollTo(-106 + 50);
     expect(titleColor()).not.toBe('transparent');
     await scrollTo(-106 + 20);
@@ -197,6 +201,22 @@ describe('venue', () => {
       expect(screen.queryByTestId('venue-concerts-screen')).not.toBeOnTheScreen();
     } finally {
       loading.mockRestore();
+    }
+  });
+
+  // Android has no transparent bar to scroll under: a plain one with the name.
+  it('has a plain bar with the name on Android', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await openVenue();
+
+      expect(findNativeHeader('Columbiahalle')?.props).toMatchObject({
+        hidden: false,
+        translucent: false,
+      });
+      expect(findNativeHeader('Columbiahalle')?.props.titleColor).not.toBe('transparent');
+    } finally {
+      platform.restore();
     }
   });
 
