@@ -268,6 +268,7 @@ export default function CityDetailScreen() {
       )}
 
       <TabScrollView
+        testID="city-venues-scroll"
         style={styles.venuesList}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
