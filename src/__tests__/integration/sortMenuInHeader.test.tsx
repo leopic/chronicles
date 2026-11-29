@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { waitFor } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
 import {
@@ -9,6 +10,7 @@ import {
   launchApp,
   openTab,
   pickSort,
+  pressHeaderMenuItem,
 } from '../../../test/screen';
 
 // Flipped per test: the phone layout is the default.
@@ -48,6 +50,50 @@ it.each(TABS)('puts the %s order in a Sort By menu', async (_name, tab, screenId
     { title: last, subtitle: undefined, on: true },
   ]);
 });
+
+const PLACES = [
+  ['Continents', 'continents-screen', 'getContinentsWithStats', ['Most Recent', 'Most Venues']],
+  ['Countries', 'countries-screen', 'getCountriesWithStats', ['Name', 'Most Venues']],
+  ['Cities', 'cities-screen', 'getCitiesWithStats', ['Name', 'Most Venues']],
+] as const;
+
+// The place lists the globe menu opens, the same way, under their own native title.
+it.each(PLACES)('puts the %s order in a Sort By menu', async (place, screenId, _load, titles) => {
+  await launchApp();
+  await openTab('(venues)');
+  await findScreen('venues-screen');
+  await pressHeaderMenuItem('Browse by place', place);
+  const list = await findScreen(screenId);
+
+  expect(findNativeHeader(place)?.props).toMatchObject({ largeTitle: true, hidden: false });
+  expect(headerMenuActions('Sort By')).toEqual(
+    titles.map((title, index) => ({ title, subtitle: undefined, on: index === 0 })),
+  );
+  expect(list.queryByText('Top')).not.toBeOnTheScreen();
+
+  await pickSort(titles[1]);
+  expect(headerMenuActions('Sort By').filter((action) => action.on)).toEqual([
+    { title: titles[1], subtitle: undefined, on: true },
+  ]);
+});
+
+it.each(PLACES)(
+  'shows the %s title and Sort By menu while it loads',
+  async (place, _id, load, titles) => {
+    // The load never ends.
+    jest.spyOn(dbOperations, load).mockReturnValue(new Promise(() => {}) as never);
+    await launchApp();
+    await openTab('(venues)');
+    await findScreen('venues-screen');
+    await pressHeaderMenuItem('Browse by place', place);
+
+    // The Venues list has loaded: the skeleton is the place list's.
+    await waitFor(() => expect(inTab('Venues', 'loading-skeleton-scroll')).toHaveLength(1));
+    expect(findNativeHeader(place)?.props).toMatchObject({ largeTitle: true, hidden: false });
+    // The place list's own menu, not the Venues list's under it.
+    expect(headerMenuActions('Sort By').map((action) => action.title)).toEqual(titles);
+  },
+);
 
 // VoiceOver hears the order that is on with the button, not only inside the menu.
 it.each(TABS)('names the %s order on the Sort By button', async (name, tab, screenId, titles) => {

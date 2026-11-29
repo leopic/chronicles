@@ -1,8 +1,10 @@
 import { fireEvent, screen } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
 import {
+  findNativeHeader,
   findScreen,
   goBackFrom,
+  goBackThroughNativeBar,
   launchApp,
   openTab,
   pressHeaderMenuItem,
@@ -68,7 +70,7 @@ it('venues → countries → back', async () => {
   const countries = await findScreen('countries-screen');
   expect(countries.getByText('Germany')).toBeOnTheScreen();
 
-  await goBackFrom('countries-screen');
+  await goBackThroughNativeBar('countries-screen');
   expect(screen).toHaveSegments(['(tabs)', '(venues)']);
 });
 
@@ -84,7 +86,7 @@ it('venues → continents → continent detail → back chain', async () => {
   // Continent detail has no screen testID; its back button is the topmost one.
   const backButtons = await screen.findAllByTestId('back-button');
   await fireEvent.press(backButtons[backButtons.length - 1]);
-  await goBackFrom('continents-screen');
+  await goBackThroughNativeBar('continents-screen');
   expect(screen).toHaveSegments(['(tabs)', '(venues)']);
 });
 
@@ -97,10 +99,11 @@ it.each([
   await findScreen('venues-screen');
   await pressHeaderMenuItem('Browse by place', title);
 
+  // On a phone the title is the native large title, with the count under it in the list.
   const list = await findScreen(screenId);
-  expect(list.getByText(title)).toBeOnTheScreen();
+  expect(findNativeHeader(title)?.props).toMatchObject({ largeTitle: true, hidden: false });
   expect(list.getByText(subtitle)).toBeOnTheScreen();
 
-  await goBackFrom(screenId);
+  await goBackThroughNativeBar(screenId);
   expect(screen).toHaveSegments(['(tabs)', '(venues)']);
 });

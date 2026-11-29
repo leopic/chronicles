@@ -1,4 +1,4 @@
-import React, { type Ref } from 'react';
+import React, { type ReactNode, type Ref } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   Pressable,
   type ScrollViewInstance,
+  type ScrollViewProps,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { formatDate } from '@/utils/date';
@@ -27,6 +28,11 @@ interface CountryListProps {
   onCountryPress: (country: CountryWithStats) => void;
   emptyMessage?: string;
   ref?: Ref<ScrollViewInstance>;
+  // Under a native large title (see useLargeTitleOptions): the list starts below the title and
+  // header (the subtitle, any controls) sits above the rows. onScroll: see useScrollViewTop.
+  underLargeTitle?: boolean;
+  header?: ReactNode;
+  onScroll?: ScrollViewProps['onScroll'];
 }
 
 export default function CountryList({
@@ -34,6 +40,9 @@ export default function CountryList({
   onCountryPress,
   emptyMessage,
   ref,
+  underLargeTitle,
+  header,
+  onScroll,
 }: CountryListProps) {
   const { t } = useTranslation();
   const colors = useChronicleColors();
@@ -126,7 +135,11 @@ export default function CountryList({
       style={styles.list}
       showsVerticalScrollIndicator={false}
       contentContainerStyle={tabBarContentStyle}
+      contentInsetAdjustmentBehavior={underLargeTitle ? 'automatic' : undefined}
+      scrollToOverflowEnabled={underLargeTitle}
+      onScroll={onScroll}
     >
+      {header}
       {countries.length === 0 ? (
         <View style={styles.emptyState}>
           <Text style={styles.emptyStateText}>{emptyMessage ?? t('geo.noCountriesFound')}</Text>

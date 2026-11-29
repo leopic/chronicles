@@ -1,5 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import type { NativeScrollEvent, NativeSyntheticEvent } from 'react-native';
+import type { NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from 'react-native';
 import type { LegendListRef } from '@legendapp/list/react-native';
 
 // LegendList draws only the rows near the screen. Animating up from far down passes rows it
@@ -37,4 +37,23 @@ export function useListTop(list: RefObject<LegendListRef | null>) {
     list.current?.reportContentInset({ top: -rest });
   };
   return { top, onScroll };
+}
+
+// useListTop for a plain ScrollView (the place lists): under a native large title it rests at a
+// negative offset, which it reports once as it lays out. Pass onScroll and
+// scrollToOverflowEnabled to the scroll view; scrollViewToTop goes back there. Only the first
+// offset above 0 counts: an event at 0 can come before iOS adds its inset, and there is none
+// without a large title (Android).
+export function useScrollViewTop() {
+  const top = useRef(0);
+  const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const { y } = event.nativeEvent.contentOffset;
+    if (top.current === 0 && y < 0) top.current = y;
+  };
+  return { top, onScroll };
+}
+
+// A ScrollView draws every row, so it can animate even from far down.
+export function scrollViewToTop(view: ScrollViewInstance | null, top = 0) {
+  view?.scrollTo({ y: top, animated: true });
 }

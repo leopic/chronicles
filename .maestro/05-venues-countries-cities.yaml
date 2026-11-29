@@ -16,7 +16,8 @@ name: Venues → Countries → country detail → back
     text: "Countries.*"
 - assertVisible:
     id: "countries-screen"
+# On an iPhone the place lists have the native bar's back button.
 - tapOn:
-    id: "back-button"
+    id: "BackButton"
 - assertVisible:
     id: "venues-screen"

@@ -62,6 +62,17 @@ export async function goBackFrom(testID: string) {
   await waitFor(() => expect(screen.queryByTestId(testID)).not.toBeOnTheScreen());
 }
 
+/**
+ * Goes back from a screen under a native header, which has the bar's back button and none of
+ * its own. Under Jest the bar isn't rendered: go back the way its button does.
+ */
+export async function goBackThroughNativeBar(testID: string) {
+  const current = await findScreen(testID);
+  expect(current.queryByTestId('back-button')).not.toBeOnTheScreen();
+  await act(async () => router.back());
+  await waitFor(() => expect(screen.queryByTestId(testID)).not.toBeOnTheScreen());
+}
+
 type TreeNode = { type: unknown; parent: TreeNode | null };
 
 /** True when the row sits inside a Link with Link.Preview (see integration.setup.ts). */
@@ -134,17 +145,17 @@ const selectedTab = (root: HostNode): HostNode => {
   return tab;
 };
 
+// A stack keeps the screens under the top one mounted, in order: the last match is the one on
+// top (the Countries list over the Venues list, which has a Sort By menu too).
 const findHeader = (matches: (header: HostNode) => boolean) => {
-  const walk = (node: HostNode | string): HostNode | undefined => {
-    if (typeof node === 'string') return undefined;
-    if (node.type === 'RNSScreenStackHeaderConfig' && matches(node)) return node;
-    for (const child of node.children) {
-      const found = walk(child);
-      if (found) return found;
-    }
-    return undefined;
+  let last: HostNode | undefined;
+  const walk = (node: HostNode | string) => {
+    if (typeof node === 'string') return;
+    if (node.type === 'RNSScreenStackHeaderConfig' && matches(node)) last = node;
+    for (const child of node.children) walk(child);
   };
-  return walk(selectedTab(screen.root as unknown as HostNode));
+  walk(selectedTab(screen.root as unknown as HostNode));
+  return last;
 };
 
 type HeaderItem = { accessibilityLabel?: string; buttonId: string };

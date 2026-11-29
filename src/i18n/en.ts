@@ -454,6 +454,7 @@ export default {
     artist: 'Artist',
     mostConcerts: 'Most Concerts',
     mostVisits: 'Most Visits',
+    mostVenues: 'Most Venues',
   },
 
   // Concert-detail recognition sheet
