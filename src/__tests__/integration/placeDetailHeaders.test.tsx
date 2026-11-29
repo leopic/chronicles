@@ -40,6 +40,16 @@ describe.each([
     subtitle: '1 city',
     load: 'getCitiesWithStats',
   },
+  {
+    place: 'city detail',
+    href: '/(venues)/city-detail?city=Berlin&country=Germany',
+    testID: 'city-detail-screen',
+    // Seed: Columbiahalle and Astra.
+    title: 'Berlin',
+    loadingTitle: 'Berlin',
+    subtitle: 'Germany · 2 venues',
+    load: 'getVenuesWithStats',
+  },
 ] as const)('$place', ({ href, testID, title, loadingTitle, subtitle, load }) => {
   async function open() {
     await launchApp();

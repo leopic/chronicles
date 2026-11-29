@@ -1,16 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { dbOperations } from '@/database/operations';
 import { formatDate } from '@/utils/date';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import DetailSkeleton from '@/components/skeletons/DetailSkeleton';
+import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import { BackButton, TabScrollView } from '@/components/ui';
 import { Space } from '@/utils/spacing';
 import { formatPlace } from '@/utils/place';
+import { useLargeTitleOptions } from '@/utils/largeTitle';
+import { useTabletLayout } from '@/utils/tablet';
 
 interface VenueWithStats {
   id: string;
@@ -62,6 +65,11 @@ export default function CityDetailScreen() {
     },
     venuesList: {
       flex: 1,
+    },
+    // Under the native large title: the title's own inset, as in the tabs' lists.
+    largeTitleDetails: {
+      paddingHorizontal: Space.edge,
+      paddingBottom: Space.s4,
     },
     venueRow: {
       paddingVertical: Space.s12,
@@ -117,6 +125,11 @@ export default function CityDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
   const { city, country } = params;
+  const { isTablet } = useTabletLayout();
+  // Phone: the native large title and back button, like the Cities list it opens from. The
+  // iPad keeps its own header.
+  const nativeHeader = !isTablet;
+  const largeTitle = useLargeTitleOptions(city as string);
 
   const [venues, setVenues] = useState<VenueWithStats[]>([]);
   const [loading, setLoading] = useState(true);
@@ -208,28 +221,60 @@ export default function CityDetailScreen() {
     </Pressable>
   );
 
+  // Also while the venues load, so the title doesn't pop in when they arrive. Header options
+  // outlive the branch that set them (an iPad window can grow past the phone width), so each
+  // branch sets them.
+  const bar = <Stack.Screen options={nativeHeader ? largeTitle : { headerShown: false }} />;
+
   if (loading) {
-    return <DetailSkeleton cardCount={3} />;
+    return (
+      <>
+        {bar}
+        {nativeHeader ? (
+          <ListSkeleton cardCount={3} underLargeTitle />
+        ) : (
+          <DetailSkeleton cardCount={3} />
+        )}
+      </>
+    );
   }
 
+  // The country, the venue count and the coordinates: under the iPad's title, or at the top of
+  // the list under the phone's native one.
+  const details = (
+    <>
+      <Text style={styles.subtitle}>
+        {`${country} · ${t('common.venue', { count: venues.length })}`}
+      </Text>
+      {venues[0]?.coordsLat != null && venues[0]?.coordsLong != null && (
+        <Text style={styles.subtitle}>{formatCoordinates(venues[0])}</Text>
+      )}
+    </>
+  );
+
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} />
-        <Text style={styles.title}>{city as string}</Text>
-        <Text style={styles.subtitle}>
-          {`${country} · ${t('common.venue', { count: venues.length })}`}
-        </Text>
-        {venues[0]?.coordsLat != null && venues[0]?.coordsLong != null && (
-          <Text style={styles.subtitle}>{formatCoordinates(venues[0])}</Text>
-        )}
-      </View>
+    <SafeAreaView
+      edges={nativeHeader ? ['left', 'right'] : ['top', 'left', 'right']}
+      style={styles.container}
+      testID="city-detail-screen"
+    >
+      {bar}
+      {!nativeHeader && (
+        <View style={styles.header}>
+          <BackButton onPress={() => router.back()} />
+          <Text style={styles.title}>{city as string}</Text>
+          {details}
+        </View>
+      )}
 
       <TabScrollView
         style={styles.venuesList}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
+        scrollToOverflowEnabled={nativeHeader}
       >
+        {nativeHeader && <View style={styles.largeTitleDetails}>{details}</View>}
         {venues.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyStateText}>{t('geo.noVenuesInCity')}</Text>
