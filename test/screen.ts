@@ -111,6 +111,29 @@ type HostNode = { type: unknown; props: Record<string, unknown>; children: (Host
 export const findNativeHeader = (title: string) =>
   findHeader((header) => header.props.title === title);
 
+// Under Jest every tab stays mounted, so a header could come from a tab in the background. The
+// tab host names the open tab, and each tab screen its key: look only inside the open one.
+const selectedTab = (root: HostNode): HostNode => {
+  const find = (node: HostNode | string, test: (n: HostNode) => boolean): HostNode | undefined => {
+    if (typeof node === 'string') return undefined;
+    if (test(node)) return node;
+    for (const child of node.children) {
+      const found = find(child, test);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  // No tabs (onboarding): the whole tree.
+  const host = find(root, (n) => n.type === 'RNSTabsHostIOS');
+  if (!host) return root;
+  const request = host.props.navStateRequest as { selectedScreenKey?: string } | undefined;
+  const key = request?.selectedScreenKey;
+  const tab = find(host, (n) => n.type === 'RNSTabsScreenIOS' && n.props.screenKey === key);
+  // Searching every tab again would let a background tab's header answer.
+  if (!tab) throw new Error(`No open tab found (selectedScreenKey: ${String(key)})`);
+  return tab;
+};
+
 const findHeader = (matches: (header: HostNode) => boolean) => {
   const walk = (node: HostNode | string): HostNode | undefined => {
     if (typeof node === 'string') return undefined;
@@ -121,7 +144,7 @@ const findHeader = (matches: (header: HostNode) => boolean) => {
     }
     return undefined;
   };
-  return walk(screen.root as unknown as HostNode);
+  return walk(selectedTab(screen.root as unknown as HostNode));
 };
 
 type HeaderItem = { accessibilityLabel?: string; buttonId: string };

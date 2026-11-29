@@ -1,9 +1,11 @@
 import { Platform } from 'react-native';
+import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
 import {
   findNativeHeader,
   findScreen,
   headerMenuActions,
+  inTab,
   launchApp,
   openTab,
   pickSort,
@@ -19,6 +21,7 @@ beforeAll(seedDatabase);
 
 afterEach(() => {
   mockIsTablet = false;
+  jest.restoreAllMocks();
 });
 
 const TABS = [
@@ -63,6 +66,47 @@ it.each(TABS)('names the %s order on the Sort By button', async (name, tab, scre
   expect(sortLabel()).toBe(`Sort By, ${last}`);
 });
 
+// The bar is there while the list loads, so its buttons don't pop in when the list arrives.
+const LOADS = [
+  ['Concerts', '(concerts)', 'getAllSetlists'],
+  ['Artists', '(artists)', 'getArtistsWithStats'],
+  ['Venues', '(venues)', 'getVenuesWithStats'],
+] as const;
+
+// Opens the tab with a load that never ends. Every tab mounts at launch, so it starts before.
+const openWhileLoading = async (
+  tab: (typeof LOADS)[number][1],
+  load: (typeof LOADS)[number][2],
+) => {
+  jest.spyOn(dbOperations, load).mockReturnValue(new Promise(() => {}) as never);
+  await launchApp();
+  await openTab(tab);
+};
+
+describe('while the list loads', () => {
+  it.each(LOADS)('shows the %s Sort By menu', async (name, tab, load) => {
+    await openWhileLoading(tab, load);
+    expect(inTab(name, 'loading-skeleton')).not.toHaveLength(0);
+    expect(headerMenuActions('Sort By')).not.toHaveLength(0);
+  });
+
+  it('shows the Concerts year menu', async () => {
+    await openWhileLoading('(concerts)', 'getAllSetlists');
+    expect(headerMenuActions('Filter by year')).toEqual([
+      { title: 'All Years', subtitle: undefined, on: true },
+    ]);
+  });
+
+  it('shows the Venues globe menu, with no counts yet', async () => {
+    await openWhileLoading('(venues)', 'getVenuesWithStats');
+    expect(headerMenuActions('Browse by place')).toEqual([
+      { title: 'Continents', subtitle: undefined, on: false },
+      { title: 'Countries', subtitle: undefined, on: false },
+      { title: 'Cities', subtitle: undefined, on: false },
+    ]);
+  });
+});
+
 // The iPad has no native header, and Android no native menu without '@expo/ui'.
 describe.each([
   ['the iPad', true, 'ios'],
@@ -76,6 +120,18 @@ describe.each([
       await openTab(tab);
       const list = await findScreen(screenId);
       expect(list.getByText('By Name')).toBeOnTheScreen();
+      expect(headerMenuActions('Sort By')).toEqual([]);
+    } finally {
+      platform.restore();
+    }
+  });
+
+  it.each(LOADS)('keeps the %s bar empty while the list loads', async (name, tab, load) => {
+    mockIsTablet = tablet;
+    const platform = jest.replaceProperty(Platform, 'OS', os);
+    try {
+      await openWhileLoading(tab, load);
+      expect(inTab(name, 'loading-skeleton')).not.toHaveLength(0);
       expect(headerMenuActions('Sort By')).toEqual([]);
     } finally {
       platform.restore();

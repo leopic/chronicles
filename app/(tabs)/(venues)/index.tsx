@@ -12,11 +12,14 @@ import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import { EmptyState, HeaderSearchBar } from '@/components/ui';
 import VenueDetailPane from '@/components/panes/VenueDetailPane';
 import VenueListPane from '@/components/venues/VenueListPane';
+import VenueToolbar from '@/components/venues/VenueToolbar';
+import { geoMenuInHeader } from '@/components/venues/geoMenuInHeader';
 import { createVenueStyles } from '@/components/venues/venueStyles';
 import type { GeoStats, VenueWithStats } from '@/components/venues/types';
 import { useTabletLayout } from '@/utils/tablet';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
+import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
 
 export default function VenuesScreen() {
   const colors = useChronicleColors();
@@ -124,6 +127,10 @@ export default function VenuesScreen() {
             placeholder={t('venues.searchPlaceholder')}
             onChangeText={setSearchQuery}
           />
+        )}
+        {/* The list's buttons, so they don't pop in when it arrives (see VenueListPane). */}
+        {(geoMenuInHeader(true) || sortMenuInHeader(true)) && (
+          <VenueToolbar geoStats={geoStats} sortOption={sortOption} onSortChange={setSortOption} />
         )}
         <ListSkeleton variant="venues" underLargeTitle />
       </>

@@ -272,6 +272,19 @@ export default function ConcertsScreen() {
     />
   );
 
+  const nativeYearMenu = yearMenuInHeader(!isTablet);
+  const nativeSort = sortMenuInHeader(!isTablet);
+  // In the loading branch too, so the buttons don't pop in when the list arrives.
+  const toolbar = (nativeYearMenu || nativeSort) && (
+    <ConcertsToolbar
+      yearGroups={yearGroups}
+      yearFilter={activeYear}
+      onSelectYear={handleSelectYear}
+      sortOption={sortOption}
+      onSortChange={handleSortChange}
+    />
+  );
+
   if (loading) {
     // A phone shows the large title while it loads, so nothing moves when the list arrives.
     if (isTablet) {
@@ -286,6 +299,7 @@ export default function ConcertsScreen() {
       <>
         <Stack.Screen options={largeTitle} />
         {nativeSearch && searchBar}
+        {toolbar}
         <ListSkeleton variant="sort" underLargeTitle />
       </>
     );
@@ -313,8 +327,6 @@ export default function ConcertsScreen() {
   }
 
   // Search, year + sort (on an iPhone all three are in the native bar)
-  const nativeYearMenu = yearMenuInHeader(!isTablet);
-  const nativeSort = sortMenuInHeader(!isTablet);
   const controls = (
     <ConcertsControls
       searchQuery={searchQuery}
@@ -403,15 +415,7 @@ export default function ConcertsScreen() {
     <SafeAreaView edges={['left', 'right']} style={styles.container} testID="concerts-screen">
       <Stack.Screen options={largeTitle} />
       {nativeSearch && searchBar}
-      {(nativeYearMenu || nativeSort) && (
-        <ConcertsToolbar
-          yearGroups={yearGroups}
-          yearFilter={activeYear}
-          onSelectYear={handleSelectYear}
-          sortOption={sortOption}
-          onSortChange={handleSortChange}
-        />
-      )}
+      {toolbar}
       {list(
         <>
           <ConcertsSubtitle
