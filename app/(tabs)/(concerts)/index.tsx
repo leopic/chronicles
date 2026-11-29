@@ -146,7 +146,8 @@ export default function ConcertsScreen() {
   const [loading, setLoading] = useState(true);
   const [sortOption, setSortOption] = useState<SortOption>('recent');
   // Search, year and sort sit above the list (on a phone, at its top), so new results start at
-  // the top, not where the old ones were.
+  // the top, not where the old ones were. The search in the native bar does it once, as it
+  // opens (see HeaderSearchBar).
   const listRef = useRef<LegendListRef>(null);
   const listTop = useListTop(listRef);
   const [searchQuery, setSearchQuery] = useState('');
@@ -190,6 +191,7 @@ export default function ConcertsScreen() {
     scrollListToTop(listRef.current, listTop.top.current);
   };
 
+  // The search field in the list (iPad, Android).
   const handleSearchChange = (query: string) => {
     setSearchQuery(query);
     scrollListToTop(listRef.current, listTop.top.current);
@@ -264,7 +266,8 @@ export default function ConcertsScreen() {
   const searchBar = (
     <HeaderSearchBar
       placeholder={t('concerts.searchPlaceholder')}
-      onChangeText={handleSearchChange}
+      onChangeText={setSearchQuery}
+      onFocus={() => scrollListToTop(listRef.current, listTop.top.current)}
     />
   );
 

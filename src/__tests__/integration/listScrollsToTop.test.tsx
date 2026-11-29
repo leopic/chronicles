@@ -4,6 +4,7 @@ import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
 import {
   findScreen,
+  focusHeaderSearch,
   launchApp,
   openTab,
   pickSort,
@@ -95,14 +96,19 @@ describe.each([
   ['artists', '(artists)', 'artists-screen', 'Search artists...'],
   ['venues', '(venues)', 'venues-screen', 'Search venues, cities, countries...'],
 ] as const)('the %s list', (_name, tab, screenId, placeholder) => {
-  it('goes back to the top when the search changes', async () => {
+  // Once, as the search opens: iOS then moves the list up under the search field. A scroll on
+  // each letter pinned it under the large title the search hid, with a gap above the results.
+  it('goes back to the top when the search opens, and stays put while typing', async () => {
     await openTab(tab);
     await findScreen(screenId);
     await scrollDown(screenId, 3000);
 
-    await typeInHeaderSearch(placeholder, 'a');
-
+    await focusHeaderSearch(placeholder);
     await scrolledToTop(false);
+
+    scrollTo.mockClear();
+    await typeInHeaderSearch(placeholder, 'a');
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 });
 
@@ -144,7 +150,7 @@ describe('the artists list under its large title', () => {
     await scrollDown('artists-screen', REST);
     await scrollDown('artists-screen', 3000);
 
-    await typeInHeaderSearch('Search artists...', 'a');
+    await focusHeaderSearch('Search artists...');
 
     await waitFor(() =>
       expect(scrollTo).toHaveBeenLastCalledWith(
@@ -153,9 +159,9 @@ describe('the artists list under its large title', () => {
     );
   });
 
-  it('jumps back to its top when the search changes far down', async () => {
+  it('jumps back to its top when the search opens far down', async () => {
     await scrollDown('artists-screen', 3000);
-    await typeInHeaderSearch('Search artists...', 'a');
+    await focusHeaderSearch('Search artists...');
     await waitFor(() =>
       expect(scrollTo).toHaveBeenLastCalledWith(
         expect.objectContaining({ y: REST, animated: false }),
@@ -183,9 +189,9 @@ describe('the concerts list under its large title', () => {
     );
   });
 
-  it('jumps back to its top when the search changes far down', async () => {
+  it('jumps back to its top when the search opens far down', async () => {
     await scrollDown('concerts-screen', 3000);
-    await typeInHeaderSearch('Search by artist, venue, city...', 'a');
+    await focusHeaderSearch('Search by artist, venue, city...');
     await waitFor(() =>
       expect(scrollTo).toHaveBeenLastCalledWith(
         expect.objectContaining({ y: REST, animated: false }),
@@ -223,9 +229,9 @@ describe('the venues list under its large title', () => {
     );
   });
 
-  it('jumps back to its top when the search changes far down', async () => {
+  it('jumps back to its top when the search opens far down', async () => {
     await scrollDown('venues-screen', 3000);
-    await typeInHeaderSearch('Search venues, cities, countries...', 'a');
+    await focusHeaderSearch('Search venues, cities, countries...');
     await waitFor(() =>
       expect(scrollTo).toHaveBeenLastCalledWith(
         expect.objectContaining({ y: REST, animated: false }),
