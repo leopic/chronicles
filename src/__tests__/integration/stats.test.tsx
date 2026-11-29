@@ -38,6 +38,21 @@ it('shows the large title while the charts load on a phone', async () => {
   }
 });
 
+// The charts scroll on under the tab bar, as on the other tabs; a bottom safe area would stop
+// them above a plain band.
+it.each([
+  ['phone', false],
+  ['tablet', true],
+])('leaves the bottom edge to the scroll view on a %s', async (_, isTablet) => {
+  mockIsTablet = isTablet;
+  await openTab('(stats)');
+
+  expect(await screen.findByTestId('stats-screen')).toHaveProp(
+    'edges',
+    expect.objectContaining({ bottom: 'off' }),
+  );
+});
+
 describe('with only the fixture', () => {
   // The fixture spans 2024–2025, a single era, which says no more than the weekday chart.
   it('leaves out the top day by era card', async () => {

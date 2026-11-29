@@ -141,7 +141,7 @@ export default function StatsScreen() {
   if (loading) {
     if (!isTablet) {
       return (
-        <SafeAreaView edges={['left', 'right', 'bottom']} style={styles.container}>
+        <SafeAreaView edges={['left', 'right']} style={styles.container}>
           <Stack.Screen options={largeTitle} />
           <ScrollView
             testID="stats-loading"
@@ -152,7 +152,7 @@ export default function StatsScreen() {
       );
     }
     return (
-      <SafeAreaView edges={['top', 'left', 'right', 'bottom']} style={styles.container}>
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
         {noLargeTitle}
         <StatsHeader styles={styles} />
       </SafeAreaView>
@@ -176,7 +176,7 @@ export default function StatsScreen() {
   const totals = { shows: totalShows, countries: totalCountries };
   return (
     <SafeAreaView
-      edges={isTablet ? ['top', 'left', 'right', 'bottom'] : ['left', 'right', 'bottom']}
+      edges={isTablet ? ['top', 'left', 'right'] : ['left', 'right']}
       style={styles.container}
       testID="stats-screen"
     >
