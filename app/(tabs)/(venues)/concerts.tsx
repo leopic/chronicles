@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { dbOperations } from '@/database/operations';
@@ -17,6 +17,8 @@ import { Space } from '@/utils/spacing';
 import { RIVER_DOT_TOP } from '@/components/river';
 import { Corner, Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
+import { useScrollTitle } from '@/utils/scrollTitle';
+import { useTabletLayout } from '@/utils/tablet';
 
 // Up to three initials for the venue tile: "Madison Square Garden" → "MSG".
 function venueInitials({ name = '' }: DBVenue): string {
@@ -118,6 +120,13 @@ export default function VenueConcertsListScreen() {
     headerSubtitle: {
       ...Type.subheadline,
       color: colors.textSecondary,
+    },
+    // The phone's header scrolls with the timeline, under the native bar and its back button.
+    pageHeader: {
+      paddingHorizontal: Space.edge,
+      paddingBottom: Space.s12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
     },
     // ── Timeline river ──────────────────────────────────────────────────
     scrollView: {
@@ -223,6 +232,11 @@ export default function VenueConcertsListScreen() {
 
   // Get venue parameter from navigation
   const venueId = params.venue as string;
+  const { isTablet } = useTabletLayout();
+  // Phone: the native bar and back button, like the list it opens from, with the name in the
+  // page, where a long one can wrap. The iPad keeps its own header.
+  const nativeHeader = !isTablet;
+  const scrollTitle = useScrollTitle(venueName);
 
   useEffect(() => {
     if (!venueId) return;
@@ -291,8 +305,19 @@ export default function VenueConcertsListScreen() {
       .sort((a, b) => parseInt(b.year) - parseInt(a.year));
   })();
 
+  // Also while the concerts load. Header options outlive the branch that set them (an iPad
+  // window can grow past the phone width), so each branch sets them.
+  const bar = (
+    <Stack.Screen options={nativeHeader ? scrollTitle.options : { headerShown: false }} />
+  );
+
   if (loading) {
-    return <ConcertListSkeleton />;
+    return (
+      <>
+        {bar}
+        <ConcertListSkeleton underNativeBar={nativeHeader} />
+      </>
+    );
   }
 
   const uniqueVisits = new Set(concerts.map((c) => c.eventDate)).size;
@@ -302,44 +327,67 @@ export default function VenueConcertsListScreen() {
     subtitleParts.push(t('common.artist', { count: uniqueArtists }));
   }
 
+  const initials = venue && (
+    <View style={styles.initialsTile}>
+      <Text style={styles.initialsText}>{venueInitials(venue)}</Text>
+    </View>
+  );
+  const subtitle = <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>;
+  const link = venue && (
+    <Pressable
+      style={styles.link}
+      onPress={() => openWebUrl(venue.url)}
+      accessibilityRole="link"
+      testID="venue-setlistfm-link"
+    >
+      <Text style={styles.linkText}>{setlistFmPath(venue)}</Text>
+    </Pressable>
+  );
+
+  // The tile and name, the visits and the setlist.fm link.
+  const headerBody = (
+    <>
+      <View
+        style={styles.titleRow}
+        onLayout={nativeHeader ? scrollTitle.onTitleLayout : undefined}
+        testID="venue-title"
+      >
+        {initials}
+        <Text style={styles.headerTitle}>{venueName}</Text>
+      </View>
+      {subtitle}
+      {link}
+    </>
+  );
+
   return (
     <SafeAreaView
-      edges={['top', 'left', 'right']}
+      edges={nativeHeader ? ['left', 'right'] : ['top', 'left', 'right']}
       style={styles.container}
       testID="venue-concerts-screen"
     >
+      {bar}
       {/* Inline header */}
-      <View style={styles.inlineHeader}>
-        <View style={styles.backRow}>
-          <BackButton onPress={() => router.back()} />
+      {!nativeHeader && (
+        <View style={styles.inlineHeader}>
+          <View style={styles.backRow}>
+            <BackButton onPress={() => router.back()} />
+          </View>
+          {headerBody}
         </View>
-        <View style={styles.titleRow}>
-          {venue && (
-            <View style={styles.initialsTile}>
-              <Text style={styles.initialsText}>{venueInitials(venue)}</Text>
-            </View>
-          )}
-          <Text style={styles.headerTitle}>{venueName}</Text>
-        </View>
-        <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>
-        {venue && (
-          <Pressable
-            style={styles.link}
-            onPress={() => openWebUrl(venue.url)}
-            accessibilityRole="link"
-            testID="venue-setlistfm-link"
-          >
-            <Text style={styles.linkText}>{setlistFmPath(venue)}</Text>
-          </Pressable>
-        )}
-      </View>
+      )}
 
       {/* Concerts list */}
       <TabScrollView
+        testID="venue-concerts-scroll"
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
+        onScroll={nativeHeader ? scrollTitle.onScroll : undefined}
+        scrollEventThrottle={16}
       >
+        {nativeHeader && <View style={styles.pageHeader}>{headerBody}</View>}
         {concerts.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyStateText}>{t('venues.noConcertsFound')}</Text>

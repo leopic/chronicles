@@ -1,5 +1,6 @@
+import { Platform } from 'react-native';
 import { router } from 'expo-router';
-import { act, screen, waitFor, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
 import { findNativeHeader, findScreen, launchApp } from '../../../test/screen';
@@ -125,5 +126,108 @@ describe('city details', () => {
     expect(detail.getByText('Germany · 2 venues')).toBeOnTheScreen();
     expect(detail.getByText(/°N/)).toBeOnTheScreen();
     expect(list.queryByText('Germany · 2 venues')).not.toBeOnTheScreen();
+  });
+});
+
+// A venue's name can be long, and a one-line large title cuts it off. So on a phone the native bar
+// holds just the back button, and the page has the name, where it can wrap, with the tile, the
+// visits and the setlist.fm link. The bar shows the name once it has scrolled under it.
+describe('venue', () => {
+  const href = '/(venues)/concerts?venue=venue-2';
+  const link = 'setlist.fm/venue/columbiahalle.html';
+
+  async function openVenue() {
+    await launchApp();
+    await act(async () => router.push(href));
+    return findScreen('venue-concerts-screen');
+  }
+
+  it('has the native bar and back button on a phone, with the name in the page', async () => {
+    const venue = await openVenue();
+    const timeline = within(venue.getByTestId('venue-concerts-scroll'));
+
+    expect(findNativeHeader('Columbiahalle')?.props).toMatchObject({
+      hidden: false,
+      hideBackButton: false,
+      largeTitle: false,
+      translucent: true,
+      titleColor: 'transparent',
+    });
+    expect(venue.queryByTestId('back-button')).not.toBeOnTheScreen();
+    expect(timeline.getByText('Columbiahalle')).toBeOnTheScreen();
+    expect(within(timeline.getByTestId('venue-title')).getByText('C')).toBeOnTheScreen();
+    expect(timeline.getByText(/^\d+ visits?/)).toBeOnTheScreen();
+    expect(timeline.getByText(link)).toBeOnTheScreen();
+    expect(screen.getByTestId('venue-concerts-scroll')).toHaveProp(
+      'contentInsetAdjustmentBehavior',
+      'automatic',
+    );
+  });
+
+  it('shows the name in the bar once it has scrolled under it', async () => {
+    const venue = await openVenue();
+    const scroll = venue.getByTestId('venue-concerts-scroll');
+    const titleColor = () => findNativeHeader('Columbiahalle')?.props.titleColor;
+    // The title row is 40 pt high at the top of the page, which rests 106 pt under the bar.
+    await fireEvent(venue.getByTestId('venue-title'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 40 } },
+    });
+    const scrollTo = (y: number) =>
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y } } });
+
+    await scrollTo(-106);
+    expect(titleColor()).toBe('transparent');
+    // A pull to refresh goes past the rest offset; the top stays where the page rested.
+    await scrollTo(-180);
+    expect(titleColor()).toBe('transparent');
+    await scrollTo(-106 + 50);
+    expect(titleColor()).not.toBe('transparent');
+    await scrollTo(-106 + 20);
+    expect(titleColor()).toBe('transparent');
+  });
+
+  it('shows the bar while the concerts load', async () => {
+    const loading = jest
+      .spyOn(dbOperations, 'getSetlistsByVenue')
+      .mockReturnValue(new Promise<never>(() => {}));
+    try {
+      await launchApp();
+      await act(async () => router.push(href));
+
+      // The venue comes before its concerts, so the name is there while they load.
+      await waitFor(() =>
+        expect(findNativeHeader('Columbiahalle')?.props).toMatchObject({ hidden: false }),
+      );
+      expect(screen.queryByTestId('venue-concerts-screen')).not.toBeOnTheScreen();
+    } finally {
+      loading.mockRestore();
+    }
+  });
+
+  // Android has no transparent bar to scroll under: a plain one with the name.
+  it('has a plain bar with the name on Android', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await openVenue();
+
+      expect(findNativeHeader('Columbiahalle')?.props).toMatchObject({
+        hidden: false,
+        translucent: false,
+      });
+      expect(findNativeHeader('Columbiahalle')?.props.titleColor).not.toBe('transparent');
+    } finally {
+      platform.restore();
+    }
+  });
+
+  it('keeps its own header on the iPad', async () => {
+    mockIsTablet = true;
+    const venue = await openVenue();
+    const timeline = within(venue.getByTestId('venue-concerts-scroll'));
+
+    expect(findNativeHeader('Columbiahalle')).toBeUndefined();
+    expect(venue.getByTestId('back-button')).toBeOnTheScreen();
+    expect(venue.getByText(link)).toBeOnTheScreen();
+    expect(timeline.queryByText(link)).not.toBeOnTheScreen();
   });
 });
