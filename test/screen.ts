@@ -125,6 +125,11 @@ const findHeader = (matches: (header: HostNode) => boolean) => {
 };
 
 type HeaderItem = { accessibilityLabel?: string; buttonId: string };
+// A header button by its accessibility label. A menu that says its state after a comma ("Sort
+// By, Name") also answers to its name alone.
+const labelled = (item: { accessibilityLabel?: string }, label: string) =>
+  item.accessibilityLabel === label || !!item.accessibilityLabel?.startsWith(`${label}, `);
+
 const headerItems = (header: HostNode) => [
   ...((header.props.headerLeftBarButtonItems as HeaderItem[] | undefined) ?? []),
   ...((header.props.headerRightBarButtonItems as HeaderItem[] | undefined) ?? []),
@@ -138,13 +143,12 @@ const headerItems = (header: HostNode) => [
 export async function pressHeaderButton(label: string) {
   const header = await waitFor(() => {
     const found = findHeader(
-      (node) =>
-        !node.props.hidden && headerItems(node).some((item) => item.accessibilityLabel === label),
+      (node) => !node.props.hidden && headerItems(node).some((item) => labelled(item, label)),
     );
     if (!found) throw new Error(`No header button labelled "${label}"`);
     return found;
   });
-  const item = headerItems(header).find((entry) => entry.accessibilityLabel === label);
+  const item = headerItems(header).find((entry) => labelled(entry, label));
   if (!item) throw new Error(`No header button labelled "${label}"`);
   const press = header.props.onPressHeaderBarButtonItem as (event: {
     nativeEvent: { buttonId: string };
@@ -163,7 +167,7 @@ type HeaderMenu = { accessibilityLabel?: string; menu?: { items: MenuAction[] } 
 export async function pressHeaderMenuItem(menuLabel: string, title: string) {
   const actionIn = (node: HostNode) =>
     (headerItems(node) as HeaderMenu[])
-      .find((item) => item.accessibilityLabel === menuLabel)
+      .find((item) => labelled(item, menuLabel))
       ?.menu?.items.find((action) => action.title === title);
   const header = await waitFor(() => {
     const found = findHeader((node) => !node.props.hidden && !!actionIn(node));
@@ -186,11 +190,10 @@ type MenuActionState = MenuAction & { subtitle?: string; state?: 'on' | 'off' };
 /** The actions of a native header menu, found by its label: title, subtitle and check mark. */
 export const headerMenuActions = (menuLabel: string) => {
   const header = findHeader(
-    (node) =>
-      !node.props.hidden && headerItems(node).some((item) => item.accessibilityLabel === menuLabel),
+    (node) => !node.props.hidden && headerItems(node).some((item) => labelled(item, menuLabel)),
   );
-  const menu = (header ? (headerItems(header) as HeaderMenu[]) : []).find(
-    (item) => item.accessibilityLabel === menuLabel,
+  const menu = (header ? (headerItems(header) as HeaderMenu[]) : []).find((item) =>
+    labelled(item, menuLabel),
   );
   return ((menu?.menu?.items ?? []) as MenuActionState[]).map((action) => ({
     title: action.title,

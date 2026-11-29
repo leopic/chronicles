@@ -1,6 +1,13 @@
 import { Platform } from 'react-native';
 import { seedDatabase } from '../../../test/database';
-import { findScreen, headerMenuActions, launchApp, openTab, pickSort } from '../../../test/screen';
+import {
+  findNativeHeader,
+  findScreen,
+  headerMenuActions,
+  launchApp,
+  openTab,
+  pickSort,
+} from '../../../test/screen';
 
 // Flipped per test: the phone layout is the default.
 let mockIsTablet = false;
@@ -37,6 +44,23 @@ it.each(TABS)('puts the %s order in a Sort By menu', async (_name, tab, screenId
   expect(headerMenuActions('Sort By').filter((action) => action.on)).toEqual([
     { title: last, subtitle: undefined, on: true },
   ]);
+});
+
+// VoiceOver hears the order that is on with the button, not only inside the menu.
+it.each(TABS)('names the %s order on the Sort By button', async (name, tab, screenId, titles) => {
+  await launchApp();
+  await openTab(tab);
+  await findScreen(screenId);
+  const title = name === 'Concerts' ? 'My Concerts' : name;
+  const sortLabel = () =>
+    (
+      findNativeHeader(title)?.props.headerRightBarButtonItems as { accessibilityLabel: string }[]
+    ).find((item) => item.accessibilityLabel.startsWith('Sort By'))?.accessibilityLabel;
+
+  expect(sortLabel()).toBe(`Sort By, ${titles[0]}`);
+  const last = titles[titles.length - 1];
+  await pickSort(last);
+  expect(sortLabel()).toBe(`Sort By, ${last}`);
 });
 
 // The iPad has no native header, and Android no native menu without '@expo/ui'.
