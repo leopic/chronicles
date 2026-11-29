@@ -1,15 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { dbOperations } from '@/database/operations';
 import CityList from '@/components/CityList';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import DetailSkeleton from '@/components/skeletons/DetailSkeleton';
+import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import { BackButton } from '@/components/ui';
 import { Space } from '@/utils/spacing';
+import { useLargeTitleOptions } from '@/utils/largeTitle';
+import { useTabletLayout } from '@/utils/tablet';
 
 // The country's flag from its two-letter code: two regional indicator symbols.
 function flagEmoji(countryCode: string): string {
@@ -53,11 +56,22 @@ export default function CountryDetailScreen() {
       ...Type.subheadline,
       color: colors.textSecondary,
     },
+    // Under the native large title: the title's own inset, as in the tabs' lists.
+    largeTitleSubtitle: {
+      ...Type.subheadline,
+      color: colors.textSecondary,
+      paddingHorizontal: Space.edge,
+      paddingBottom: Space.s4,
+    },
   });
 
   const router = useRouter();
   const params = useLocalSearchParams();
   const { country } = params;
+  const { isTablet } = useTabletLayout();
+  // Phone: the native large title and back button, like the Countries list it opens from. The
+  // iPad keeps its own header.
+  const nativeHeader = !isTablet;
 
   const [cities, setCities] = useState<CityWithStats[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,23 +107,48 @@ export default function CountryDetailScreen() {
     });
   };
 
+  const title = cities[0]?.countryCode
+    ? `${flagEmoji(cities[0].countryCode)} ${country as string}`
+    : (country as string);
+  const largeTitle = useLargeTitleOptions(title);
+  // Also while the list loads, so the title doesn't pop in when it arrives (the flag joins it
+  // then). Header options outlive the branch that set them (an iPad window can grow past the
+  // phone width), so each branch sets them.
+  const bar = <Stack.Screen options={nativeHeader ? largeTitle : { headerShown: false }} />;
+
   if (loading) {
-    return <DetailSkeleton cardCount={3} />;
+    return (
+      <>
+        {bar}
+        {nativeHeader ? (
+          <ListSkeleton cardCount={3} underLargeTitle />
+        ) : (
+          <DetailSkeleton cardCount={3} />
+        )}
+      </>
+    );
   }
 
+  const subtitle = t('common.city', { count: cities.length });
+
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} />
-        <Text style={styles.title}>
-          {cities[0]?.countryCode
-            ? `${flagEmoji(cities[0].countryCode)} ${country as string}`
-            : (country as string)}
-        </Text>
-        <Text style={styles.subtitle}>{t('common.city', { count: cities.length })}</Text>
-      </View>
+    <SafeAreaView
+      edges={nativeHeader ? ['left', 'right'] : ['top', 'left', 'right']}
+      style={styles.container}
+      testID="country-detail-screen"
+    >
+      {bar}
+      {!nativeHeader && (
+        <View style={styles.header}>
+          <BackButton onPress={() => router.back()} />
+          <Text style={styles.title}>{title}</Text>
+          <Text style={styles.subtitle}>{subtitle}</Text>
+        </View>
+      )}
 
       <CityList
+        underLargeTitle={nativeHeader}
+        header={nativeHeader && <Text style={styles.largeTitleSubtitle}>{subtitle}</Text>}
         cities={cities}
         onCityPress={handleCityPress}
         emptyMessage={t('geo.noCitiesInCountry')}
