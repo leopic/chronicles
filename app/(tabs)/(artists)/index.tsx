@@ -144,6 +144,12 @@ export default function ArtistsScreen() {
     />
   );
 
+  const nativeSort = sortMenuInHeader(!isTablet);
+  // In the loading branch too, so the button doesn't pop in when the list arrives.
+  const toolbar = nativeSort && (
+    <ArtistsToolbar sortOption={sortOption} onSortChange={handleSortChange} />
+  );
+
   if (loading) {
     // A phone shows the large title while it loads, so nothing moves when the list arrives.
     if (isTablet) {
@@ -158,6 +164,7 @@ export default function ArtistsScreen() {
       <>
         <Stack.Screen options={largeTitle} />
         {nativeSearch && searchBar}
+        {toolbar}
         <ListSkeleton variant="artists" underLargeTitle />
       </>
     );
@@ -189,7 +196,6 @@ export default function ArtistsScreen() {
       : t('artists.subtitle', { count: filteredArtists.length });
 
   // Search + sort (on an iPhone both are in the native bar)
-  const nativeSort = sortMenuInHeader(!isTablet);
   const controls = (
     <ArtistsControls
       styles={styles}
@@ -266,7 +272,7 @@ export default function ArtistsScreen() {
     <SafeAreaView edges={['left', 'right']} style={styles.container} testID="artists-screen">
       <Stack.Screen options={largeTitle} />
       {nativeSearch && searchBar}
-      {nativeSort && <ArtistsToolbar sortOption={sortOption} onSortChange={handleSortChange} />}
+      {toolbar}
       {list(
         <>
           <Text style={[styles.headerSubtitle, styles.largeTitleSubtitle]}>{subtitle}</Text>
