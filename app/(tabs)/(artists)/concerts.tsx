@@ -317,7 +317,7 @@ export default function ArtistConcertsListScreen() {
   const headerBody = (
     <View
       style={styles.artistRow}
-      onLayout={nativeHeader ? scrollTitle.onTitlePartLayout(0, 3) : undefined}
+      onLayout={(event) => nativeHeader && scrollTitle.onTitlePartLayout(0, 3, event)}
       testID="artist-title"
     >
       {/* The photo behind the header already shows who it is, as on the setlist. */}
@@ -326,13 +326,13 @@ export default function ArtistConcertsListScreen() {
       )}
       <View
         style={styles.artistTextBlock}
-        onLayout={nativeHeader ? scrollTitle.onTitlePartLayout(1, 3) : undefined}
+        onLayout={(event) => nativeHeader && scrollTitle.onTitlePartLayout(1, 3, event)}
         testID="artist-text"
       >
         {/* The bar's title shows once this name, not the whole row, is under the bar. */}
         <Text
           style={styles.headerTitle}
-          onLayout={nativeHeader ? scrollTitle.onTitlePartLayout(2, 3) : undefined}
+          onLayout={(event) => nativeHeader && scrollTitle.onTitlePartLayout(2, 3, event)}
           testID="artist-name"
         >
           {artistName}

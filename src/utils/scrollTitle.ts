@@ -18,7 +18,7 @@ import { Type } from './typography';
  * Give the scroll view onScroll, scrollEventThrottle and contentInsetAdjustmentBehavior=
  * "automatic", and the page's title row onTitleLayout; that row's parent must sit at the top of
  * the scroll content. A title nested deeper (a name in a text block in a row) gives each level,
- * outermost first, onTitlePartLayout(level, levels): their offsets add up to where it ends.
+ * outermost first, onTitlePartLayout(level, levels, event): their offsets add up to where it ends.
  * Android gets a plain, solid bar with the title (see largeTitle.ts). The back button takes
  * tintColor, else the theme accent, as the screens' own back buttons did.
  */
@@ -32,14 +32,14 @@ export function useScrollTitle(title: string, tintColor?: string) {
   const titleParts = useRef<{ y: number; height: number }[]>([]);
   const [titleUnderBar, setTitleUnderBar] = useState(false);
 
-  const onTitlePartLayout = (level: number, levels: number) => (event: LayoutChangeEvent) => {
+  const onTitlePartLayout = (level: number, levels: number, event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
     titleParts.current[level] = { y, height };
     const parts = titleParts.current.slice(0, levels);
     if (parts.length < levels || parts.includes(undefined as never)) return;
     titleBottom.current = parts.reduce((top, part) => top + part.y, 0) + parts[levels - 1].height;
   };
-  const onTitleLayout = onTitlePartLayout(0, 1);
+  const onTitleLayout = (event: LayoutChangeEvent) => onTitlePartLayout(0, 1, event);
 
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { y } = event.nativeEvent.contentOffset;
