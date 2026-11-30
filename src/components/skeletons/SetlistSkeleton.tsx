@@ -1,5 +1,5 @@
 import {} from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import SkeletonBox from '@/components/SkeletonBox';
 import { useChronicleColors } from '@/utils/colors';
@@ -42,6 +42,10 @@ function buildStyles(colors: ReturnType<typeof useChronicleColors>) {
       alignItems: 'center',
       gap: Space.s12,
     },
+    titleRow: {
+      paddingHorizontal: Space.edge,
+      paddingTop: Space.s8,
+    },
     heroBlock: {
       paddingHorizontal: Space.edge,
       paddingVertical: Space.s16,
@@ -76,23 +80,20 @@ function buildStyles(colors: ReturnType<typeof useChronicleColors>) {
   });
 }
 
-export default function SetlistSkeleton() {
+interface Props {
+  /**
+   * On a phone the setlist opens under the native bar, which holds the back button: the
+   * artist's name sits in the page, above the venue and date, and scrolls with them.
+   */
+  underNativeBar?: boolean;
+}
+
+export default function SetlistSkeleton({ underNativeBar = false }: Props) {
   const colors = useChronicleColors();
   const styles = buildStyles(colors);
 
-  return (
-    <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={styles.container}
-      testID="loading-skeleton"
-    >
-      <View style={styles.backBar}>
-        <View style={styles.backBarRow}>
-          <SkeletonBox width={48} height={14} borderRadius={Radius.sm} />
-          <SkeletonBox width={160} height={20} borderRadius={Radius.full} />
-        </View>
-      </View>
-
+  const body = (
+    <>
       <View style={styles.heroBlock}>
         <SkeletonBox width={200} height={18} borderRadius={Radius.full} />
         <SkeletonBox
@@ -128,6 +129,36 @@ export default function SetlistSkeleton() {
           <SongRow key={i} styles={styles} />
         ))}
       </View>
+    </>
+  );
+
+  if (underNativeBar) {
+    return (
+      <SafeAreaView edges={['left', 'right']} style={styles.container} testID="loading-skeleton">
+        <ScrollView testID="setlist-skeleton-scroll" contentInsetAdjustmentBehavior="automatic">
+          <View style={styles.titleRow}>
+            <SkeletonBox width={180} height={28} borderRadius={Radius.full} />
+          </View>
+          {body}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
+
+  return (
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={styles.container}
+      testID="loading-skeleton"
+    >
+      <View style={styles.backBar}>
+        <View style={styles.backBarRow}>
+          <SkeletonBox width={48} height={14} borderRadius={Radius.sm} />
+          <SkeletonBox width={160} height={20} borderRadius={Radius.full} />
+        </View>
+      </View>
+
+      {body}
     </SafeAreaView>
   );
 }

@@ -1,6 +1,6 @@
 import { StyleSheet } from 'react-native';
 import { router } from 'expo-router';
-import { act, fireEvent, waitFor, within } from 'expo-router/testing-library';
+import { act, fireEvent, waitFor } from 'expo-router/testing-library';
 import { encode } from 'jpeg-js';
 import { artistTint } from '@/utils/artistTint';
 import { chronicleLight } from '@/utils/colors';
@@ -43,11 +43,7 @@ beforeEach(async () => {
 // Tests run with the light color scheme.
 const theme = () => chronicleLight;
 
-type Queries = Awaited<ReturnType<typeof findScreen>>;
-// The setlist draws its own back button; on a phone the artist has the native bar's.
-const backColor = (screen: Queries) =>
-  StyleSheet.flatten(within(screen.getByTestId('back-button')).getByText('← Back').props.style)
-    .color;
+// On a phone the artist and the setlist have the native bar's back button.
 const nativeBackColor = (title: string) => findNativeHeader(title)?.props.color;
 
 async function openArtist(mbid: string) {
@@ -76,7 +72,7 @@ it('tints the setlist screen too', async () => {
   const screen = await findScreen('setlist-screen');
 
   expect(await screen.findByTestId('artist-glow')).toBeOnTheScreen();
-  expect(backColor(screen)).toBe(artistTint(WINE, theme()).accent);
+  expect(nativeBackColor('Radiohead')).toBe(artistTint(WINE, theme()).accent);
   const tour = StyleSheet.flatten(screen.getByText('In Rainbows Tour').props.style);
   expect(tour.color).toBe(artistTint(WINE, theme()).accent);
   // The color is the only trace of the photo: the header shows the name without it.

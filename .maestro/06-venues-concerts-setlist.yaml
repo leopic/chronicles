@@ -20,8 +20,9 @@ name: Venues → venue concerts → setlist → back chain
     index: 0
 - assertVisible:
     id: "setlist-screen"
+# On an iPhone the setlist has the native bar's back button.
 - tapOn:
-    id: "back-button"
+    id: "BackButton"
 - assertVisible:
     id: "venue-concerts-screen"
 # On an iPhone the venue has the native bar's back button.

@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
-import { findNativeHeader, findScreen, launchApp } from '../../../test/screen';
+import { findNativeHeader, findScreen, headerButtonLabels, launchApp } from '../../../test/screen';
 
 // Flipped per test: the phone layout is the default.
 let mockIsTablet = false;
@@ -322,5 +322,117 @@ describe('artist', () => {
     expect(artist.getByTestId('back-button')).toBeOnTheScreen();
     expect(artist.getByText('Filed under R')).toBeOnTheScreen();
     expect(timeline.queryByText('Filed under R')).not.toBeOnTheScreen();
+  });
+});
+
+// The setlist works like the artist: the native bar with the back button (in the artist's tint)
+// and the recognition badge, the name at the top of the page over the venue and date, and in
+// the bar once it has scrolled under it.
+describe('setlist', () => {
+  const href = '/(concerts)/set-1';
+  const badge = 'Show recognition for this concert';
+
+  async function openSetlist() {
+    await launchApp();
+    await act(async () => router.push(href));
+    return findScreen('setlist-screen');
+  }
+
+  it('has the native bar, back button and badge on a phone, with the name in the page', async () => {
+    const setlist = await openSetlist();
+    const page = within(setlist.getByTestId('setlist-scroll'));
+
+    expect(findNativeHeader('Radiohead')?.props).toMatchObject({
+      hidden: false,
+      hideBackButton: false,
+      largeTitle: false,
+      translucent: true,
+      titleColor: 'transparent',
+    });
+    expect(setlist.queryByTestId('back-button')).not.toBeOnTheScreen();
+    expect(within(page.getByTestId('setlist-title')).getByText('Radiohead')).toBeOnTheScreen();
+    expect(page.getByText('In Rainbows Tour')).toBeOnTheScreen();
+    await waitFor(() => expect(headerButtonLabels('Radiohead')).toContain(badge));
+    expect(setlist.queryByTestId('recognition-badge')).not.toBeOnTheScreen();
+    expect(screen.getByTestId('setlist-scroll')).toHaveProp(
+      'contentInsetAdjustmentBehavior',
+      'automatic',
+    );
+  });
+
+  it('shows the name in the bar once it has scrolled under it', async () => {
+    const setlist = await openSetlist();
+    const scroll = setlist.getByTestId('setlist-scroll');
+    const titleColor = () => findNativeHeader('Radiohead')?.props.titleColor;
+    // The name is 40 pt high at the top of the page, which rests 106 pt under the bar.
+    await fireEvent(setlist.getByTestId('setlist-title'), 'layout', {
+      nativeEvent: { layout: { x: 0, y: 0, width: 300, height: 40 } },
+    });
+    const scrollTo = (y: number) =>
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y } } });
+
+    await scrollTo(-106);
+    expect(titleColor()).toBe('transparent');
+    await scrollTo(-106 + 50);
+    expect(titleColor()).not.toBe('transparent');
+    await scrollTo(-106 + 20);
+    expect(titleColor()).toBe('transparent');
+  });
+
+  it('shows the bar while the setlist loads', async () => {
+    const loading = jest
+      .spyOn(dbOperations, 'getSetlistById')
+      .mockReturnValue(new Promise<never>(() => {}));
+    try {
+      await launchApp();
+      await act(async () => router.push(href));
+
+      // The skeleton sits under the bar, as the setlist will.
+      await waitFor(() =>
+        expect(screen.getByTestId('setlist-skeleton-scroll')).toHaveProp(
+          'contentInsetAdjustmentBehavior',
+          'automatic',
+        ),
+      );
+      expect(findNativeHeader('')?.props).toMatchObject({ hidden: false, translucent: true });
+    } finally {
+      loading.mockRestore();
+    }
+  });
+
+  // On its own: a setlist still loading under it would have a bar titled '' too.
+  it('shows the bar when the setlist is not there', async () => {
+    await launchApp();
+    await act(async () => router.push('/(concerts)/missing'));
+
+    expect(await screen.findByText('Setlist not found')).toBeOnTheScreen();
+    expect(findNativeHeader('')?.props).toMatchObject({ hidden: false, translucent: true });
+  });
+
+  // Android has no glass buttons in the bar: the badge is the setlist's own, on the right.
+  it('has a plain bar with the name and the badge on Android', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await openSetlist();
+
+      expect(findNativeHeader('Radiohead')?.props).toMatchObject({
+        hidden: false,
+        translucent: false,
+      });
+      expect(await screen.findByTestId('recognition-badge')).toBeOnTheScreen();
+      expect(headerButtonLabels('Radiohead')).not.toContain(badge);
+    } finally {
+      platform.restore();
+    }
+  });
+
+  it('keeps its own header on the iPad', async () => {
+    mockIsTablet = true;
+    const setlist = await openSetlist();
+
+    expect(findNativeHeader('Radiohead')).toBeUndefined();
+    expect(setlist.getByTestId('back-button')).toBeOnTheScreen();
+    expect(await setlist.findByTestId('recognition-badge')).toBeOnTheScreen();
+    expect(setlist.queryByTestId('setlist-title')).not.toBeOnTheScreen();
   });
 });
