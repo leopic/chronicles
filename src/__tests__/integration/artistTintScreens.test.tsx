@@ -6,7 +6,7 @@ import { artistTint } from '@/utils/artistTint';
 import { chronicleLight } from '@/utils/colors';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import { findScreen, launchApp, openTab } from '../../../test/screen';
+import { findNativeHeader, findScreen, launchApp, openTab } from '../../../test/screen';
 
 const PHOTO = 'https://cdn.example/artist/x/250x250-000000-80-0-0.jpg';
 const WINE = '#942130';
@@ -44,9 +44,11 @@ beforeEach(async () => {
 const theme = () => chronicleLight;
 
 type Queries = Awaited<ReturnType<typeof findScreen>>;
+// The setlist draws its own back button; on a phone the artist has the native bar's.
 const backColor = (screen: Queries) =>
   StyleSheet.flatten(within(screen.getByTestId('back-button')).getByText('← Back').props.style)
     .color;
+const nativeBackColor = (title: string) => findNativeHeader(title)?.props.color;
 
 async function openArtist(mbid: string) {
   await openTab('(artists)');
@@ -62,7 +64,7 @@ it("tints the artist screen with the artist's photo color", async () => {
   const screen = await openArtist('artist-1');
 
   expect(await screen.findByTestId('artist-glow')).toBeOnTheScreen();
-  expect(backColor(screen)).toBe(accent);
+  expect(nativeBackColor('Radiohead')).toBe(accent);
   const date = StyleSheet.flatten(screen.getByText('Mar 15, 2024').props.style);
   expect(date.color).toBe(accent);
 });
@@ -94,7 +96,7 @@ it("drops one artist's color on the next artist's screen", async () => {
   const next = await findScreen('artist-concerts-screen');
   expect(await next.findByText('Filed under A')).toBeOnTheScreen();
   expect(next.queryByTestId('artist-glow')).not.toBeOnTheScreen();
-  expect(backColor(next)).toBe(theme().accent);
+  expect(nativeBackColor('Arctic Monkeys')).toBe(theme().accent);
 });
 
 // The setlist header shows no photo, so the screen itself must ask for the color.
@@ -113,7 +115,7 @@ it('finds the color for a setlist opened before any photo asked for it', async (
 it('keeps the theme colors for a photo without a clear color', async () => {
   const screen = await openArtist('artist-2');
 
-  expect(backColor(screen)).toBe(theme().accent);
+  expect(nativeBackColor('The Strokes')).toBe(theme().accent);
   expect(screen.queryByTestId('artist-glow')).not.toBeOnTheScreen();
 });
 
@@ -136,5 +138,5 @@ it('tints the screen once the photo color is found while it is open', async () =
 
   await act(async () => releasePhoto());
   await waitFor(() => expect(screen.getByTestId('artist-glow')).toBeOnTheScreen());
-  expect(backColor(screen)).not.toBe(theme().accent);
+  expect(nativeBackColor('Daft Punk')).not.toBe(theme().accent);
 });

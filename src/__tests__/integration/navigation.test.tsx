@@ -42,7 +42,8 @@ it('artists → artist concerts → setlist → back chain', async () => {
   expect(setlist.getByText('Someday')).toBeOnTheScreen();
 
   await goBackFrom('setlist-screen');
-  await goBackFrom('artist-concerts-screen');
+  // On a phone the artist has the native bar's back button.
+  await goBackThroughNativeBar('artist-concerts-screen');
   expect(screen).toHaveSegments(['(tabs)', '(artists)']);
 });
 

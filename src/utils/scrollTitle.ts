@@ -17,10 +17,12 @@ import { Type } from './typography';
  *
  * Give the scroll view onScroll, scrollEventThrottle and contentInsetAdjustmentBehavior=
  * "automatic", and the page's title row onTitleLayout; that row's parent must sit at the top of
- * the scroll content. Android gets a plain, solid bar with the title (see largeTitle.ts).
+ * the scroll content. Android gets a plain, solid bar with the title (see largeTitle.ts). The
+ * back button takes tintColor, else the theme accent, as the screens' own back buttons did.
  */
 export function useScrollTitle(title: string, tintColor?: string) {
   const colors = useChronicleColors();
+  const tint = tintColor ?? colors.accent;
   // Where the scroll view rests at its top: under the bar iOS insets it, so above 0. Only the
   // first offset above 0 counts, as in useScrollViewTop; a pull to refresh goes further.
   const rest = useRef(0);
@@ -47,7 +49,7 @@ export function useScrollTitle(title: string, tintColor?: string) {
           headerTransparent: true,
           headerShadowVisible: false,
           headerLargeTitleEnabled: false,
-          headerTintColor: tintColor,
+          headerTintColor: tint,
           headerTitleStyle: {
             fontFamily: Type.headline.fontFamily,
             color: titleUnderBar ? colors.textPrimary : 'transparent',
@@ -57,7 +59,7 @@ export function useScrollTitle(title: string, tintColor?: string) {
           headerShown: true,
           title,
           headerShadowVisible: false,
-          headerTintColor: tintColor,
+          headerTintColor: tint,
           headerStyle: { backgroundColor: colors.background },
           headerTitleStyle: { fontFamily: Type.headline.fontFamily, color: colors.textPrimary },
         };

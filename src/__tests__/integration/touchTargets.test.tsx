@@ -144,7 +144,9 @@ it('gives back buttons and the venue link 44 pt targets', async () => {
   await act(async () =>
     router.navigate({ pathname: '/(artists)/concerts', params: { artist: 'artist-1' } }),
   );
-  expectTouchTarget((await findScreen('artist-concerts-screen')).getByTestId('back-button'));
+  // So is the artist's.
+  const artist = await findScreen('artist-concerts-screen');
+  expect(artist.queryByTestId('back-button')).not.toBeOnTheScreen();
 });
 
 // On a phone the back button is the native bar's, which iOS sizes; the iPad keeps this header.
