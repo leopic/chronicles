@@ -231,3 +231,96 @@ describe('venue', () => {
     expect(timeline.queryByText(link)).not.toBeOnTheScreen();
   });
 });
+
+// The artist works like the venue: the native bar with the back button (in the artist's tint), the
+// name in the page over the photo, and in the bar once it has scrolled under it.
+describe('artist', () => {
+  const href = '/(artists)/concerts?artist=artist-1';
+
+  async function openArtist() {
+    await launchApp();
+    await act(async () => router.push(href));
+    return findScreen('artist-concerts-screen');
+  }
+
+  it('has the native bar and back button on a phone, with the name in the page', async () => {
+    const artist = await openArtist();
+    const timeline = within(artist.getByTestId('artist-concerts-scroll'));
+
+    expect(findNativeHeader('Radiohead')?.props).toMatchObject({
+      hidden: false,
+      hideBackButton: false,
+      largeTitle: false,
+      translucent: true,
+      titleColor: 'transparent',
+    });
+    expect(artist.queryByTestId('back-button')).not.toBeOnTheScreen();
+    expect(within(timeline.getByTestId('artist-title')).getByText('Radiohead')).toBeOnTheScreen();
+    expect(timeline.getByText('Filed under R')).toBeOnTheScreen();
+    expect(screen.getByTestId('artist-concerts-scroll')).toHaveProp(
+      'contentInsetAdjustmentBehavior',
+      'automatic',
+    );
+  });
+
+  it('shows the name in the bar once it has scrolled under it', async () => {
+    const artist = await openArtist();
+    const scroll = artist.getByTestId('artist-concerts-scroll');
+    const titleColor = () => findNativeHeader('Radiohead')?.props.titleColor;
+    // The row (4 pt down) holds the avatar and a text block (10 pt into the row), with the 34 pt
+    // name 6 pt into the block: the name ends 54 pt into the page, the row much later. Inner
+    // views lay out first.
+    const layout = async (testID: string, y: number, height: number) =>
+      fireEvent(artist.getByTestId(testID), 'layout', {
+        nativeEvent: { layout: { x: 0, y, width: 300, height } },
+      });
+    await layout('artist-name', 6, 34);
+    await layout('artist-text', 10, 80);
+    await layout('artist-title', 4, 100);
+    const scrollTo = (y: number) =>
+      fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y } } });
+
+    await scrollTo(-106);
+    expect(titleColor()).toBe('transparent');
+    await scrollTo(-106 + 50);
+    expect(titleColor()).toBe('transparent');
+    // The name is under the bar; the rest of the row isn't yet.
+    await scrollTo(-106 + 56);
+    expect(titleColor()).not.toBe('transparent');
+
+    // The text block moves 20 pt down (the avatar grew): so does the name.
+    await layout('artist-text', 30, 80);
+    await scrollTo(-106 + 56);
+    expect(titleColor()).toBe('transparent');
+    await scrollTo(-106 + 76);
+    expect(titleColor()).not.toBe('transparent');
+  });
+
+  it('shows the bar while the concerts load', async () => {
+    const loading = jest
+      .spyOn(dbOperations, 'getSetlistsByArtist')
+      .mockReturnValue(new Promise<never>(() => {}));
+    try {
+      await launchApp();
+      await act(async () => router.push(href));
+
+      await waitFor(() =>
+        expect(findNativeHeader('Radiohead')?.props).toMatchObject({ hidden: false }),
+      );
+      expect(screen.queryByTestId('artist-concerts-screen')).not.toBeOnTheScreen();
+    } finally {
+      loading.mockRestore();
+    }
+  });
+
+  it('keeps its own header on the iPad', async () => {
+    mockIsTablet = true;
+    const artist = await openArtist();
+    const timeline = within(artist.getByTestId('artist-concerts-scroll'));
+
+    expect(findNativeHeader('Radiohead')).toBeUndefined();
+    expect(artist.getByTestId('back-button')).toBeOnTheScreen();
+    expect(artist.getByText('Filed under R')).toBeOnTheScreen();
+    expect(timeline.queryByText('Filed under R')).not.toBeOnTheScreen();
+  });
+});

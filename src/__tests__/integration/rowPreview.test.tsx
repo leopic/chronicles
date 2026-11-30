@@ -3,6 +3,7 @@ import { seedDatabase } from '../../../test/database';
 import {
   findScreen,
   goBackFrom,
+  goBackThroughNativeBar,
   inLinkPreview,
   launchApp,
   openTab,
@@ -56,7 +57,7 @@ it("peeks at the setlist from a row in an artist's concerts and opens it once", 
 
   // Two backs reach the artists list: one setlist and one artist screen were pushed.
   await goBackFrom('setlist-screen');
-  await goBackFrom('artist-concerts-screen');
+  await goBackThroughNativeBar('artist-concerts-screen');
   expect(screen).toHaveSegments(['(tabs)', '(artists)']);
 });
 

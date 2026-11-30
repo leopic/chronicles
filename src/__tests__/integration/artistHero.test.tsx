@@ -2,7 +2,7 @@ import { act, fireEvent, waitFor } from 'expo-router/testing-library';
 import * as artistImageService from '@/services/artistImageService';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import { findScreen, launchApp, openTab } from '../../../test/screen';
+import { findNativeHeader, findScreen, launchApp, openTab } from '../../../test/screen';
 
 const PHOTO = 'https://cdn.example/artist/x/250x250-000000-80-0-0.jpg';
 
@@ -35,7 +35,8 @@ it("shows the artist's photo, large, behind the top of the artist screen", async
   expect(JSON.stringify(photo.props.source)).toContain(
     'https://cdn.example/artist/x/1000x1000-000000-80-0-0.jpg',
   );
-  expect(screen.getByTestId('back-pill')).toBeOnTheScreen();
+  // On a phone the back button is the native bar's, over the photo.
+  expect(findNativeHeader('Radiohead')?.props).toMatchObject({ hidden: false, translucent: true });
   // The big photo shows who it is: no small one next to the name, as on the setlist.
   expect(screen.getByText('Radiohead')).toBeOnTheScreen();
   expect(screen.queryByLabelText('Radiohead')).not.toBeOnTheScreen();

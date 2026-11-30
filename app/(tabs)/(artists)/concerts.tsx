@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
+import { Stack, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { dbOperations } from '@/database/operations';
 import type { DBArtist, SetlistWithDetails } from '@/types/database';
 import { parseSetlistDate, formatDate } from '@/utils/date';
@@ -19,6 +19,8 @@ import { Space } from '@/utils/spacing';
 import { RIVER_DOT_TOP } from '@/components/river';
 import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
+import { useScrollTitle } from '@/utils/scrollTitle';
+import { useTabletLayout } from '@/utils/tablet';
 
 interface ConcertWithDetails extends SetlistWithDetails {
   artistName: string;
@@ -95,6 +97,13 @@ export default function ArtistConcertsListScreen() {
     headerSubtitle: {
       ...Type.subheadline,
       color: colors.textSecondary,
+    },
+    // The phone's header scrolls with the timeline, under the native bar and its back button.
+    pageHeader: {
+      paddingHorizontal: Space.edge,
+      paddingBottom: Space.s12,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
     },
     // ── Timeline river ──────────────────────────────────────────────────
     scrollView: {
@@ -205,6 +214,11 @@ export default function ArtistConcertsListScreen() {
   const tint = useArtistTint(artistMbid);
   const heroPhoto = useArtistHeroPhoto(artistMbid);
   const tinted = tint ? { color: tint.accent } : null;
+  const { isTablet } = useTabletLayout();
+  // Phone: the native bar and back button, like the list it opens from, with the name in the
+  // page, where a long one can wrap. The iPad keeps its own header.
+  const nativeHeader = !isTablet;
+  const scrollTitle = useScrollTitle(artistName, tint?.accent);
 
   useEffect(() => {
     if (!artistMbid) return;
@@ -276,8 +290,19 @@ export default function ArtistConcertsListScreen() {
       .sort((a, b) => parseInt(b.year) - parseInt(a.year));
   })();
 
+  // Also while the concerts load. Header options outlive the branch that set them (an iPad
+  // window can grow past the phone width), so each branch sets them.
+  const bar = (
+    <Stack.Screen options={nativeHeader ? scrollTitle.options : { headerShown: false }} />
+  );
+
   if (loading) {
-    return <ConcertListSkeleton />;
+    return (
+      <>
+        {bar}
+        <ConcertListSkeleton underNativeBar={nativeHeader} />
+      </>
+    );
   }
 
   const uniqueCities = new Set(concerts.map((c) => c.cityName)).size;
@@ -288,47 +313,70 @@ export default function ArtistConcertsListScreen() {
     t('common.country', { count: uniqueCountries }),
   ];
 
+  // The photo or avatar, the name, the counts and the letter it's filed under.
+  const headerBody = (
+    <View
+      style={styles.artistRow}
+      onLayout={(event) => nativeHeader && scrollTitle.onTitlePartLayout(0, 3, event)}
+      testID="artist-title"
+    >
+      {/* The photo behind the header already shows who it is, as on the setlist. */}
+      {!heroPhoto && (
+        <ArtistImage mbid={artistMbid} imageUrl={artistImageUrl} size="header" name={artistName} />
+      )}
+      <View
+        style={styles.artistTextBlock}
+        onLayout={(event) => nativeHeader && scrollTitle.onTitlePartLayout(1, 3, event)}
+        testID="artist-text"
+      >
+        {/* The bar's title shows once this name, not the whole row, is under the bar. */}
+        <Text
+          style={styles.headerTitle}
+          onLayout={(event) => nativeHeader && scrollTitle.onTitlePartLayout(2, 3, event)}
+          testID="artist-name"
+        >
+          {artistName}
+        </Text>
+        <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>
+        {artist && (
+          <Text style={styles.headerSubtitle}>
+            {t('artists.filedUnder', { letter: indexLetter(artist) })}
+          </Text>
+        )}
+      </View>
+    </View>
+  );
+
   return (
     <SafeAreaView
-      edges={['top', 'left', 'right']}
+      edges={nativeHeader ? ['left', 'right'] : ['top', 'left', 'right']}
       style={styles.container}
       testID="artist-concerts-screen"
     >
+      {bar}
       {tint && <ArtistGlow tint={tint} />}
       {heroPhoto && <ArtistHero photoUrl={heroPhoto} />}
       {/* Inline header */}
-      <View style={styles.inlineHeader}>
-        <View style={styles.backRow}>
-          <BackButton onPress={() => router.back()} color={tint?.accent} onPhoto={!!heroPhoto} />
-        </View>
-        <View style={styles.artistRow}>
-          {/* The photo behind the header already shows who it is, as on the setlist. */}
-          {!heroPhoto && (
-            <ArtistImage
-              mbid={artistMbid}
-              imageUrl={artistImageUrl}
-              size="header"
-              name={artistName}
-            />
-          )}
-          <View style={styles.artistTextBlock}>
-            <Text style={styles.headerTitle}>{artistName}</Text>
-            <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>
-            {artist && (
-              <Text style={styles.headerSubtitle}>
-                {t('artists.filedUnder', { letter: indexLetter(artist) })}
-              </Text>
-            )}
+      {!nativeHeader && (
+        <View style={styles.inlineHeader}>
+          <View style={styles.backRow}>
+            <BackButton onPress={() => router.back()} color={tint?.accent} onPhoto={!!heroPhoto} />
           </View>
+          {headerBody}
         </View>
-      </View>
+      )}
 
       {/* Concerts list */}
       <TabScrollView
+        testID="artist-concerts-scroll"
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
+        onScroll={nativeHeader ? scrollTitle.onScroll : undefined}
+        scrollEventThrottle={16}
       >
+        {nativeHeader && <View style={styles.pageHeader}>{headerBody}</View>}
         {concerts.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyStateText}>{t('artists.noConcertsFound')}</Text>

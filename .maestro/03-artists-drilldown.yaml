@@ -23,7 +23,8 @@ name: Artists → concerts → setlist → back chain
     id: "back-button"
 - assertVisible:
     id: "artist-concerts-screen"
+# On an iPhone the artist has the native bar's back button.
 - tapOn:
-    id: "back-button"
+    id: "BackButton"
 - assertVisible:
     id: "artists-screen"
