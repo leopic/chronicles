@@ -18,8 +18,9 @@ import { Type } from './typography';
  * Give the scroll view onScroll, scrollEventThrottle and contentInsetAdjustmentBehavior=
  * "automatic", and the page's title row onTitleLayout; that row's parent must sit at the top of
  * the scroll content. A title nested deeper (a name in a text block in a row) gives each level,
- * outermost first, onTitlePartLayout(level, levels): their offsets add up to where it ends. Android gets a plain, solid bar with the title (see largeTitle.ts). The
- * back button takes tintColor, else the theme accent, as the screens' own back buttons did.
+ * outermost first, onTitlePartLayout(level, levels): their offsets add up to where it ends.
+ * Android gets a plain, solid bar with the title (see largeTitle.ts). The back button takes
+ * tintColor, else the theme accent, as the screens' own back buttons did.
  */
 export function useScrollTitle(title: string, tintColor?: string) {
   const colors = useChronicleColors();
