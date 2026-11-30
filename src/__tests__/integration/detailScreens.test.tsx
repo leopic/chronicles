@@ -2,6 +2,7 @@ import { StyleSheet, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
+import { chronicleLight } from '@/utils/colors';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
 import { findNativeHeader, findScreen, launchApp, openTab } from '../../../test/screen';
 
@@ -107,9 +108,14 @@ it('shows city coordinates and the country flag', async () => {
   await waitFor(() => expect(findNativeHeader('🇩🇪 Germany')).toBeDefined());
 });
 
-it('shows "Setlist not found" in the middle of the screen', async () => {
-  await act(async () => router.navigate('/(concerts)/no-such-setlist'));
-  const message = await screen.findByText('Setlist not found');
-  const page = StyleSheet.flatten(message.parent?.props.style as ViewStyle);
-  expect(page?.justifyContent).toBe('center');
-});
+// Every tab opens the same setlist screen, so the message looks the same in each.
+it.each(['/(concerts)', '/(artists)', '/(venues)', '/(home)/concert'])(
+  'shows "Setlist not found" in the middle of the screen in %s',
+  async (tab) => {
+    await act(async () => router.navigate(`${tab}/no-such-setlist`));
+    const message = await screen.findByText('Setlist not found');
+    const page = StyleSheet.flatten(message.parent?.props.style as ViewStyle);
+    expect(page?.justifyContent).toBe('center');
+    expect(StyleSheet.flatten(message.props.style).color).toBe(chronicleLight.accent);
+  },
+);
