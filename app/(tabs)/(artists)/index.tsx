@@ -156,7 +156,7 @@ export default function ArtistsScreen() {
       return (
         <>
           <Stack.Screen options={{ headerShown: false }} />
-          <ListSkeleton variant="artists" />
+          <ListSkeleton variant="artists" searchable />
         </>
       );
     }
@@ -165,7 +165,7 @@ export default function ArtistsScreen() {
         <Stack.Screen options={largeTitle} />
         {nativeSearch && searchBar}
         {toolbar}
-        <ListSkeleton variant="artists" underLargeTitle />
+        <ListSkeleton variant="artists" searchable underLargeTitle />
       </>
     );
   }

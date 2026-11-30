@@ -5,11 +5,28 @@ import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
 import { findNativeHeader, findScreen, headerButtonLabels, launchApp } from '../../../test/screen';
 
-// Flipped per test: the phone layout is the default.
+// Flipped per test: the phone layout is the default. resizeWindow flips it on an open screen,
+// as an iPad window that grows past the phone width does.
 let mockIsTablet = false;
-jest.mock('@/utils/tablet', () => ({
-  useTabletLayout: () => ({ isTablet: mockIsTablet, sidebarWidth: 360 }),
-}));
+const mockWindowListeners = new Set<() => void>();
+jest.mock('@/utils/tablet', () => {
+  const { useSyncExternalStore } = jest.requireActual('react');
+  const subscribe = (listener: () => void) => {
+    mockWindowListeners.add(listener);
+    return () => mockWindowListeners.delete(listener);
+  };
+  return {
+    useTabletLayout: () => ({
+      isTablet: useSyncExternalStore(subscribe, () => mockIsTablet),
+      sidebarWidth: 360,
+    }),
+  };
+});
+
+async function resizeWindow(tablet: boolean) {
+  mockIsTablet = tablet;
+  await act(async () => mockWindowListeners.forEach((listener) => listener()));
+}
 
 beforeAll(seedDatabase);
 
@@ -434,5 +451,32 @@ describe('setlist', () => {
     expect(setlist.getByTestId('back-button')).toBeOnTheScreen();
     expect(await setlist.findByTestId('recognition-badge')).toBeOnTheScreen();
     expect(setlist.queryByTestId('setlist-title')).not.toBeOnTheScreen();
+  });
+});
+
+// Header options outlive the render that set them, so every layout sets its own: a window that
+// grows to the iPad width hides the bar (the screen draws its own back row), and shrinking
+// brings it back.
+describe.each([
+  { screen: 'continent', href: '/(venues)/continent-detail?continentName=Europe', title: 'Europe' },
+  { screen: 'country', href: '/(venues)/country-detail?country=Germany', title: '🇩🇪 Germany' },
+  { screen: 'city', href: '/(venues)/city-detail?city=Berlin&country=Germany', title: 'Berlin' },
+  { screen: 'venue', href: '/(venues)/concerts?venue=venue-2', title: 'Columbiahalle' },
+  { screen: 'artist', href: '/(artists)/concerts?artist=artist-1', title: 'Radiohead' },
+  { screen: 'setlist', href: '/(concerts)/set-1', title: 'Radiohead' },
+] as const)('$screen across the iPad width', ({ href, title }) => {
+  it('hides the native bar on the iPad width and shows it again on the phone width', async () => {
+    await launchApp();
+    await act(async () => router.push(href));
+    await waitFor(() => expect(findNativeHeader(title)?.props.hidden).toBe(false));
+    expect(screen.queryByTestId('back-button')).not.toBeOnTheScreen();
+
+    await resizeWindow(true);
+    expect(await screen.findByTestId('back-button')).toBeOnTheScreen();
+    expect(findNativeHeader(title)?.props.hidden ?? true).toBe(true);
+
+    await resizeWindow(false);
+    await waitFor(() => expect(findNativeHeader(title)?.props.hidden).toBe(false));
+    expect(screen.queryByTestId('back-button')).not.toBeOnTheScreen();
   });
 });

@@ -291,7 +291,7 @@ export default function ConcertsScreen() {
       return (
         <>
           {noLargeTitle}
-          <ListSkeleton variant="sort" />
+          <ListSkeleton variant="sort" searchable />
         </>
       );
     }
@@ -300,7 +300,7 @@ export default function ConcertsScreen() {
         <Stack.Screen options={largeTitle} />
         {nativeSearch && searchBar}
         {toolbar}
-        <ListSkeleton variant="sort" underLargeTitle />
+        <ListSkeleton variant="sort" searchable underLargeTitle />
       </>
     );
   }
