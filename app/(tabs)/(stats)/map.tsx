@@ -1,18 +1,25 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import VenuesMapView from '@/components/VenuesMapView';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import { BackButton } from '@/components/ui';
 import { Space } from '@/utils/spacing';
+import { usePlainBarOptions } from '@/utils/largeTitle';
+import { useTabletLayout } from '@/utils/tablet';
 
 export default function VenuesMapScreen() {
   const colors = useChronicleColors();
   const { t } = useTranslation();
   const router = useRouter();
+  // On a phone the native bar holds the back button and the title, as on the other screens; a
+  // swipe back then doesn't bring the Stats title in over the map. The iPad keeps this header.
+  const { isTablet } = useTabletLayout();
+  const nativeBar = !isTablet;
+  const barOptions = usePlainBarOptions(t('map.title'));
 
   const styles = StyleSheet.create({
     container: {
@@ -41,12 +48,21 @@ export default function VenuesMapScreen() {
   });
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container}>
-      <View style={styles.header}>
-        <BackButton onPress={() => router.back()} />
-        <Text style={styles.title}>{t('map.title')}</Text>
-        <Text style={styles.subtitle}>{t('map.subtitle')}</Text>
-      </View>
+    <SafeAreaView
+      edges={nativeBar ? ['left', 'right'] : ['top', 'left', 'right']}
+      style={styles.container}
+      testID="map-screen"
+    >
+      {/* Options outlive the render that set them (an iPad window can grow past the phone
+          width), so both layouts set them. */}
+      <Stack.Screen options={nativeBar ? barOptions : { headerShown: false }} />
+      {!nativeBar && (
+        <View style={styles.header}>
+          <BackButton onPress={() => router.back()} />
+          <Text style={styles.title}>{t('map.title')}</Text>
+          <Text style={styles.subtitle}>{t('map.subtitle')}</Text>
+        </View>
+      )}
 
       <View style={styles.mapWrapper}>
         <VenuesMapView />

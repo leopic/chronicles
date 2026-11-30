@@ -40,3 +40,22 @@ export function useLargeTitleOptions(title: string): ScreenOptions {
     headerTitleStyle: { fontFamily: Type.headline.fontFamily, color: colors.textPrimary },
   };
 }
+
+/**
+ * Header options for a pushed screen that doesn't scroll, such as the map: a plain, solid bar
+ * with a small title and the back button in the theme accent. A large title would never
+ * collapse there, and a transparent bar would sit on top of the content.
+ */
+export function usePlainBarOptions(title: string): ScreenOptions {
+  const colors = useChronicleColors();
+  return {
+    headerShown: true,
+    title,
+    headerLargeTitleEnabled: false,
+    headerTransparent: false,
+    headerShadowVisible: false,
+    headerTintColor: colors.accent,
+    headerStyle: { backgroundColor: colors.background },
+    headerTitleStyle: { fontFamily: Type.headline.fontFamily, color: colors.textPrimary },
+  };
+}
