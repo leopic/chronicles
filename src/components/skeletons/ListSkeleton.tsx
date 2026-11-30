@@ -23,14 +23,21 @@ interface Props {
    * the first scroll view it sees, so the rows sit in one under it, like the list that follows.
    */
   underLargeTitle?: boolean;
+  /** The list has a search field (Artists, Venues, Concerts); the place lists have none. */
+  searchable?: boolean;
 }
 
-export default function ListSkeleton({ cardCount = 5, variant, underLargeTitle = false }: Props) {
+export default function ListSkeleton({
+  cardCount = 5,
+  variant,
+  underLargeTitle = false,
+  searchable = false,
+}: Props) {
   // On an iPhone the real order is a Sort By menu in the native bar, with no pills.
   const showSortBar = !!variant && !sortMenuInHeader(underLargeTitle);
   const showGeoStrip = variant === 'venues' && !geoMenuInHeader(underLargeTitle);
   // On an iPhone the real search field is already in the native bar.
-  const showSearchBar = !searchInHeader(underLargeTitle);
+  const showSearchBar = searchable && !searchInHeader(underLargeTitle);
   const showAvatars = variant === 'artists';
   const colors = useChronicleColors();
   const { isTablet, sidebarWidth } = useTabletLayout();
@@ -164,12 +171,14 @@ export default function ListSkeleton({ cardCount = 5, variant, underLargeTitle =
       {(showSearchBar || showSortBar) && (
         <View style={styles.controls}>
           {showSearchBar && (
-            <SkeletonBox
-              width="auto"
-              height={40}
-              borderRadius={Radius.md}
-              style={styles.searchBar}
-            />
+            <View testID="loading-skeleton-search">
+              <SkeletonBox
+                width="auto"
+                height={40}
+                borderRadius={Radius.md}
+                style={styles.searchBar}
+              />
+            </View>
           )}
           {showSortBar && (
             <View style={styles.sortPills} testID="loading-skeleton-sort">

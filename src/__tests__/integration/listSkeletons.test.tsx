@@ -1,5 +1,7 @@
 import { Platform } from 'react-native';
-import { waitFor } from 'expo-router/testing-library';
+import { render } from '@testing-library/react-native';
+import { screen, waitFor } from 'expo-router/testing-library';
+import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import { dbOperations } from '@/database/operations';
 import { seedDatabase } from '../../../test/database';
 import { findNativeHeader, headerSearchBar, inTab, launchApp, openTab } from '../../../test/screen';
@@ -85,6 +87,8 @@ describe.each(tabs)('$tab loading', ({ tab, label, title, load, search }) => {
       await openTab(`(${tab})`);
       await waitFor(() => expect(inTab(label, 'loading-skeleton-scroll')).toHaveLength(1));
       expect(inTab(label, 'loading-skeleton-sort')).toHaveLength(1);
+      // Android has no search field in the bar: the list keeps its own.
+      expect(inTab(label, 'loading-skeleton-search')).toHaveLength(1);
     } finally {
       platform.restore();
     }
@@ -98,5 +102,29 @@ describe.each(tabs)('$tab loading', ({ tab, label, title, load, search }) => {
     expect(inTab(label, 'loading-skeleton-scroll')).toHaveLength(0);
     expect(findNativeHeader(title)).toBeUndefined();
     expect(inTab(label, 'loading-skeleton-sort')).toHaveLength(1);
+    expect(inTab(label, 'loading-skeleton-search')).toHaveLength(1);
+  });
+});
+
+// The place lists (continents, countries, cities and their details) have no search field, so
+// their loading rows draw none either, also where the field would sit in the list.
+describe('a list without search', () => {
+  it('draws no search field on Android', async () => {
+    mockIsTablet = false;
+    const platform = jest.replaceProperty(Platform, 'OS', 'android');
+    try {
+      await render(<ListSkeleton cardCount={3} underLargeTitle />);
+      expect(screen.getByTestId('loading-skeleton-scroll')).toBeOnTheScreen();
+      expect(screen.queryByTestId('loading-skeleton-search')).not.toBeOnTheScreen();
+    } finally {
+      platform.restore();
+    }
+  });
+
+  it('draws no search field on the iPad', async () => {
+    mockIsTablet = true;
+    await render(<ListSkeleton variant="sort" />);
+    expect(screen.getByTestId('loading-skeleton-sort')).toBeOnTheScreen();
+    expect(screen.queryByTestId('loading-skeleton-search')).not.toBeOnTheScreen();
   });
 });

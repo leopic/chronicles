@@ -115,7 +115,7 @@ export default function VenuesScreen() {
       return (
         <>
           {noLargeTitle}
-          <ListSkeleton variant="venues" />
+          <ListSkeleton variant="venues" searchable />
         </>
       );
     }
@@ -132,7 +132,7 @@ export default function VenuesScreen() {
         {(geoMenuInHeader(true) || sortMenuInHeader(true)) && (
           <VenueToolbar geoStats={geoStats} sortOption={sortOption} onSortChange={setSortOption} />
         )}
-        <ListSkeleton variant="venues" underLargeTitle />
+        <ListSkeleton variant="venues" searchable underLargeTitle />
       </>
     );
   }
