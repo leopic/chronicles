@@ -1,8 +1,15 @@
 import { fireEvent, screen, within } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
+import { chronicleLight } from '@/utils/colors';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import { findNativeHeader, findScreen, launchApp, openTab } from '../../../test/screen';
+import {
+  findNativeHeader,
+  findScreen,
+  goBackThroughNativeBar,
+  launchApp,
+  openTab,
+} from '../../../test/screen';
 
 // Each test picks the layout; the mock reads the flag when the hook runs.
 let mockIsTablet = false;
@@ -164,10 +171,32 @@ describe('sections', () => {
     expect(stats.getByText('3')).toBeOnTheScreen();
   });
 
+  // On a phone the map has the native bar and back button, like the other pushed screens.
   it('opens the world map from the map card', async () => {
     const stats = await openStats();
     await fireEvent.press(stats.getByLabelText('Open world map'));
-    expect(await screen.findByText('Venues Map')).toBeOnTheScreen();
+    const map = await findScreen('map-screen');
+    expect(findNativeHeader('Venues Map')?.props).toMatchObject({
+      hidden: false,
+      hideBackButton: false,
+      largeTitle: false,
+      translucent: false,
+      // The back button in the theme accent, as on the other screens (tests run in light).
+      color: chronicleLight.accent,
+    });
+    expect(map.queryByTestId('back-button')).not.toBeOnTheScreen();
+    await goBackThroughNativeBar('map-screen');
+    expect(screen).toHaveSegments(['(tabs)', '(stats)']);
+  });
+
+  it('keeps the map header on the iPad', async () => {
+    mockIsTablet = true;
+    const stats = await openStats();
+    await fireEvent.press(stats.getByLabelText('Open world map'));
+    const map = await findScreen('map-screen');
+    expect(map.getByText('Venues Map')).toBeOnTheScreen();
+    expect(map.getByTestId('back-button')).toBeOnTheScreen();
+    expect(findNativeHeader('Venues Map')).toBeUndefined();
   });
 });
 
