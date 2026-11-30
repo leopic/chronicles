@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable } from 'react-native';
-import { useIsPreview, useRouter, useSegments, type Href } from 'expo-router';
+import { View, Text, StyleSheet, Pressable, Platform } from 'react-native';
+import { Stack, useIsPreview, useRouter, useSegments, type Href } from 'expo-router';
 import { BackButton, Icon, TabScrollView } from '@/components/ui';
 import PhotoChip from '@/components/ui/PhotoChip';
 import ArtistGlow from '@/components/ArtistGlow';
@@ -19,6 +19,7 @@ import { Space } from '@/utils/spacing';
 import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { IconSize } from '@/utils/iconSize';
+import type { ScrollTitle } from '@/utils/scrollTitle';
 
 // Intro and outro tapes, by the song's tape value.
 const TAPE_BADGES: Record<
@@ -57,12 +58,18 @@ interface SetlistProps {
   setlist: SetlistWithDetails;
   sets: SetWithSongs[];
   onBackPress?: () => void;
+  /**
+   * The screen's native bar (a phone), which holds the back button. The artist's name then
+   * sits at the top of the page, scrolls with the venue and date, and shows in the bar once
+   * it is under it; the recognition badge is a button in the bar.
+   */
+  scrollTitle?: ScrollTitle;
 }
 
 // The round recognition badge in the top bar.
 const BADGE_SIZE = 30;
 
-export default function Setlist({ setlist, sets, onBackPress }: SetlistProps) {
+export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: SetlistProps) {
   const { t } = useTranslation();
   const colors = useChronicleColors();
   // The artist's photo color replaces the theme accent on this screen.
@@ -167,6 +174,15 @@ export default function Setlist({ setlist, sets, onBackPress }: SetlistProps) {
     navBadgeLandmark: {
       backgroundColor: colors.goldSoft,
       borderColor: colors.gold,
+    },
+    // The name at the top of the page, under the native bar: it can wrap there.
+    pageTitle: {
+      paddingHorizontal: Space.edge,
+      paddingTop: Space.s8,
+    },
+    pageArtistName: {
+      ...Type.title1,
+      color: colors.textPrimary,
     },
     hero: {
       paddingHorizontal: Space.edge,
@@ -321,80 +337,118 @@ export default function Setlist({ setlist, sets, onBackPress }: SetlistProps) {
     songPlays.map((row) => [`${row.setId}:${row.songOrder.toString()}`, row.plays]),
   );
 
+  const openRecognition = () =>
+    // A native form sheet (see TabStack). navigate, not push: a quick second tap
+    // finds the sheet already open and doesn't stack another one.
+    router.navigate(`/${tab}/recognition/${setlist.id}` as Href);
+
+  const badge = facts && (
+    <Pressable
+      testID="recognition-badge"
+      style={({ pressed }) => [styles.navBadgeTarget, { opacity: pressed ? 0.7 : 1 }]}
+      onPress={openRecognition}
+      accessibilityRole="button"
+      accessibilityLabel={t('recognition.badgeAccessibilityLabel')}
+    >
+      {heroPhoto && !isLandmark ? (
+        // Over the photo, the badge matches the back link's chip.
+        <PhotoChip style={styles.navBadgeShape} testID="badge-chip">
+          <Icon sf="sparkles" md="sparkles-outline" size={IconSize.subheadline} color={accent} />
+        </PhotoChip>
+      ) : (
+        <View style={[styles.navBadge, isLandmark && styles.navBadgeLandmark]}>
+          <Icon
+            sf={isLandmark ? 'trophy.fill' : 'sparkles'}
+            md={isLandmark ? 'trophy' : 'sparkles-outline'}
+            size={IconSize.subheadline}
+            color={isLandmark ? colors.gold : accent}
+          />
+        </View>
+      )}
+    </Pressable>
+  );
+
+  // Hero block
+  const hero = (
+    <View style={styles.hero}>
+      <Text style={styles.venueName}>{setlist.venue?.name || t('common.unknownVenue')}</Text>
+      {location !== '' && <Text style={styles.locationLine}>{location}</Text>}
+      <Text style={styles.dateLine}>{eventDate}</Text>
+      {setlist.eventDate && (
+        // A drawing of the day in its month; the date line above already says it.
+        <Text style={styles.monthStrip} accessibilityElementsHidden importantForAccessibility="no">
+          {formatMonthStrip(setlist.eventDate)}
+        </Text>
+      )}
+      {guestNames.length > 0 && (
+        <Text style={styles.guestsLine}>
+          {t('setlist.withGuests', { names: guestNames.join(', ') })}
+        </Text>
+      )}
+      {setlist.tour?.name && <Text style={styles.tourName}>{setlist.tour.name}</Text>}
+    </View>
+  );
+
   return (
     <>
       {/* The color glow under the photo shows for an artist without one. */}
       {tint && <ArtistGlow tint={tint} />}
       {heroPhoto && <ArtistHero photoUrl={heroPhoto} />}
+      {scrollTitle && facts && Platform.OS === 'ios' && (
+        // A glass button in the bar, like the back button.
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon={isLandmark ? 'trophy.fill' : 'sparkles'}
+            tintColor={isLandmark ? colors.gold : accent}
+            accessibilityLabel={t('recognition.badgeAccessibilityLabel')}
+            onPress={openRecognition}
+          />
+        </Stack.Toolbar>
+      )}
+      {scrollTitle && Platform.OS !== 'ios' && (
+        <Stack.Screen options={{ headerRight: badge ? () => badge : undefined }} />
+      )}
       {/* Back bar — hidden when used as an inline pane */}
-      <View style={styles.backBar}>
-        <View style={styles.backBarRow}>
-          {onBackPress && !isPreview && (
-            <BackButton onPress={onBackPress} color={tint?.accent} onPhoto={!!heroPhoto} />
-          )}
-          <Text style={styles.artistName} numberOfLines={1}>
-            {setlist.artist?.name || t('common.unknownArtist')}
-          </Text>
-          {facts && (
-            <Pressable
-              testID="recognition-badge"
-              style={({ pressed }) => [styles.navBadgeTarget, { opacity: pressed ? 0.7 : 1 }]}
-              // A native form sheet (see TabStack). navigate, not push: a quick second tap
-              // finds the sheet already open and doesn't stack another one.
-              onPress={() => router.navigate(`/${tab}/recognition/${setlist.id}` as Href)}
-              accessibilityRole="button"
-              accessibilityLabel={t('recognition.badgeAccessibilityLabel')}
-            >
-              {heroPhoto && !isLandmark ? (
-                // Over the photo, the badge matches the back link's chip.
-                <PhotoChip style={styles.navBadgeShape} testID="badge-chip">
-                  <Icon
-                    sf="sparkles"
-                    md="sparkles-outline"
-                    size={IconSize.subheadline}
-                    color={accent}
-                  />
-                </PhotoChip>
-              ) : (
-                <View style={[styles.navBadge, isLandmark && styles.navBadgeLandmark]}>
-                  <Icon
-                    sf={isLandmark ? 'trophy.fill' : 'sparkles'}
-                    md={isLandmark ? 'trophy' : 'sparkles-outline'}
-                    size={IconSize.subheadline}
-                    color={isLandmark ? colors.gold : accent}
-                  />
-                </View>
+      {!scrollTitle && (
+        <>
+          <View style={styles.backBar}>
+            <View style={styles.backBarRow}>
+              {onBackPress && !isPreview && (
+                <BackButton onPress={onBackPress} color={tint?.accent} onPhoto={!!heroPhoto} />
               )}
-            </Pressable>
-          )}
-        </View>
-      </View>
-
-      {/* Hero block */}
-      <View style={styles.hero}>
-        <Text style={styles.venueName}>{setlist.venue?.name || t('common.unknownVenue')}</Text>
-        {location !== '' && <Text style={styles.locationLine}>{location}</Text>}
-        <Text style={styles.dateLine}>{eventDate}</Text>
-        {setlist.eventDate && (
-          // A drawing of the day in its month; the date line above already says it.
-          <Text
-            style={styles.monthStrip}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-          >
-            {formatMonthStrip(setlist.eventDate)}
-          </Text>
-        )}
-        {guestNames.length > 0 && (
-          <Text style={styles.guestsLine}>
-            {t('setlist.withGuests', { names: guestNames.join(', ') })}
-          </Text>
-        )}
-        {setlist.tour?.name && <Text style={styles.tourName}>{setlist.tour.name}</Text>}
-      </View>
+              <Text style={styles.artistName} numberOfLines={1}>
+                {setlist.artist?.name || t('common.unknownArtist')}
+              </Text>
+              {badge}
+            </View>
+          </View>
+          {hero}
+        </>
+      )}
 
       {/* Sets */}
-      <TabScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+      <TabScrollView
+        testID="setlist-scroll"
+        style={styles.scrollView}
+        showsVerticalScrollIndicator={false}
+        contentInsetAdjustmentBehavior={scrollTitle ? 'automatic' : undefined}
+        onScroll={scrollTitle?.onScroll}
+        scrollEventThrottle={16}
+      >
+        {scrollTitle && (
+          <>
+            <View
+              style={styles.pageTitle}
+              onLayout={scrollTitle.onTitleLayout}
+              testID="setlist-title"
+            >
+              <Text style={styles.pageArtistName}>
+                {setlist.artist?.name || t('common.unknownArtist')}
+              </Text>
+            </View>
+            {hero}
+          </>
+        )}
         {activeSets.map((set, index) => (
           <View key={set.id}>
             <View style={styles.sectionHeader}>

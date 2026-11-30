@@ -1,8 +1,19 @@
+import { router } from 'expo-router';
 import { act, fireEvent, waitFor } from 'expo-router/testing-library';
 import * as artistImageService from '@/services/artistImageService';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import { findScreen, launchApp, openTab } from '../../../test/screen';
+import { findNativeHeader, findScreen, launchApp, openTab } from '../../../test/screen';
+
+// Flipped per test: the phone layout is the default.
+let mockIsTablet = false;
+jest.mock('@/utils/tablet', () => ({
+  useTabletLayout: () => ({ isTablet: mockIsTablet, sidebarWidth: 360 }),
+}));
+
+afterEach(() => {
+  mockIsTablet = false;
+});
 
 const PHOTO = 'https://cdn.example/artist/x/250x250-000000-80-0-0.jpg';
 
@@ -38,8 +49,19 @@ it("shows the artist's photo, large, behind the top of the setlist", async () =>
   );
   // Decoration: VoiceOver skips it.
   expect(screen.queryByTestId('artist-hero')).not.toBeOnTheScreen();
+  // On a phone the back button and the badge are the native bar's glass buttons, which read
+  // over the photo; the bar itself is clear.
+  expect(findNativeHeader('Radiohead')?.props).toMatchObject({ translucent: true });
+  expect(screen.queryByTestId('back-pill')).not.toBeOnTheScreen();
+});
+
+it('puts the back link and badge on pills over the photo on the iPad', async () => {
+  mockIsTablet = true;
+  await act(async () => router.push('/(concerts)/set-1'));
+  const screen = await findScreen('setlist-screen');
+
   // The back link sits on a pill, so it reads whatever the photo shows behind it.
-  expect(screen.getByTestId('back-pill')).toBeOnTheScreen();
+  expect(await screen.findByTestId('back-pill')).toBeOnTheScreen();
   expect(await screen.findByTestId('badge-chip')).toBeOnTheScreen();
 });
 

@@ -3,7 +3,6 @@ import { seedDatabase } from '../../../test/database';
 import {
   findNativeHeader,
   findScreen,
-  goBackFrom,
   goBackThroughNativeBar,
   launchApp,
   openTab,
@@ -26,7 +25,8 @@ it('concerts → setlist → back', async () => {
   expect(setlist.getByText('The Strokes')).toBeOnTheScreen();
   expect(setlist.getByText('Hard to Explain')).toBeOnTheScreen();
 
-  await goBackFrom('setlist-screen');
+  // On a phone the setlist has the native bar's back button.
+  await goBackThroughNativeBar('setlist-screen');
   expect(screen).toHaveSegments(['(tabs)', '(concerts)']);
 });
 
@@ -41,7 +41,7 @@ it('artists → artist concerts → setlist → back chain', async () => {
   const setlist = await findScreen('setlist-screen');
   expect(setlist.getByText('Someday')).toBeOnTheScreen();
 
-  await goBackFrom('setlist-screen');
+  await goBackThroughNativeBar('setlist-screen');
   // On a phone the artist has the native bar's back button.
   await goBackThroughNativeBar('artist-concerts-screen');
   expect(screen).toHaveSegments(['(tabs)', '(artists)']);
@@ -58,7 +58,7 @@ it('venues → venue concerts → setlist → back chain', async () => {
   const setlist = await findScreen('setlist-screen');
   expect(setlist.getByText('Kraftwerk')).toBeOnTheScreen();
 
-  await goBackFrom('setlist-screen');
+  await goBackThroughNativeBar('setlist-screen');
   // On a phone the venue has the native bar's back button.
   await goBackThroughNativeBar('venue-concerts-screen');
   expect(screen).toHaveSegments(['(tabs)', '(venues)']);

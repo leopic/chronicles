@@ -73,3 +73,5 @@ export function useScrollTitle(title: string, tintColor?: string) {
 
   return { options, onScroll, onTitleLayout, onTitlePartLayout };
 }
+
+export type ScrollTitle = ReturnType<typeof useScrollTitle>;

@@ -56,12 +56,6 @@ export async function openTab(tab: '(concerts)' | '(artists)' | '(venues)' | '(s
   await act(async () => router.navigate(`/(tabs)/${tab}`));
 }
 
-export async function goBackFrom(testID: string) {
-  const current = await findScreen(testID);
-  await fireEvent.press(current.getByTestId('back-button'));
-  await waitFor(() => expect(screen.queryByTestId(testID)).not.toBeOnTheScreen());
-}
-
 /**
  * Goes back from a screen under a native header, which has the bar's back button and none of
  * its own. Under Jest the bar isn't rendered: go back the way its button does.

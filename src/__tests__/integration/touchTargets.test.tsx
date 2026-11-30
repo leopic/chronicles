@@ -22,6 +22,16 @@ import {
   pressHeaderButton,
 } from '../../../test/screen';
 
+// Flipped per test: the phone layout is the default.
+let mockIsTablet = false;
+jest.mock('@/utils/tablet', () => ({
+  useTabletLayout: () => ({ isTablet: mockIsTablet, sidebarWidth: 360 }),
+}));
+
+afterEach(() => {
+  mockIsTablet = false;
+});
+
 beforeAll(seedDatabase);
 
 beforeEach(launchApp);
@@ -182,9 +192,10 @@ it('gives the search field and its clear button 44 pt targets', async () => {
   expectTouchTarget(screen.getByLabelText('Clear search'));
 });
 
-it('gives the recognition badge on a setlist a 44 pt target', async () => {
-  await openTab('(concerts)');
-  await fireEvent.press((await findScreen('concerts-screen')).getByTestId('concert-set-1'));
+// On a phone both are buttons in the native bar, which iOS sizes.
+it("gives the iPad setlist's back button and recognition badge 44 pt targets", async () => {
+  mockIsTablet = true;
+  await act(async () => router.push('/(concerts)/set-1'));
   const setlist = await findScreen('setlist-screen');
   expectTouchTarget(setlist.getByTestId('back-button'));
   expectTouchTarget(await setlist.findByTestId('recognition-badge'));

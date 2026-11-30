@@ -2,7 +2,6 @@ import { fireEvent, screen } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
 import {
   findScreen,
-  goBackFrom,
   goBackThroughNativeBar,
   inLinkPreview,
   launchApp,
@@ -41,7 +40,7 @@ it.each([
   expect((await findScreen('setlist-screen')).getByText('The Strokes')).toBeOnTheScreen();
 
   // One back reaches the list: the Link and the row did not both push the setlist.
-  await goBackFrom('setlist-screen');
+  await goBackThroughNativeBar('setlist-screen');
   expect(screen).toHaveSegments(['(tabs)', '(concerts)']);
 });
 
@@ -56,7 +55,7 @@ it("peeks at the setlist from a row in an artist's concerts and opens it once", 
   expect((await findScreen('setlist-screen')).getByText('Someday')).toBeOnTheScreen();
 
   // Two backs reach the artists list: one setlist and one artist screen were pushed.
-  await goBackFrom('setlist-screen');
+  await goBackThroughNativeBar('setlist-screen');
   await goBackThroughNativeBar('artist-concerts-screen');
   expect(screen).toHaveSegments(['(tabs)', '(artists)']);
 });
@@ -70,6 +69,6 @@ it('peeks at the setlist from a dashboard timeline row and opens it once', async
   await fireEvent.press(row);
   expect((await findScreen('setlist-screen')).getByText('The Strokes')).toBeOnTheScreen();
 
-  await goBackFrom('setlist-screen');
+  await goBackThroughNativeBar('setlist-screen');
   expect(screen).toHaveSegments(['(tabs)', '(home)']);
 });

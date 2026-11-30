@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
-import { findScreen, launchApp } from '../../../test/screen';
+import { findScreen, launchApp, pressHeaderButton } from '../../../test/screen';
 
 beforeAll(seedDatabase);
 beforeEach(launchApp);
@@ -17,6 +17,9 @@ const screenOf = (node: Node) => {
   return parent;
 };
 
+// On a phone the badge is a button in the native bar.
+const pressBadge = () => pressHeaderButton('Show recognition for this concert');
+
 // The badge opens the sheet in the tab the setlist is in: each tab's stack has the route.
 it.each([
   ['(home)', '/(home)/concert/set-1'],
@@ -25,8 +28,8 @@ it.each([
   ['(venues)', '/(venues)/set-1'],
 ] as const)('opens the recognition sheet in %s as a native form sheet', async (tab, href) => {
   await act(async () => router.push(href));
-  const setlist = await findScreen('setlist-screen');
-  await fireEvent.press(await setlist.findByTestId('recognition-badge'));
+  await findScreen('setlist-screen');
+  await pressBadge();
 
   const sheet = await screen.findByTestId('recognition-sheet');
   expect(screen).toHaveSegments(['(tabs)', tab, 'recognition', '[id]']);
@@ -47,9 +50,9 @@ const segmentsOf = (tab: string) =>
 
 it('opens one sheet for a quick second tap', async () => {
   await act(async () => router.push('/(concerts)/set-1'));
-  const badge = await (await findScreen('setlist-screen')).findByTestId('recognition-badge');
-  await fireEvent.press(badge);
-  await fireEvent.press(badge);
+  await findScreen('setlist-screen');
+  await pressBadge();
+  await pressBadge();
   await screen.findByTestId('recognition-sheet');
 
   await fireEvent.press(screen.getByTestId('recognition-done-button'));

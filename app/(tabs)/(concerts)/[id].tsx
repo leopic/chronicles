@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Stack, useIsPreview, useRouter, useLocalSearchParams } from 'expo-router';
 import { dbOperations } from '@/database/operations';
 import type { SetlistWithDetails, SetWithSongs } from '@/types/database';
 import Setlist from '@/components/Setlist';
@@ -10,6 +10,9 @@ import { Type } from '@/utils/typography';
 import SetlistSkeleton from '@/components/skeletons/SetlistSkeleton';
 import { useTranslation } from 'react-i18next';
 import { Space } from '@/utils/spacing';
+import { useTabletLayout } from '@/utils/tablet';
+import { useScrollTitle } from '@/utils/scrollTitle';
+import { useArtistTint } from '@/utils/useArtistTint';
 
 export default function SetlistDetailScreen() {
   const { t } = useTranslation();
@@ -55,21 +58,53 @@ export default function SetlistDetailScreen() {
     };
   }, [id]);
 
+  // On a phone the native bar holds the back button (in the artist's tint), as on the screens
+  // the setlist opens from; the artist's name is in the page and shows in the bar once it has
+  // scrolled under it. The iPad and a long-press peek keep the setlist's own top bar.
+  const { isTablet } = useTabletLayout();
+  const isPreview = useIsPreview();
+  const nativeBar = !isTablet && !isPreview;
+  const tint = useArtistTint(setlist?.artist?.mbid);
+  const scrollTitle = useScrollTitle(
+    setlist ? setlist.artist?.name || t('common.unknownArtist') : '',
+    tint?.accent,
+  );
+  const edges = nativeBar ? (['left', 'right'] as const) : (['top', 'left', 'right'] as const);
+
+  // Also while it loads and when it isn't found. Header options outlive the branch that set
+  // them (an iPad window can grow past the phone width), so each branch sets them. A peek
+  // can't set any.
+  const bar = isPreview ? null : (
+    <Stack.Screen options={nativeBar ? scrollTitle.options : { headerShown: false }} />
+  );
+
   if (loading) {
-    return <SetlistSkeleton />;
+    return (
+      <>
+        {bar}
+        <SetlistSkeleton underNativeBar={nativeBar} />
+      </>
+    );
   }
 
   if (!setlist) {
     return (
-      <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, styles.notFound]}>
+      <SafeAreaView edges={edges} style={[styles.container, styles.notFound]}>
+        {bar}
         <Text style={styles.errorText}>{t('setlist.notFound')}</Text>
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={styles.container} testID="setlist-screen">
-      <Setlist setlist={setlist} sets={sets} onBackPress={() => router.back()} />
+    <SafeAreaView edges={edges} style={styles.container} testID="setlist-screen">
+      {bar}
+      <Setlist
+        setlist={setlist}
+        sets={sets}
+        onBackPress={nativeBar ? undefined : () => router.back()}
+        scrollTitle={nativeBar ? scrollTitle : undefined}
+      />
     </SafeAreaView>
   );
 }
