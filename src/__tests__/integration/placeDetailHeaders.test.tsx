@@ -267,15 +267,24 @@ describe('artist', () => {
     const artist = await openArtist();
     const scroll = artist.getByTestId('artist-concerts-scroll');
     const titleColor = () => findNativeHeader('Radiohead')?.props.titleColor;
-    await fireEvent(artist.getByTestId('artist-title'), 'layout', {
-      nativeEvent: { layout: { x: 0, y: 4, width: 300, height: 80 } },
-    });
+    // The row (4 pt down) holds the avatar and a text block (10 pt into the row), whose first line
+    // is the 34 pt name: the name ends 48 pt into the page, the row much later.
+    const layout = async (testID: string, y: number, height: number) =>
+      fireEvent(artist.getByTestId(testID), 'layout', {
+        nativeEvent: { layout: { x: 0, y, width: 300, height } },
+      });
+    await layout('artist-title', 4, 100);
+    await layout('artist-text', 10, 80);
+    await layout('artist-name', 0, 34);
     const scrollTo = (y: number) =>
       fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y } } });
 
     await scrollTo(-106);
     expect(titleColor()).toBe('transparent');
-    await scrollTo(-106 + 90);
+    await scrollTo(-106 + 40);
+    expect(titleColor()).toBe('transparent');
+    // The name is under the bar; the rest of the row isn't yet.
+    await scrollTo(-106 + 50);
     expect(titleColor()).not.toBe('transparent');
   });
 

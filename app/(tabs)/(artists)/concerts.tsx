@@ -317,15 +317,26 @@ export default function ArtistConcertsListScreen() {
   const headerBody = (
     <View
       style={styles.artistRow}
-      onLayout={nativeHeader ? scrollTitle.onTitleLayout : undefined}
+      onLayout={nativeHeader ? scrollTitle.onTitlePartLayout(0, 3) : undefined}
       testID="artist-title"
     >
       {/* The photo behind the header already shows who it is, as on the setlist. */}
       {!heroPhoto && (
         <ArtistImage mbid={artistMbid} imageUrl={artistImageUrl} size="header" name={artistName} />
       )}
-      <View style={styles.artistTextBlock}>
-        <Text style={styles.headerTitle}>{artistName}</Text>
+      <View
+        style={styles.artistTextBlock}
+        onLayout={nativeHeader ? scrollTitle.onTitlePartLayout(1, 3) : undefined}
+        testID="artist-text"
+      >
+        {/* The bar's title shows once this name, not the whole row, is under the bar. */}
+        <Text
+          style={styles.headerTitle}
+          onLayout={nativeHeader ? scrollTitle.onTitlePartLayout(2, 3) : undefined}
+          testID="artist-name"
+        >
+          {artistName}
+        </Text>
         <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>
         {artist && (
           <Text style={styles.headerSubtitle}>

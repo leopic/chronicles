@@ -138,5 +138,6 @@ it('tints the screen once the photo color is found while it is open', async () =
 
   await act(async () => releasePhoto());
   await waitFor(() => expect(screen.getByTestId('artist-glow')).toBeOnTheScreen());
+  expect(nativeBackColor('Daft Punk')).toEqual(expect.any(String));
   expect(nativeBackColor('Daft Punk')).not.toBe(theme().accent);
 });
