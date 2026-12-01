@@ -194,6 +194,10 @@ changes go out as an OTA update to the `preview` channel, for the preview build 
 native fingerprint, with the command `.eas/workflows/ship-main.yml` runs (on a clean `main`,
 after `yarn install --immutable`):
 `EXPO_PUBLIC_COMMIT=<sha7> npx -y eas-cli@<pinned> update --channel preview --environment preview --platform ios --upload-source-maps --message "<subject>" --non-interactive`.
+Before you publish, check what the workflow checked: the runtime version matches the installed
+preview build (compare with the last update, `eas update:list --branch preview`), and
+`SETLISTFM_API_KEY` is set in the EAS `preview` environment (an update without it crashes every
+build at launch). Use the `eas-cli` version pinned in `ship-main.yml`.
 A native change needs a new preview build; build it locally (`eas build --local`) where you
 can. `ship-main.yml` still exists but runs only by hand
 (`eas workflow:run ship-main.yml --ref main`); ask Leo before starting it or any other EAS
