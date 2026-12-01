@@ -20,6 +20,7 @@ import { useTabletLayout } from '@/utils/tablet';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
+import { useScreenReady } from '@/utils/useScreenReady';
 
 export default function VenuesScreen() {
   const colors = useChronicleColors();
@@ -37,6 +38,7 @@ export default function VenuesScreen() {
   const [rawVenues, setRawVenues] = useState<VenueWithStats[]>([]);
   const [geoStats, setGeoStats] = useState<GeoStats | null>(null);
   const [loading, setLoading] = useState(true);
+  useScreenReady(!loading);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('recent');
   const [refreshing, setRefreshing] = useState(false);

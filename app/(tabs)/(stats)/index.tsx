@@ -28,6 +28,7 @@ import {
   type YearSummaries,
 } from '@/components/stats/statsData';
 import { createStatsStyles } from '@/components/stats/statsStyles';
+import { useScreenReady } from '@/utils/useScreenReady';
 
 export default function StatsScreen() {
   const { t } = useTranslation();
@@ -56,6 +57,7 @@ export default function StatsScreen() {
   const [topCountry, setTopCountry] = useState<{ name: string; pct: number } | null>(null);
   const [topCity, setTopCity] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  useScreenReady(!loading);
 
   // Load on focus, and again when a sync ends while the screen is open. Not
   // useFocusEffect(useCallback(…)): React Compiler keeps only the useCallback deps the

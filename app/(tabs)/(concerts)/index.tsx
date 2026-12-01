@@ -32,6 +32,7 @@ import ConcertYearGroup from '@/components/concerts/ConcertYearGroup';
 import type { ConcertListItem, ConcertWithDetails, YearGroup } from '@/components/concerts/types';
 import { useConcertsStyles } from '@/components/concerts/useConcertsStyles';
 import { useTabletLayout } from '@/utils/tablet';
+import { useScreenReady } from '@/utils/useScreenReady';
 
 function groupConcertsByYear(concertsToGroup: ConcertWithDetails[]): YearGroup[] {
   const groups: { [year: string]: ConcertWithDetails[] } = {};
@@ -145,6 +146,7 @@ export default function ConcertsScreen() {
   const { lastSyncTimestamp } = useSyncContext();
   const [rawConcerts, setRawConcerts] = useState<ConcertWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
+  useScreenReady(!loading);
   const [sortOption, setSortOption] = useState<SortOption>('recent');
   // Search, year and sort sit above the list (on a phone, at its top), so new results start at
   // the top, not where the old ones were. The search in the native bar does it once, as it

@@ -29,6 +29,7 @@ import { useTabletLayout } from '@/utils/tablet';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
+import { useScreenReady } from '@/utils/useScreenReady';
 
 // The A–Z strip files an artist under its name.
 const artistName = (artist: ArtistWithStats) => artist.name;
@@ -45,6 +46,7 @@ export default function ArtistsScreen() {
   const router = useRouter();
   const [rawArtists, setRawArtists] = useState<ArtistWithStats[]>([]);
   const [loading, setLoading] = useState(true);
+  useScreenReady(!loading);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('recent');
   // Search and sort sit above the list (on a phone, at its top), so new results start at the

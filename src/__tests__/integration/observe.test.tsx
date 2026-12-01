@@ -12,8 +12,11 @@ it('marks the app interactive once the root layout is ready', async () => {
 
   // The expo-router integration is on, so Time to Interactive carries the route it was
   // recorded on. Without the integration it would fall back to a call with no routeName.
-  expect(markInteractive).toHaveBeenCalledTimes(1);
-  expect(markInteractive).toHaveBeenCalledWith(
+  // Screens mark themselves ready too (useScreenReady), and each of those calls reaches
+  // AppMetrics as well; the session keeps only the first one as the app's TTI. The root layout
+  // must make that first call, before any screen has loaded its data.
+  expect(markInteractive.mock.calls[0][0]).toEqual(
     expect.objectContaining({ routeName: expect.any(String) }),
   );
+  expect(markInteractive.mock.calls[0][0]?.routeName).not.toMatch(/\(home\)/);
 });
