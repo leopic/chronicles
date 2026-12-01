@@ -32,6 +32,13 @@ jest.mock('expo-widgets', () => ({
     reload: jest.fn(),
     getTimeline: jest.fn(async () => []),
   }),
+  widgetsDirectory: 'file:///widgets/',
+}));
+
+// The widget's artist photos are files in the app group: none under Jest.
+jest.mock('@/widgets/widgetArt', () => ({
+  widgetArtistArt: jest.fn(async () => ({ photo: '', color: '' })),
+  pruneWidgetPhotos: jest.fn(),
 }));
 
 // DatabaseManager logs its init steps through console.warn; they're noise here.

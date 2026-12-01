@@ -2,9 +2,15 @@ import { Platform } from 'react-native';
 import { router } from 'expo-router';
 import { act, waitFor } from 'expo-router/testing-library';
 import i18n from '@/i18n';
+import { artistTint } from '@/utils/artistTint';
 import { chronicleDark, chronicleLight } from '@/utils/colors';
 import OnThisDayWidget from '@/widgets/OnThisDayWidget';
-import { buildOnThisDayTimeline, TIMELINE_DAYS } from '@/widgets/onThisDayTimeline';
+import {
+  buildOnThisDayTimeline,
+  TIMELINE_DAYS,
+  updateOnThisDayWidget,
+} from '@/widgets/onThisDayTimeline';
+import { pruneWidgetPhotos, widgetArtistArt } from '@/widgets/widgetArt';
 import { seedDatabase } from '../../../test/database';
 import { findScreen, launchApp } from '../../../test/screen';
 
@@ -32,7 +38,9 @@ describe('the widget timeline', () => {
       headingShort: 'ON THIS DAY',
       yearsAgo: '2 years ago',
       artistName: 'Radiohead',
-      detail: expect.stringMatching(/^Madison Square Garden · .*2024/),
+      venue: 'Madison Square Garden',
+      cityDate: expect.stringMatching(/^New York · .*2024/),
+      tour: 'In Rainbows Tour',
       url: 'chronicles:///concert/set-1',
     });
     // A week on, the closer concert wins.
@@ -63,11 +71,44 @@ describe('the widget timeline', () => {
     const [entry] = await buildOnThisDayTimeline(from, t);
     expect(entry.props.light).toEqual({
       background: chronicleLight.background,
+      backgroundClear: `${chronicleLight.background}00`,
       accent: chronicleLight.accent,
       text: chronicleLight.textPrimary,
       muted: chronicleLight.textSecondary,
     });
     expect(entry.props.dark.background).toBe(chronicleDark.background);
+  });
+
+  describe("with the artist's photo", () => {
+    const art = widgetArtistArt as jest.Mock;
+    beforeEach(() => {
+      art.mockImplementation(async (mbid: string) =>
+        mbid === 'artist-1'
+          ? { photo: 'file:///widgets/artist-radiohead.jpg', color: '#cc3300' }
+          : { photo: '', color: '' },
+      );
+    });
+    afterEach(() => art.mockReset().mockResolvedValue({ photo: '', color: '' }));
+
+    it('shows the photo, in its color', async () => {
+      const timeline = await buildOnThisDayTimeline(from, t);
+      const radiohead = timeline[7].props;
+      expect(radiohead.photo).toBe('file:///widgets/artist-radiohead.jpg');
+      expect(radiohead.light.accent).toBe(artistTint('#cc3300', chronicleLight).accent);
+      expect(radiohead.dark.accent).toBe(artistTint('#cc3300', chronicleDark).accent);
+      // No photo: the theme accent.
+      expect(timeline[21].props).toMatchObject({ photo: '' });
+      expect(timeline[21].props.light.accent).toBe(chronicleLight.accent);
+    });
+
+    it('gets each photo once and keeps only the photos it shows', async () => {
+      await buildOnThisDayTimeline(from, t);
+      const asked = art.mock.calls.map(([mbid]) => mbid);
+      expect(new Set(asked).size).toBe(asked.length);
+      const shown = (pruneWidgetPhotos as jest.Mock).mock.lastCall?.[0] as Map<string, string>;
+      expect(shown.get('artist-1')).toBe('file:///widgets/artist-radiohead.jpg');
+      expect([...shown.values()].filter(Boolean)).toHaveLength(1);
+    });
   });
 });
 
@@ -90,6 +131,25 @@ describe('the app', () => {
     } finally {
       platform.restore();
     }
+  });
+
+  // Start and a sync can ask at once: the second waits, so the two never save or delete the same
+  // photos at the same time.
+  it('runs one update at a time', async () => {
+    const art = widgetArtistArt as jest.Mock;
+    await updateOnThisDayWidget(t, new Date(2026, 2, 1));
+    updateTimeline.mockClear();
+    art.mockClear();
+    await Promise.all([
+      updateOnThisDayWidget(t, new Date(2026, 2, 1)),
+      updateOnThisDayWidget(t, new Date(2026, 2, 1)),
+    ]);
+    const [firstDone, secondDone] = updateTimeline.mock.invocationCallOrder;
+    const lookups = art.mock.invocationCallOrder;
+    const secondStarted = lookups.find((order) => order > firstDone);
+    expect(secondStarted).toBeDefined();
+    expect(lookups.filter((order) => order < firstDone)).toHaveLength(lookups.length / 2);
+    expect(secondDone).toBeGreaterThan(secondStarted as number);
   });
 
   // The widget's link: a concert opens in the Dashboard tab.

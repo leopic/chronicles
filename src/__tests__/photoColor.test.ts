@@ -1,5 +1,5 @@
 import { encode } from 'jpeg-js';
-import { pickPhotoColor } from '@/utils/photoColor';
+import { isPlaceholderPhoto, pickPhotoColor } from '@/utils/photoColor';
 
 type RGB = [number, number, number];
 
@@ -65,4 +65,20 @@ it('counts reds on both sides of 0° as one color', () => {
 
 it('throws on bytes that are not a JPEG', () => {
   expect(() => pickPhotoColor(new Uint8Array([1, 2, 3]))).toThrow();
+});
+
+describe('the placeholder check', () => {
+  // Deezer's "no photo" image: a grey outline on a flat light grey.
+  it('finds the flat grey placeholder', () => {
+    expect(isPlaceholderPhoto(jpeg([236, 234, 240], [190, 190, 194], 0.08))).toBe(true);
+  });
+
+  it('keeps a black and white photo', () => {
+    // Half the frame dark, half light: no color, but not flat.
+    expect(isPlaceholderPhoto(jpeg([40, 40, 40], [220, 220, 220], 0.5))).toBe(false);
+  });
+
+  it('keeps a flat logo in color', () => {
+    expect(isPlaceholderPhoto(jpeg([200, 40, 40]))).toBe(false);
+  });
 });

@@ -64,6 +64,8 @@ module.exports = {
               description: "The concert you saw on this day in an earlier year.",
               ios: {
                 supportedFamilies: ["systemSmall", "systemMedium"],
+                // The artist photo reaches the widget's edges; the layout pads its text.
+                contentMarginsDisabled: true,
                 initialLayout: "./src/widgets/OnThisDayWidget.tsx"
               },
               android: null

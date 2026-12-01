@@ -2,15 +2,21 @@ import { Platform } from 'react-native';
 import type { TFunction } from 'i18next';
 import type { WidgetTimelineEntry } from 'expo-widgets';
 import { dbOperations } from '@/database/operations';
+import { artistTint } from '@/utils/artistTint';
 import { chronicleDark, chronicleLight } from '@/utils/colors';
 import { formatDate } from '@/utils/date';
 import OnThisDayWidget, { type OnThisDayWidgetProps, type WidgetPalette } from './OnThisDayWidget';
+import { pruneWidgetPhotos, widgetArtistArt, type WidgetArtistArt } from './widgetArt';
 
 type Palette = { [K in keyof typeof chronicleLight]: string };
 
-const widgetPalette = (colors: Palette): WidgetPalette => ({
+// The accent is the artist's photo color when it has one, as on the artist's screens.
+const widgetPalette = (colors: Palette, photoColor = ''): WidgetPalette => ({
   background: colors.background,
-  accent: colors.accent,
+  // The photo fades into the background from this (the background, see-through), as the artist
+  // screen's hero does.
+  backgroundClear: `${colors.background}00`,
+  accent: photoColor ? artistTint(photoColor, colors).accent : colors.accent,
   text: colors.textPrimary,
   muted: colors.textSecondary,
 });
@@ -36,10 +42,22 @@ export async function buildOnThisDayTimeline(
   );
   const concerts = await Promise.all(dates.map((date) => dbOperations.getOnThisDayConcert(date)));
 
+  // One photo per artist, however many days show them.
+  const mbids = new Set<string>();
+  for (const concert of concerts) if (concert?.artistMbid) mbids.add(concert.artistMbid);
+  const art = new Map<string, WidgetArtistArt>(
+    await Promise.all([...mbids].map(async (mbid) => [mbid, await widgetArtistArt(mbid)] as const)),
+  );
+  pruneWidgetPhotos(new Map([...art].map(([mbid, { photo }]) => [mbid, photo])));
+
   const colors = { light: widgetPalette(chronicleLight), dark: widgetPalette(chronicleDark) };
   return dates.map((date, i) => {
     const concert = concerts[i];
     if (concert) {
+      const { photo, color } = (concert.artistMbid && art.get(concert.artistMbid)) || {
+        photo: '',
+        color: '',
+      };
       return {
         date,
         props: {
@@ -48,11 +66,15 @@ export async function buildOnThisDayTimeline(
           yearsAgo: t('dashboard.yearsAgo', { count: concert.yearsAgo }),
           // The joins can come back empty; a null can't reach the widget.
           artistName: concert.artistName ?? '',
-          detail: [concert.venueName, formatDate(concert.eventDate)].filter(Boolean).join(' · '),
+          venue: concert.venueName ?? '',
+          cityDate: [concert.cityName, formatDate(concert.eventDate)].filter(Boolean).join(' · '),
+          tour: concert.tourName ?? '',
+          photo,
           emptyTitle: t('dashboard.widgetEmpty'),
           nextLine: '',
           url: `chronicles:///concert/${concert.setlistId}`,
-          ...colors,
+          light: widgetPalette(chronicleLight, color),
+          dark: widgetPalette(chronicleDark, color),
         },
       };
     }
@@ -65,7 +87,10 @@ export async function buildOnThisDayTimeline(
         headingShort: t('dashboard.widgetHeading'),
         yearsAgo: '',
         artistName: '',
-        detail: '',
+        venue: '',
+        cityDate: '',
+        tour: '',
+        photo: '',
         emptyTitle: t('dashboard.widgetEmpty'),
         nextLine: next
           ? t('dashboard.widgetNext', {
@@ -83,12 +108,19 @@ export async function buildOnThisDayTimeline(
   });
 }
 
+// One update at a time: two at once (start and a sync) would download the same photo twice and
+// could delete what the other just saved. The last one asked for runs last, so its days win.
+let updating: Promise<void> = Promise.resolve();
+
 /** Gives the widget the next days (iOS only: Android widgets have no timeline). */
-export async function updateOnThisDayWidget(t: TFunction, now = new Date()) {
-  if (Platform.OS !== 'ios') return;
-  try {
-    OnThisDayWidget.updateTimeline(await buildOnThisDayTimeline(now, t));
-  } catch (error) {
-    console.warn('Failed to update the On this day widget:', error);
-  }
+export function updateOnThisDayWidget(t: TFunction, now = new Date()): Promise<void> {
+  if (Platform.OS !== 'ios') return Promise.resolve();
+  updating = updating.then(async () => {
+    try {
+      OnThisDayWidget.updateTimeline(await buildOnThisDayTimeline(now, t));
+    } catch (error) {
+      console.warn('Failed to update the On this day widget:', error);
+    }
+  });
+  return updating;
 }
