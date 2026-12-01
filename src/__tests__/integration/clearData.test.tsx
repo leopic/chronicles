@@ -1,5 +1,6 @@
 import { Alert } from 'react-native';
-import { renderRouter, screen, fireEvent } from 'expo-router/testing-library';
+import { renderRouter, screen, fireEvent, waitFor } from 'expo-router/testing-library';
+import OnThisDayWidget from '@/widgets/OnThisDayWidget';
 import { seedDatabase } from '../../../test/database';
 import { pressHeaderButton } from '../../../test/screen';
 
@@ -18,4 +19,11 @@ it('returns to onboarding after clearing everything from settings', async () => 
 
   expect(await screen.findByText('Get Started')).toBeOnTheScreen();
   expect(screen).toHavePathname('/onboarding');
+
+  // The home screen widget forgets the concerts too: every day it knows has none.
+  const updateTimeline = OnThisDayWidget.updateTimeline as jest.Mock;
+  await waitFor(() => {
+    const days = updateTimeline.mock.calls.at(-1)?.[0] as { props: { artistName: string } }[];
+    expect(days.every((day) => day.props.artistName === '')).toBe(true);
+  });
 });

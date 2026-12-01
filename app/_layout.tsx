@@ -18,6 +18,7 @@ import { backfillMissingArtistImages, clearArtistImageCache } from '@/services/a
 import { registerDevMenuItems } from 'expo-dev-client';
 import { Alert, Platform } from 'react-native';
 import { SyncProvider } from '@/contexts/SyncContext';
+import OnThisDayWidgetSync from '@/widgets/OnThisDayWidgetSync';
 import { OnboardingContext } from '@/contexts/OnboardingContext';
 import { Stack, useRouter, useRootNavigationState } from 'expo-router';
 import { ObserveRoot, useObserve } from 'expo-observe';
@@ -191,6 +192,7 @@ function Layout() {
       <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
       <OnboardingContext value={onboardingGate}>
         <SyncProvider>
+          <OnThisDayWidgetSync signedIn={hasUsername} />
           <Stack screenOptions={{ headerShown: false }}>
             <Stack.Protected guard={hasUsername}>
               <Stack.Screen name="(tabs)" />

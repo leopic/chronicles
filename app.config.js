@@ -51,7 +51,26 @@ module.exports = {
       "expo-localization",
       "expo-status-bar",
       "expo-font",
-      ["expo-build-properties", { ios: { useHermesV1: true }, android: { useHermesV1: true } }]
+      ["expo-build-properties", { ios: { useHermesV1: true }, android: { useHermesV1: true } }],
+      // The "On this day" home screen widget (iOS). The app and the widget share the app group.
+      [
+        "expo-widgets",
+        {
+          groupIdentifier: "group.com.leopicado.chronicles",
+          widgets: [
+            {
+              name: "OnThisDay",
+              displayName: "On This Day",
+              description: "The concert you saw on this day in an earlier year.",
+              ios: {
+                supportedFamilies: ["systemSmall", "systemMedium"],
+                initialLayout: "./src/widgets/OnThisDayWidget.tsx"
+              },
+              android: null
+            }
+          ]
+        }
+      ]
     ],
     extra: {
       setlistfmApiKey: process.env.SETLISTFM_API_KEY,

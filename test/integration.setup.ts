@@ -22,6 +22,18 @@ jest.mock('../node_modules/expo-app-metrics/build/module', () =>
 // The dev menu is a native module with no JS fallback.
 jest.mock('expo-dev-client', () => ({ registerDevMenuItems: jest.fn() }));
 
+// The home screen widget lives in its own iOS extension; Jest has no native side for it. Each
+// widget records the timeline the app gives it, so tests can read it.
+jest.mock('expo-widgets', () => ({
+  createWidget: (name: string) => ({
+    name,
+    updateTimeline: jest.fn(),
+    updateSnapshot: jest.fn(),
+    reload: jest.fn(),
+    getTimeline: jest.fn(async () => []),
+  }),
+}));
+
 // DatabaseManager logs its init steps through console.warn; they're noise here.
 const warn = console.warn;
 jest.spyOn(console, 'warn').mockImplementation((message, ...rest) => {

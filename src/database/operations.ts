@@ -829,8 +829,9 @@ export class DatabaseOperations {
     return rows as { year: string; month: number; count: number }[];
   }
 
-  // Find a past concert that happened around this date in a previous year
-  async getOnThisDayConcert(): Promise<{
+  // Find a past concert that happened around this date in a previous year. `on` is today by
+  // default; the home screen widget asks for the days ahead.
+  async getOnThisDayConcert(on: Date = new Date()): Promise<{
     setlistId: string;
     artistName: string;
     eventDate: string;
@@ -840,7 +841,7 @@ export class DatabaseOperations {
     artistImageUrl: string | null;
     venueId: string | null;
   } | null> {
-    const now = new Date();
+    const now = on;
     const currentYear = now.getFullYear();
     // DD-MM format for the current date
     const dd = String(now.getDate()).padStart(2, '0');
