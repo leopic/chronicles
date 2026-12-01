@@ -2389,6 +2389,29 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@expo/ui@npm:~58.0.30":
+  version: 58.0.30
+  resolution: "@expo/ui@npm:58.0.30"
+  dependencies:
+    sf-symbols-typescript: "npm:^2.1.0"
+  peerDependencies:
+    "@babel/core": "*"
+    expo: "*"
+    react: "*"
+    react-dom: "*"
+    react-native: "*"
+    react-native-worklets: "*"
+  peerDependenciesMeta:
+    "@babel/core":
+      optional: true
+    react-dom:
+      optional: true
+    react-native-worklets:
+      optional: true
+  checksum: 10c0/f5438e362225c4be59a966eb53363223ba4a93630ad96f02d7d4dbad4e7b554ee22ac70e47eaa87dfd748b13819aa897f2fb845ba1ca963333080cfcdee878a5
+  languageName: node
+  linkType: hard
+
 "@expo/vector-icons@npm:^15.1.1":
   version: 15.1.1
   resolution: "@expo/vector-icons@npm:15.1.1"
@@ -7064,6 +7087,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"expo-widgets@npm:~58.0.30":
+  version: 58.0.30
+  resolution: "expo-widgets@npm:58.0.30"
+  dependencies:
+    "@expo/plist": "npm:^0.10.2"
+    "@expo/ui": "npm:~58.0.30"
+  peerDependencies:
+    expo: "*"
+    react: "*"
+    react-native: "*"
+  checksum: 10c0/b07f6948b52bd49db2b834d7de6a95de03ef898a65d52631e962613b6f1729dbe58f1269344a70decfcb786c2edd7f4df8b72a0947442a75f527315527b99cd7
+  languageName: node
+  linkType: hard
+
 "expo@npm:~58.1.0":
   version: 58.1.0
   resolution: "expo@npm:58.1.0"
@@ -11159,6 +11196,7 @@ __metadata:
   dependencies:
     "@eslint/js": "npm:^10.0.1"
     "@expo-google-fonts/space-grotesk": "npm:^0.4.1"
+    "@expo/ui": "npm:~58.0.30"
     "@expo/vector-icons": "npm:^15.1.1"
     "@legendapp/list": "npm:^3.9.2"
     "@react-native/jest-preset": "npm:0.88.1"
@@ -11174,6 +11212,7 @@ __metadata:
     expo-build-properties: "npm:~58.0.12"
     expo-constants: "npm:~58.0.16"
     expo-dev-client: "npm:~58.0.22"
+    expo-file-system: "npm:~58.0.15"
     expo-font: "npm:~58.0.12"
     expo-glass-effect: "npm:~58.0.6"
     expo-haptics: "npm:~58.0.8"
@@ -11187,6 +11226,7 @@ __metadata:
     expo-symbols: "npm:~58.0.5"
     expo-system-ui: "npm:~58.0.7"
     expo-updates: "npm:~58.0.23"
+    expo-widgets: "npm:~58.0.30"
     husky: "npm:^9.1.7"
     i18next: "npm:^27.2.9"
     jest: "npm:^30.0.0"

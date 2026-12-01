@@ -67,3 +67,32 @@ export function pickPhotoColor(jpeg: Uint8Array): string | null {
   const best = buckets.reduce((a, b) => (b.weight > a.weight ? b : a));
   return `#${toHex(best.r / best.weight)}${toHex(best.g / best.weight)}${toHex(best.b / best.weight)}`;
 }
+
+// Deezer's "no photo" image: a grey person outline on a flat light grey. Real photos, also black
+// and white ones, have at most ~35% of their pixels in one color; the placeholder has 92% and no
+// colored pixel at all. A flat logo can be as flat, but it has color.
+const PLACEHOLDER_FLAT_SHARE = 0.85;
+const PLACEHOLDER_MAX_COLORED_SHARE = 0.01;
+const COLORED_SPREAD = 40;
+
+/** Whether the JPEG is a flat grey placeholder rather than a photo of the artist. */
+export function isPlaceholderPhoto(jpeg: Uint8Array): boolean {
+  const { data } = decode(jpeg, {
+    useTArray: true,
+    formatAsRGBA: true,
+    maxResolutionInMP: 1,
+    maxMemoryUsageInMB: 16,
+  });
+  const pixels = data.length / 4;
+  const counts = new Map<number, number>();
+  let colored = 0;
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+    // 16 shades per channel: JPEG noise stays in the same color.
+    const key = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+    if (Math.max(r, g, b) - Math.min(r, g, b) > COLORED_SPREAD) colored++;
+  }
+  const flat = Math.max(...counts.values()) / pixels;
+  return flat >= PLACEHOLDER_FLAT_SHARE && colored / pixels <= PLACEHOLDER_MAX_COLORED_SHARE;
+}

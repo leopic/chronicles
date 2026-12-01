@@ -107,6 +107,8 @@ interface OnThisDayRow {
   artistMbid?: string;
   artistImageUrl?: string;
   venueId?: string;
+  cityName?: string | null;
+  tourName?: string | null;
 }
 
 interface YearCountRow {
@@ -829,8 +831,9 @@ export class DatabaseOperations {
     return rows as { year: string; month: number; count: number }[];
   }
 
-  // Find a past concert that happened around this date in a previous year
-  async getOnThisDayConcert(): Promise<{
+  // Find a past concert that happened around this date in a previous year. `on` is today by
+  // default; the home screen widget asks for the days ahead.
+  async getOnThisDayConcert(on: Date = new Date()): Promise<{
     setlistId: string;
     artistName: string;
     eventDate: string;
@@ -839,8 +842,11 @@ export class DatabaseOperations {
     artistMbid: string | null;
     artistImageUrl: string | null;
     venueId: string | null;
+    // Only the widget reads these (the Dashboard's year-scoped query has none).
+    cityName?: string | null;
+    tourName?: string | null;
   } | null> {
-    const now = new Date();
+    const now = on;
     const currentYear = now.getFullYear();
     // DD-MM format for the current date
     const dd = String(now.getDate()).padStart(2, '0');
@@ -854,7 +860,7 @@ export class DatabaseOperations {
     // 4. Pick the smallest diff, then most recent year
     const result = (await this.db.getFirstAsync(
       `
-      SELECT setlistId, artistName, eventDate, venueName, dayDiff, artistMbid, artistImageUrl, venueId FROM (
+      SELECT setlistId, artistName, eventDate, venueName, dayDiff, artistMbid, artistImageUrl, venueId, cityName, tourName FROM (
         SELECT
           sl.id as setlistId,
           a.name as artistName,
@@ -863,6 +869,8 @@ export class DatabaseOperations {
           a.mbid as artistMbid,
           sl.venueId as venueId,
           a.imageUrl as artistImageUrl,
+          c.name as cityName,
+          sl.tourName,
           ABS(
             julianday(
               substr(sl.eventDate, 7, 4) || '-' || substr(sl.eventDate, 4, 2) || '-' || substr(sl.eventDate, 1, 2)
@@ -873,6 +881,7 @@ export class DatabaseOperations {
         FROM setlists sl
         LEFT JOIN artists a ON sl.artistMbid = a.mbid
         LEFT JOIN venues v ON sl.venueId = v.id
+        LEFT JOIN cities c ON v.cityId = c.id
         WHERE CAST(substr(sl.eventDate, 7, 4) AS INTEGER) < ?
       )
       WHERE dayDiff <= 7
@@ -894,6 +903,8 @@ export class DatabaseOperations {
       artistMbid: result.artistMbid ?? null,
       artistImageUrl: result.artistImageUrl ?? null,
       venueId: result.venueId ?? null,
+      cityName: result.cityName ?? null,
+      tourName: result.tourName ?? null,
     };
   }
 

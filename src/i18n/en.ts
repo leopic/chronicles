@@ -89,6 +89,10 @@ export default {
     onThisDayLabel_one: 'On this day {{count}} year ago: {{artist}}',
     onThisDayLabel_other: 'On this day {{count}} years ago: {{artist}}',
     alsoOnThisDay: 'ALSO ON THIS DAY',
+    // The home screen widget
+    widgetHeading: 'ON THIS DAY',
+    widgetEmpty: 'No concert on this day',
+    widgetNext: 'Next: {{date}} · {{artist}}',
     alsoOnThisDayLabel_one: 'Also on this day {{count}} year ago: {{artist}}',
     alsoOnThisDayLabel_other: 'Also on this day {{count}} years ago: {{artist}}',
     countryLabel_one: 'country',
