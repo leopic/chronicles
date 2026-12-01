@@ -1,35 +1,14 @@
-# Every push to main that can change the app ships: an OTA update to the `preview` channel
-# when a preview build with the same native fingerprint exists, or a new preview build when
-# the native code changed (install that build on the simulator by hand).
+# Ships main by hand only (`eas workflow:run ship-main.yml --ref main`): an OTA update to the
+# `preview` channel when a preview build with the same native fingerprint exists, or a new
+# preview build when the native code changed (install that build on the simulator by hand).
+# Each run costs EAS CI/CD minutes, so a merge doesn't ship; OTAs go out from the Mac with the
+# same `eas update` command (CLAUDE.md, Shipping). shipMainTrigger.test.ts keeps it manual.
 name: Ship main
 
 on:
-  push:
-    branches: ['main']
-    # Skip pushes that can't change the app: CI, tests, docs and dev tooling. Each ship costs
-    # EAS CI/CD minutes (the free plan has 60 a month). A deny list, so a new kind of app
-    # file still ships; shipMainPaths.test.ts checks what ships and what doesn't.
-    paths:
-      - '**'
-      # '**' matches dot folders on EAS (tested); a root dotfile (.nvmrc) wasn't tested.
-      - '.*'
-      - '!.github/**'
-      - '!.husky/**'
-      - '!.maestro/**'
-      - '!.react-doctor/**'
-      - '!docs/**'
-      - '!scripts/**'
-      - '!src/__tests__/**'
-      - '!test/**'
-      # On EAS '**/' needs at least one folder, so '**/*.md' misses CLAUDE.md and README.md.
-      - '!*.md'
-      - '!**/*.md'
-      - '!.prettierrc'
-      - '!eslint.config.js'
-      - '!jest.config.js'
-      - '!jest.setup.js'
+  workflow_dispatch: {}
 
-# A ship always finishes. A newer push waits for it and replaces any push already waiting,
+# A ship always finishes. A newer run waits for it and replaces any run already waiting,
 # which is fine: the newest commit holds the older ones.
 concurrency:
   group: ship-main
@@ -73,7 +52,7 @@ jobs:
     if: ${{ needs.get_build.outputs.build_id }}
     environment: preview
     env:
-      # Both are empty for a manual `eas workflow:run`; Settings then shows the update id.
+      # Both can be empty for a manual `eas workflow:run`; the step then reads them from git.
       COMMIT_MESSAGE: ${{ github.commit_message || github.sha }}
       COMMIT_SHA: ${{ github.sha }}
     steps:
@@ -93,6 +72,8 @@ jobs:
       # reach it on its own. Dependabot doesn't see this line; bump it by hand.
       - name: Publish to preview
         run: |
+          COMMIT_SHA="${COMMIT_SHA:-$(git rev-parse HEAD 2>/dev/null)}"
+          COMMIT_MESSAGE="${COMMIT_MESSAGE:-$(git log -1 --format=%s 2>/dev/null)}"
           EXPO_PUBLIC_COMMIT="${COMMIT_SHA:0:7}" npx -y eas-cli@27.10.0 update \
             --channel preview \
             --environment preview \

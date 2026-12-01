@@ -189,13 +189,15 @@ out of `package.json`. CLI and skills are pinned to the same version; bump them 
 
 ## Shipping
 
-A merge to `main` ships (`.eas/workflows/ship-main.yml`, on EAS), unless it only touches CI,
-tests, docs or dev tooling (its `paths` filter; each run costs EAS CI/CD minutes, 60 a month
-on the free plan). Publish by hand with the same `eas update` command when a ship was
-skipped or failed. JS-only changes go out as an OTA update to the `preview` channel, for the
-preview build with the same native fingerprint.
-A native change starts a new preview build instead (iOS simulator, one EAS build credit),
-which has to be installed by hand; the old build gets no more updates.
+A merge to `main` doesn't ship. Every EAS run costs money, so ship from the Mac: JS-only
+changes go out as an OTA update to the `preview` channel, for the preview build with the same
+native fingerprint, with the command `.eas/workflows/ship-main.yml` runs (on a clean `main`,
+after `yarn install --immutable`):
+`EXPO_PUBLIC_COMMIT=<sha7> npx -y eas-cli@<pinned> update --channel preview --environment preview --platform ios --upload-source-maps --message "<subject>" --non-interactive`.
+A native change needs a new preview build; build it locally (`eas build --local`) where you
+can. `ship-main.yml` still exists but runs only by hand
+(`eas workflow:run ship-main.yml --ref main`); ask Leo before starting it or any other EAS
+cloud run. A preview build has to be installed by hand; the old build gets no more updates.
 The `preview-device` profile is the same build for Leo's iPhone (ad hoc, on the same channel); after a
 native change, build it again on the Mac (`eas build --local`). The fingerprint skips
 `extra` (`fingerprint.config.js`), so keep native settings out of it.
