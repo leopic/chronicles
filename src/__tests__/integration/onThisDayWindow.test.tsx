@@ -1,0 +1,72 @@
+import { dbOperations } from '@/database/operations';
+import { seedDatabase } from '../../../test/database';
+import { getTestDatabase } from '../../../test/expoSqliteNode';
+
+// "On this day" looks for a concert within a week of the day in a past year. The window has to
+// wrap over New Year, and Feb 29 has to land on Feb 28 in other years (#246). Runs the real SQL
+// on the seed (no seeded show is near these dates) plus the shows each test adds.
+
+beforeAll(seedDatabase);
+// Each test removes its shows: one near New Year matches every later year's window too.
+const added: string[] = [];
+afterEach(() => {
+  jest.useRealTimers();
+  for (const id of added.splice(0))
+    getTestDatabase().exec(`DELETE FROM setlists WHERE id = '${id}'`);
+});
+
+const addShow = (id: string, eventDate: string) => {
+  added.push(id);
+  getTestDatabase().exec(
+    `INSERT INTO setlists (id, artistMbid, venueId, eventDate, url)
+     VALUES ('${id}', 'artist-1', 'venue-1', '${eventDate}', 'https://example.com/${id}')`,
+  );
+};
+
+const onThisDay = async (today: Date) => {
+  // Only Date is faked: the database calls still need real timers.
+  jest.useFakeTimers({
+    now: today,
+    doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'],
+  });
+  return dbOperations.getOnThisDayConcert();
+};
+
+it('finds a January concert in late December', async () => {
+  addShow('jan-2', '02-01-2025');
+  expect(await onThisDay(new Date(2026, 11, 28))).toMatchObject({
+    setlistId: 'jan-2',
+    yearsAgo: 2,
+  });
+});
+
+it('finds a December concert in early January', async () => {
+  addShow('dec-28', '28-12-2023');
+  expect(await onThisDay(new Date(2025, 0, 2))).toMatchObject({
+    setlistId: 'dec-28',
+    yearsAgo: 1,
+  });
+});
+
+it('skips a concert from a few days ago across New Year', async () => {
+  addShow('last-week', '29-12-2029');
+  expect(await onThisDay(new Date(2030, 0, 2))).toBeNull();
+});
+
+it('matches Feb 29 with Feb 28 in a year without one', async () => {
+  addShow('feb-28', '28-02-2019');
+  addShow('mar-1', '01-03-2019');
+  expect(await onThisDay(new Date(2032, 1, 29))).toMatchObject({ setlistId: 'feb-28' });
+});
+
+it('matches Feb 29 with Feb 28 on the tablet year panel too', async () => {
+  addShow('feb-28', '28-02-2019');
+  addShow('mar-1', '01-03-2019');
+  jest.useFakeTimers({
+    now: new Date(2032, 1, 29),
+    doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'],
+  });
+  expect(await dbOperations.getOnThisDayConcertForYear('2019')).toMatchObject({
+    setlistId: 'feb-28',
+  });
+});
