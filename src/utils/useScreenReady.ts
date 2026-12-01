@@ -8,7 +8,8 @@ import { useObserve } from 'expo-observe';
  *
  * Once per screen: useObserve's markInteractive changes with every navigation, and a later call
  * (say, after coming back to a screen left while it loaded) would count the time away as load
- * time.
+ * time. The cost: a screen left before its data arrived records no TTI at all, which is rare
+ * and better than a wrong one.
  */
 export function useScreenReady(ready: boolean) {
   const { markInteractive } = useObserve();

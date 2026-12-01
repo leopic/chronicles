@@ -84,6 +84,8 @@ it('marks the setlist ready once, when it has loaded', async () => {
 
     await held.release();
     await waitFor(() => expect(mockMarkInteractive).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    expect(mockMarkInteractive).toHaveBeenCalledTimes(1);
   } finally {
     held.restore();
   }
