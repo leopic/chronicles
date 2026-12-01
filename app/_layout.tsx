@@ -159,10 +159,9 @@ function Layout() {
     if (!rootNavState?.routes?.length) return;
     if (dbReady && hasUsername === true && !didNavigateRef.current) {
       didNavigateRef.current = true;
-      router.navigate('/(tabs)/(home)');
-      // The home screen widget's link (chronicles:///concert/<id>) started the app: open its
-      // concert over the Dashboard, so back leads home.
-      if (pathname.startsWith('/concert/')) router.push(pathname);
+      // The home screen widget's link (chronicles:///concert/<id>) started the app: it already
+      // opened the concert in the Dashboard tab, over the Dashboard (see (home)/_layout.tsx).
+      if (!pathname.startsWith('/concert/')) router.navigate('/(tabs)/(home)');
     }
   }, [rootNavState?.routes?.length, dbReady, hasUsername, router, pathname]);
 

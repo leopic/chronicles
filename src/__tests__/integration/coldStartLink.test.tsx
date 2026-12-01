@@ -16,8 +16,9 @@ it('opens the concert from a link when the app was closed', async () => {
   expect(setlist.getByText('In Rainbows Tour')).toBeOnTheScreen();
   expect(screen).toHavePathname('/concert/set-1');
 
-  // Back leads to the Dashboard.
+  // Back leads to the Dashboard, the bottom of its tab: no second concert under it.
   await act(() => router.back());
   await findScreen('dashboard-screen');
   expect(screen).toHavePathname('/');
+  expect(router.canGoBack()).toBe(false);
 });
