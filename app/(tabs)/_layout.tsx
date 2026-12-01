@@ -19,8 +19,10 @@ export default function TabLayout() {
   return (
     <>
       {/* Like the Music app: the tab bar shrinks to the open tab while a list scrolls down (iOS
-          26). The top of the list, or a tap on it, brings it back. */}
-      <NativeTabs disableTransparentOnScrollEdge minimizeBehavior="onScrollDown">
+          26). The top of the list, or a tap on it, brings it back. A tab you can't see is hidden
+          with React Activity: it keeps its state and scroll, its effects stop, and a sync or a
+          theme change renders it only after the open tab, at low priority. */}
+      <NativeTabs disableTransparentOnScrollEdge minimizeBehavior="onScrollDown" activityEnabled>
         {update.visible && inAccessory && (
           <NativeTabs.BottomAccessory>
             <UpdateAccessory prompt={update} />
