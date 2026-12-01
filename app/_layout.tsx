@@ -20,7 +20,7 @@ import { Alert, Platform } from 'react-native';
 import { SyncProvider } from '@/contexts/SyncContext';
 import OnThisDayWidgetSync from '@/widgets/OnThisDayWidgetSync';
 import { OnboardingContext } from '@/contexts/OnboardingContext';
-import { Stack, useRouter, useRootNavigationState } from 'expo-router';
+import { Stack, usePathname, useRouter, useRootNavigationState } from 'expo-router';
 import { ObserveRoot, useObserve } from 'expo-observe';
 import '@/i18n';
 import '@/services/observe';
@@ -40,6 +40,8 @@ function Layout() {
   const colorScheme = useColorScheme();
   const router = useRouter();
   const rootNavState = useRootNavigationState();
+  // Where the app starts: "/" on a normal launch, the link's route when a link started it.
+  const pathname = usePathname();
   const [dbReady, setDbReady] = useState(false);
   const [hasUsername, setHasUsername] = useState<boolean | null>(null);
   const didNavigateRef = useRef(false);
@@ -158,8 +160,11 @@ function Layout() {
     if (dbReady && hasUsername === true && !didNavigateRef.current) {
       didNavigateRef.current = true;
       router.navigate('/(tabs)/(home)');
+      // The home screen widget's link (chronicles:///concert/<id>) started the app: open its
+      // concert over the Dashboard, so back leads home.
+      if (pathname.startsWith('/concert/')) router.push(pathname);
     }
-  }, [rootNavState?.routes?.length, dbReady, hasUsername, router]);
+  }, [rootNavState?.routes?.length, dbReady, hasUsername, router, pathname]);
 
   const onboardingGate = {
     completeOnboarding: () => setHasUsername(true),
