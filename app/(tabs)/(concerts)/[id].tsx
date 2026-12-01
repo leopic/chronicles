@@ -13,6 +13,7 @@ import { Space } from '@/utils/spacing';
 import { useTabletLayout } from '@/utils/tablet';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useArtistTint } from '@/utils/useArtistTint';
+import { useScreenReady } from '@/utils/useScreenReady';
 
 export default function SetlistDetailScreen() {
   const { t } = useTranslation();
@@ -34,6 +35,7 @@ export default function SetlistDetailScreen() {
   const [setlist, setSetlist] = useState<SetlistWithDetails | null>(null);
   const [sets, setSets] = useState<SetWithSongs[]>([]);
   const [loading, setLoading] = useState(true);
+  useScreenReady(!loading);
 
   useEffect(() => {
     if (!id) return;

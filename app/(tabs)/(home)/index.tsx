@@ -34,6 +34,7 @@ import type {
   YearSummary,
 } from '@/components/dashboard/types';
 import { Haptic } from '@/utils/haptics';
+import { useScreenReady } from '@/utils/useScreenReady';
 
 const emptyStats: DashboardStats = {
   totalConcerts: 0,
@@ -82,6 +83,7 @@ export default function DashboardScreen() {
   const [panelOnThisDay, setPanelOnThisDay] = useState<OnThisDayConcert>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
+  useScreenReady(!loading);
   const [refreshing, setRefreshing] = useState(false);
   const usernameRef = useRef('');
   const [selectedYear, setSelectedYear] = useState<string | null>(null);

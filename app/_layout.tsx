@@ -21,7 +21,8 @@ import { SyncProvider } from '@/contexts/SyncContext';
 import OnThisDayWidgetSync from '@/widgets/OnThisDayWidgetSync';
 import { OnboardingContext } from '@/contexts/OnboardingContext';
 import { Stack, usePathname, useRouter, useRootNavigationState } from 'expo-router';
-import { ObserveRoot, useObserve } from 'expo-observe';
+import { ObserveRoot } from 'expo-observe';
+import { useScreenReady } from '@/utils/useScreenReady';
 import '@/i18n';
 import '@/services/observe';
 
@@ -179,10 +180,7 @@ function Layout() {
 
   // Time to Interactive for EAS Observe. Both entry screens (onboarding and the tabs) render
   // from here, so one call covers every launch. Only the first call is recorded.
-  const { markInteractive } = useObserve();
-  useEffect(() => {
-    if (isReady) markInteractive();
-  }, [isReady, markInteractive]);
+  useScreenReady(isReady);
 
   if (!isReady) {
     return null;
