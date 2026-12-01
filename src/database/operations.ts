@@ -98,12 +98,25 @@ interface ConcertDateRow {
   venueId?: string;
 }
 
+// The SQL for a setlist's date ('DD-MM-YYYY') as a julian day.
+const EVENT_JULIAN_DAY = `julianday(
+  substr(sl.eventDate, 7, 4) || '-' || substr(sl.eventDate, 4, 2) || '-' || substr(sl.eventDate, 1, 2)
+)`;
+
+// The SQL for the julian day of "this day" (month ?1, day ?2) in the year `yearSql`. Feb 29
+// becomes Feb 28 in a year that has none: SQLite alone would roll it over to Mar 1.
+const anniversaryJulianDay = (yearSql: string) => `MIN(
+  julianday(printf('%04d-%s-%s', ${yearSql}, ?1, ?2)),
+  julianday(printf('%04d-%s-01', ${yearSql}, ?1), '+1 month', '-1 day')
+)`;
+
 interface OnThisDayRow {
   setlistId: string;
   artistName: string;
   eventDate: string;
   venueName: string;
   dayDiff: number;
+  anniversaryYear?: number;
   artistMbid?: string;
   artistImageUrl?: string;
   venueId?: string;
@@ -855,12 +868,14 @@ export class DatabaseOperations {
     // Find concerts within ±7 days of today's month/day in any previous year.
     // We compute the day difference using SQLite date functions:
     // 1. Build a comparable date from the eventDate (DD-MM-YYYY) as YYYY-MM-DD
-    // 2. Build a reference date in that same year with today's month/day
-    // 3. Compute the absolute day difference
-    // 4. Pick the smallest diff, then most recent year
+    // 2. Build a reference date with today's month/day in the concert's year, the year before
+    //    and the year after, so the window wraps over New Year (Dec 28 finds a Jan 2 concert)
+    // 3. Compute the absolute day difference; at most one of the three is within the window
+    // 4. Keep anniversaries before this year, pick the smallest diff, then most recent year
+    const ANNIVERSARY_YEAR = 'CAST(substr(sl.eventDate, 7, 4) AS INTEGER) + offsets.yearOffset';
     const result = (await this.db.getFirstAsync(
       `
-      SELECT setlistId, artistName, eventDate, venueName, dayDiff, artistMbid, artistImageUrl, venueId, cityName, tourName FROM (
+      SELECT setlistId, artistName, eventDate, venueName, dayDiff, anniversaryYear, artistMbid, artistImageUrl, venueId, cityName, tourName FROM (
         SELECT
           sl.id as setlistId,
           a.name as artistName,
@@ -871,21 +886,16 @@ export class DatabaseOperations {
           a.imageUrl as artistImageUrl,
           c.name as cityName,
           sl.tourName,
-          ABS(
-            julianday(
-              substr(sl.eventDate, 7, 4) || '-' || substr(sl.eventDate, 4, 2) || '-' || substr(sl.eventDate, 1, 2)
-            ) - julianday(
-              substr(sl.eventDate, 7, 4) || '-' || ? || '-' || ?
-            )
-          ) as dayDiff
+          ${ANNIVERSARY_YEAR} as anniversaryYear,
+          ABS(${EVENT_JULIAN_DAY} - ${anniversaryJulianDay(ANNIVERSARY_YEAR)}) as dayDiff
         FROM setlists sl
+        CROSS JOIN (SELECT -1 AS yearOffset UNION ALL SELECT 0 UNION ALL SELECT 1) offsets
         LEFT JOIN artists a ON sl.artistMbid = a.mbid
         LEFT JOIN venues v ON sl.venueId = v.id
         LEFT JOIN cities c ON v.cityId = c.id
-        WHERE CAST(substr(sl.eventDate, 7, 4) AS INTEGER) < ?
       )
-      WHERE dayDiff <= 7
-      ORDER BY dayDiff ASC, substr(eventDate, 7, 4) DESC
+      WHERE dayDiff <= 7 AND anniversaryYear < ?3
+      ORDER BY dayDiff ASC, anniversaryYear DESC
       LIMIT 1
       `,
       [mm, dd, currentYear],
@@ -893,13 +903,14 @@ export class DatabaseOperations {
 
     if (!result?.eventDate) return null;
 
-    const eventYear = parseInt(result.eventDate.substring(6, 10), 10);
     return {
       setlistId: result.setlistId,
       artistName: result.artistName,
       eventDate: result.eventDate,
       venueName: result.venueName,
-      yearsAgo: currentYear - eventYear,
+      // Counted from the anniversary, not the concert: a Jan 2 concert seen on Dec 28 is
+      // nearly a year further back than its year says.
+      yearsAgo: currentYear - (result.anniversaryYear ?? currentYear),
       artistMbid: result.artistMbid ?? null,
       artistImageUrl: result.artistImageUrl ?? null,
       venueId: result.venueId ?? null,
@@ -935,17 +946,11 @@ export class DatabaseOperations {
           a.mbid as artistMbid,
           sl.venueId as venueId,
           a.imageUrl as artistImageUrl,
-          ABS(
-            julianday(
-              substr(sl.eventDate, 7, 4) || '-' || substr(sl.eventDate, 4, 2) || '-' || substr(sl.eventDate, 1, 2)
-            ) - julianday(
-              substr(sl.eventDate, 7, 4) || '-' || ? || '-' || ?
-            )
-          ) as dayDiff
+          ABS(${EVENT_JULIAN_DAY} - ${anniversaryJulianDay('CAST(substr(sl.eventDate, 7, 4) AS INTEGER)')}) as dayDiff
         FROM setlists sl
         LEFT JOIN artists a ON sl.artistMbid = a.mbid
         LEFT JOIN venues v ON sl.venueId = v.id
-        WHERE substr(sl.eventDate, 7, 4) = ?
+        WHERE substr(sl.eventDate, 7, 4) = ?3
       )
       WHERE dayDiff <= 7
       ORDER BY dayDiff ASC
