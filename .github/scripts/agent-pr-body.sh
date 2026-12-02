@@ -5,8 +5,8 @@
 # Only this script writes a closing keyword ("Fixes #N"), and only for the issue the run is for:
 # the agent's text could otherwise close any other issue on merge. A line of the agent's that
 # holds one is dropped. For an issue from the Observe intake it links the error group. Both go
-# in a table after the agent's text. Broken markdown there (an open code fence or HTML comment)
-# can hide the table on the PR page; that only looks wrong: the issue still closes on merge
+# in a list after the agent's text. Broken markdown there (an open code fence or HTML comment)
+# can hide the list on the PR page; that only looks wrong: the issue still closes on merge
 # (agent-close-issue.yml), and no other issue can.
 set -euo pipefail
 
@@ -34,10 +34,9 @@ text=$({ tail -n +2 "$pr_md" 2>/dev/null || true; } | tr -d '\r' | head -c 20000
 
 printf '%s\n' "$text"
 
-printf '\n---\n\n'
-printf '| **Issue** | Fixes #%s |\n' "$issue"
-printf '| --- | --- |\n'
+printf '\n---\n'
+printf -- '- **Issue**: fixes #%s\n' "$issue"
 if [ -n "$fingerprint" ]; then
-  printf '| **Observe** | [%s](%s/%s) |\n' "$fingerprint" "$OBSERVE_ERRORS" "$fingerprint"
+  printf -- '- **Observe**: [%s](%s/%s)\n' "$fingerprint" "$OBSERVE_ERRORS" "$fingerprint"
 fi
-printf '\nAgents did everything up to here. A human reviews before anything ships.\n'
+printf '\nBots did everything up to here, time to wake the human.\n'

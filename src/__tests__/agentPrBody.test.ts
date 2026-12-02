@@ -24,7 +24,7 @@ function body(prText: string, issueBody = '', issue = '269') {
 
 const closing = (text: string) => text.match(/\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\b/gi) ?? [];
 
-it('writes the agent text, then the issue in a table, then the footer', () => {
+it('writes the agent text, then the issue in a list, then the footer', () => {
   const { status, out } = body(
     'fix(x): title\n### What happened?\n\nA cause.\n\nFixes #269.\n\n### The fix\n\nA fix.\n',
   );
@@ -41,11 +41,9 @@ it('writes the agent text, then the issue in a table, then the footer', () => {
       'A fix.',
       '',
       '---',
+      '- **Issue**: fixes #269',
       '',
-      '| **Issue** | Fixes #269 |',
-      '| --- | --- |',
-      '',
-      'Agents did everything up to here. A human reviews before anything ships.',
+      'Bots did everything up to here, time to wake the human.',
       '',
     ].join('\n'),
   );
@@ -66,7 +64,7 @@ it.each([
 ])('drops an agent line that would close an issue: %s', (line) => {
   const { out } = body(`fix(x): title\nbefore\n${line}\nafter\n`);
   expect(out).toContain('before\nafter');
-  expect(closing(out)).toEqual(['Fixes']);
+  expect(closing(out)).toEqual(['fixes']);
 });
 
 it('keeps lines that only mention the words', () => {
@@ -75,11 +73,11 @@ it('keeps lines that only mention the words', () => {
   expect(out).toContain('It fixes the crash on #-less dates.');
 });
 
-it('links the Observe group of an intake issue in the table', () => {
+it('links the Observe group of an intake issue in the list', () => {
   const issue = `Text\n**Observe group:** \`${FINGERPRINT}\`\r\n**In Observe:** x\n`;
   const { out } = body('fix(x): title\n', issue);
   expect(out).toContain(
-    `| **Issue** | Fixes #269 |\n| --- | --- |\n| **Observe** | [${FINGERPRINT}](${OBSERVE}/${FINGERPRINT}) |\n`,
+    `- **Issue**: fixes #269\n- **Observe**: [${FINGERPRINT}](${OBSERVE}/${FINGERPRINT})\n`,
   );
 });
 
@@ -96,7 +94,7 @@ it.each([
 it('still writes the body when the agent wrote no text', () => {
   const { status, out } = body('');
   expect(status).toBe(0);
-  expect(out).toContain('| **Issue** | Fixes #269 |');
+  expect(out).toContain('- **Issue**: fixes #269\n');
 });
 
 it('refuses an issue that is not a number', () => {

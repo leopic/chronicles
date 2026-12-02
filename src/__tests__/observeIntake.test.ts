@@ -73,6 +73,8 @@ function intake({
   occurrences = [appFrame] as unknown[],
   open = [] as unknown[],
   agentIssues = [] as unknown[],
+  // A day in the past, so the tests see the normal cap unless they ask for the demo prep.
+  demoPrepUntil = '2000-01-01',
 } = {}) {
   const files = {
     'fake-groups.json': { errors: groups, isTruncated: false },
@@ -91,6 +93,8 @@ function intake({
     FINGERPRINT: fingerprint,
     PROJECT_ID: 'project',
     DAILY_CAP: String(workflow.jobs.intake.env.DAILY_CAP),
+    DEMO_PREP_CAP: String(workflow.jobs.intake.env.DEMO_PREP_CAP),
+    DEMO_PREP_UNTIL: demoPrepUntil,
     GITHUB_REPOSITORY: 'o/r',
     GITHUB_WORKSPACE: REPO,
     GITHUB_OUTPUT: join(dir, 'output'),
@@ -149,6 +153,15 @@ it('opens the issue but starts no agent over the daily cap', () => {
     outputs: { issue: '77', start: 'false' },
     labels: 'bug,source:observe,budget:paused',
   });
+});
+
+it('allows more agent runs a day while the demo is prepared, up to that cap', () => {
+  const inPrep = { demoPrepUntil: '2999-12-31' };
+  expect(intake({ ...inPrep, agentIssues: createdToday(3) }).outputs.start).toBe('true');
+  expect(intake({ ...inPrep, agentIssues: createdToday(9) }).outputs.start).toBe('true');
+  expect(intake({ ...inPrep, agentIssues: createdToday(10) }).labels).toBe(
+    'bug,source:observe,budget:paused',
+  );
 });
 
 it('opens the issue but starts no agent without an app frame', () => {
