@@ -35,9 +35,14 @@ jobs:
             exit 0
           fi
           issue=${BASH_REMATCH[1]}
-          state=$(gh issue view "$issue" -R "$GITHUB_REPOSITORY" --json state --jq .state)
-          if [ "$state" != "OPEN" ]; then
-            echo "Issue #$issue is already $state."
+          # A PR number, or an issue that is gone, is left alone without failing the run.
+          if ! state=$(gh api "repos/$GITHUB_REPOSITORY/issues/$issue" \
+            --jq 'if .pull_request then "a pull request" else .state end'); then
+            echo "::notice::Issue #$issue could not be read."
+            exit 0
+          fi
+          if [ "$state" != "open" ]; then
+            echo "#$issue is $state; nothing to close."
             exit 0
           fi
           gh issue close "$issue" -R "$GITHUB_REPOSITORY" --reason completed \
