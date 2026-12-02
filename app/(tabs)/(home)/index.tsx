@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { View, StyleSheet, RefreshControl, Alert } from 'react-native';
+import { View, ScrollView, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { Stack } from 'expo-router';
@@ -63,6 +63,7 @@ export default function DashboardScreen() {
       flex: 1,
       backgroundColor: colors.background,
     },
+    emptyContent: { flexGrow: 1 },
     // Under the native large title: the title's own inset, a little air before the cards.
     summary: {
       paddingHorizontal: Space.edge,
@@ -224,12 +225,19 @@ export default function DashboardScreen() {
         testID="dashboard-screen"
       >
         {noLargeTitle}
-        <PhoneTopBar onSync={handleSync} />
-        <EmptyState
-          icon={{ sf: 'music.note', md: 'musical-note-outline' }}
-          title={t('dashboard.emptyTitle')}
-          body={t('dashboard.emptyBody')}
-        />
+        <PhoneTopBar />
+        {/* Pull to refresh syncs here too: the top bar has no sync button. */}
+        <ScrollView
+          testID="dashboard-empty-scroll"
+          contentContainerStyle={styles.emptyContent}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        >
+          <EmptyState
+            icon={{ sf: 'music.note', md: 'musical-note-outline' }}
+            title={t('dashboard.emptyTitle')}
+            body={t('dashboard.emptyBody')}
+          />
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -261,11 +269,7 @@ export default function DashboardScreen() {
         <>
           {noLargeTitle}
           {/* Two-section top bar */}
-          <TabletTopBar
-            totals={totals}
-            onThisDay={showOnThisDayCard ? onThisDay : null}
-            onSync={handleSync}
-          />
+          <TabletTopBar totals={totals} onThisDay={showOnThisDayCard ? onThisDay : null} />
           {/* Two-column body */}
           <View style={styles.tabletBody}>
             {/* Left: year grid */}
@@ -293,7 +297,7 @@ export default function DashboardScreen() {
         /* ── Phone layout ────────────────────────────────────────────────────── */
         <>
           <Stack.Screen options={largeTitle} />
-          <DashboardToolbar onSync={handleSync} />
+          <DashboardToolbar />
           <TabScrollView
             testID="dashboard-scroll"
             contentInsetAdjustmentBehavior="automatic"

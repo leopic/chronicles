@@ -9,13 +9,12 @@ import { formatSince } from '@/utils/since';
 import { useNow } from '@/utils/useNow';
 
 type Props = {
-  onSync: () => void;
   // Left out while no concerts are synced yet.
   totals?: StatsTotals;
   lastSyncedAt?: Date | null;
 };
 
-export default function PhoneTopBar({ onSync, totals, lastSyncedAt }: Props) {
+export default function PhoneTopBar({ totals, lastSyncedAt }: Props) {
   const colors = useChronicleColors();
   const styles = StyleSheet.create({
     // ── Phone top bar ─────────────────────────────────────────────────────
@@ -42,7 +41,7 @@ export default function PhoneTopBar({ onSync, totals, lastSyncedAt }: Props) {
       <View style={styles.topBarRow}>
         {/* eslint-disable-next-line i18next/no-literal-string -- app name, not copy */}
         <Text style={styles.appTitle}>Chronicles</Text>
-        <HeaderActions onSync={onSync} />
+        <HeaderActions />
       </View>
       <DashboardSummary totals={totals} lastSyncedAt={lastSyncedAt} />
     </View>
