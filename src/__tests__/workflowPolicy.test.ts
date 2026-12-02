@@ -223,7 +223,10 @@ it('builds the PR body only with the body script', () => {
   expect(runs).toContain('.github/scripts/agent-pr-body.sh "$in/pr.md" "$ISSUE"');
   expect(runs).toContain('--body-file "$RUNNER_TEMP/body.md"');
   expect(runs).not.toMatch(/printf[^\n]*Fixes/);
-  expect(agentStep?.with?.prompt).toContain('Do not write a `Fixes #` line');
+  const prompt = String(agentStep?.with?.prompt).replace(/\s+/g, ' ');
+  expect(prompt).toContain('Do not write a `Fixes #` line');
+  for (const heading of ['### What happened?', '### The fix', '### The proof'])
+    expect(prompt).toContain(`\`${heading}\``);
 });
 
 it('pins the agent action to a commit', () => {
@@ -534,6 +537,18 @@ describe('observe-intake.yml', () => {
   it('gives the Expo token job only issue writes, in the main-only environment', () => {
     expect(intake.permissions).toEqual({ contents: 'read', issues: 'write' });
     expect(intake.environment).toBe('observe');
+  });
+
+  // The talk demo needs more runs; the cap falls back to 3 by itself after the prep day.
+  it('caps agent runs at 3 a day, 10 through the demo prep', () => {
+    expect(intake.env).toMatchObject({
+      DAILY_CAP: 3,
+      DEMO_PREP_CAP: 10,
+      DEMO_PREP_UNTIL: '2026-12-08',
+    });
+    const run = intake.steps.map((step) => step.run ?? '').join('\n');
+    expect(run).toContain('if [[ ! "$today" > "$DEMO_PREP_UNTIL" ]]; then cap=$DEMO_PREP_CAP; fi');
+    expect(run).toContain('if [ "$runs" -ge "$cap" ]; then');
   });
 
   it('runs one intake at a time, so the guards cannot race', () => {
