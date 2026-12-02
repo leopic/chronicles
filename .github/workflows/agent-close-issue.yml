@@ -1,0 +1,49 @@
+name: Close the agent's issue
+
+# GitHub does not close the issue named by "Fixes #N" when the agent's App merges its PR
+# (#270, #273). This closes it once the PR is merged: only for a branch agent/issue-N in this
+# repo, opened by the App. It checks out nothing and runs no code from the PR.
+on:
+  pull_request:
+    types: [closed]
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  close:
+    name: Close the issue
+    if: >-
+      github.event.pull_request.merged == true
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && github.event.pull_request.user.login == 'chronicles-agent-publisher[bot]'
+      && startsWith(github.event.pull_request.head.ref, 'agent/issue-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$HEAD_REF" =~ ^agent/issue-([0-9]+)$ ]]; then
+            echo "::notice::$HEAD_REF is not an agent branch."
+            exit 0
+          fi
+          issue=${BASH_REMATCH[1]}
+          # A PR number, or an issue that is gone, is left alone without failing the run.
+          if ! state=$(gh api "repos/$GITHUB_REPOSITORY/issues/$issue" \
+            --jq 'if .pull_request then "a pull request" else .state end'); then
+            echo "::notice::Issue #$issue could not be read."
+            exit 0
+          fi
+          if [ "$state" != "open" ]; then
+            echo "#$issue is $state; nothing to close."
+            exit 0
+          fi
+          gh issue close "$issue" -R "$GITHUB_REPOSITORY" --reason completed \
+            --comment "Fixed by #$PR."

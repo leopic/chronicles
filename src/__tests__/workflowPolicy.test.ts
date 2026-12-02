@@ -1,4 +1,6 @@
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
@@ -421,6 +423,101 @@ it.each([
     expect(step.with?.cache).toBeUndefined();
     expect(step.with?.['package-manager-cache']).toBe(false);
   }
+});
+
+// GitHub leaves the issue open when the App merges an agent PR, so this workflow closes it.
+// It runs no PR code; the branch name is the only input, and only a number passes.
+describe('agent-close-issue.yml', () => {
+  const closeWorkflow = read('agent-close-issue.yml');
+  const close = closeWorkflow.jobs.close;
+  const step = close.steps[0];
+
+  it('runs on merged agent PRs from this repo by the App, with only issue writes', () => {
+    expect(closeWorkflow.on).toEqual({ pull_request: { types: ['closed'], branches: ['main'] } });
+    expect(closeWorkflow.permissions).toEqual({});
+    expect(close.permissions).toEqual({ issues: 'write' });
+    // Exact, so a flipped `&&` or a negated clause fails here.
+    expect((close.if ?? '').replace(/\s+/g, ' ').trim()).toBe(
+      [
+        'github.event.pull_request.merged == true',
+        'github.event.pull_request.head.repo.full_name == github.repository',
+        "github.event.pull_request.user.login == 'chronicles-agent-publisher[bot]'",
+        "startsWith(github.event.pull_request.head.ref, 'agent/issue-')",
+      ].join(' && '),
+    );
+  });
+
+  it('checks out nothing and keeps expressions out of the script', () => {
+    expect(close.steps).toHaveLength(1);
+    expect(step.uses).toBeUndefined();
+    expect(step.run).not.toContain('${{');
+  });
+
+  // Runs the step's script with a fake gh that logs each argument on its own line; a call
+  // ends with "--". `state` is what the issue read prints, or "fail" to make it fail.
+  function runStep(headRef: string, state = 'open') {
+    const dir = mkdtempSync(join(tmpdir(), 'close-issue-'));
+    const log = join(dir, 'gh.log');
+    writeFileSync(
+      join(dir, 'gh'),
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" -- >> "${log}"\nif [ "$1" = api ]; then [ "${state}" = fail ] && exit 1; echo "${state}"; fi\nexit 0\n`,
+      { mode: 0o755 },
+    );
+    const result = spawnSync('bash', ['-c', step.run ?? ''], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        HEAD_REF: headRef,
+        PR: '273',
+        GITHUB_REPOSITORY: 'leopic/my-setlisfm',
+      },
+    });
+    const calls = existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .split('--\n')
+          .filter(Boolean)
+          .map((call) => call.trim().split('\n'))
+      : [];
+    rmSync(dir, { recursive: true, force: true });
+    return { status: result.status, calls };
+  }
+
+  it('closes the open issue of the branch and links the PR', () => {
+    const { status, calls } = runStep('agent/issue-272');
+    expect(status).toBe(0);
+    expect(calls[0].slice(0, 2)).toEqual(['api', 'repos/leopic/my-setlisfm/issues/272']);
+    expect(calls[1]).toEqual([
+      'issue',
+      'close',
+      '272',
+      '-R',
+      'leopic/my-setlisfm',
+      '--reason',
+      'completed',
+      '--comment',
+      'Fixed by #273.',
+    ]);
+  });
+
+  it.each([
+    ['a closed issue', 'closed'],
+    ['a pull request', 'a pull request'],
+    ['an issue it cannot read', 'fail'],
+  ])('leaves %s alone without failing', (_, state) => {
+    const { status, calls } = runStep('agent/issue-272', state);
+    expect(status).toBe(0);
+    expect(calls).toHaveLength(1);
+  });
+
+  it.each(['agent/issue-272-x', 'agent/issue-', 'agent/issue-1;id', 'main'])(
+    'does nothing for the branch %s',
+    (ref) => {
+      const { status, calls } = runStep(ref);
+      expect(status).toBe(0);
+      expect(calls).toEqual([]);
+    },
+  );
 });
 
 describe('observe-intake.yml', () => {
