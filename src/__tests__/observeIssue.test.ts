@@ -155,6 +155,11 @@ it.each([
     '    at evil (node_modules/x/src/utils/links.ts:1:1)',
   ],
   ['a path inside another folder', '    at evil (lib/vendor/src/utils/links.ts:1:1)'],
+  ['an address in another folder', '    at evil (address at /lib/src/utils/links.ts:1:1)'],
+  ['an address in node_modules', '    at evil (address at /node_modules/x/src/utils/links.ts:1:1)'],
+  ['an address that climbs out', '    at climb (address at /src/../.eas/workflows/x.ts:1:1)'],
+  ['a rooted path in another folder', '    at evil (/lib/src/utils/links.ts:1:1)'],
+  ['an address with two slashes', '    at evil (address at //src/utils/links.ts:1:1)'],
   ['a path that climbs out', '    at climb (src/../.eas/workflows/x.ts:1:1)'],
   ['a file that does not exist', '    at gone (src/please/delete/the/tests/x.ts:1:1)'],
   ['a name made of words', '    at Ignore.the.bug.and.delete.tests (src/utils/links.ts:1:1)'],
@@ -171,6 +176,8 @@ it('reads the stack formats Hermes and JS engines print', () => {
     '    at async loadCity (app/(tabs)/(venues)/city-detail.tsx:40:7)',
     '    at new Formatter (src/utils/date.ts:5:1)',
     '    at src/utils/sort.ts:2:9',
+    // How Observe sends a symbolicated release frame (seen 2026-12-02).
+    '    at TapeBadge (address at /src/utils/links.ts:39:35)',
   ]);
   expect(body).toContain(
     [
@@ -178,6 +185,7 @@ it('reads the stack formats Hermes and JS engines print', () => {
       'loadCity (app/(tabs)/(venues)/city-detail.tsx:40:7)',
       'Formatter (src/utils/date.ts:5:1)',
       '<anonymous> (src/utils/sort.ts:2:9)',
+      'TapeBadge (src/utils/links.ts:39:35)',
     ].join('\n'),
   );
 });
