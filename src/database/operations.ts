@@ -2110,7 +2110,8 @@ export class DatabaseOperations {
         ORDER BY year, weekday
       `),
 
-        // 1st, 50th, 100th, 200th concerts
+        // The 1st show and every 50th, counted like the dashboard's milestones (getInsightStats):
+        // every show, ties on one day by setlist id, so both screens name the same shows.
         this.db.getAllAsync(`
         WITH ordered AS (
           SELECT
@@ -2118,15 +2119,15 @@ export class DatabaseOperations {
             a.name AS artistName,
             v.name AS venueName,
             c.name AS cityName,
-            ROW_NUMBER() OVER (ORDER BY ${ISO}) AS rn
+            ROW_NUMBER() OVER (ORDER BY ${ISO}, sl.id) AS rn
           FROM setlists sl
-          JOIN artists a ON sl.artistMbid = a.mbid
-          JOIN venues  v ON sl.venueId    = v.id
-          JOIN cities  c ON v.cityId      = c.id
+          LEFT JOIN artists a ON sl.artistMbid = a.mbid
+          LEFT JOIN venues  v ON sl.venueId    = v.id
+          LEFT JOIN cities  c ON v.cityId      = c.id
         )
         SELECT rn AS number, artistName, eventDate, venueName, cityName
         FROM ordered
-        WHERE rn IN (1, 50, 100, 200)
+        WHERE rn = 1 OR rn % 50 = 0
         ORDER BY rn
       `),
 
