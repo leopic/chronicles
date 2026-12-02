@@ -141,5 +141,8 @@ jobs:
       issues: write
       pull-requests: write
     uses: ./.github/workflows/agent-fix.yml
+    # A called workflow sees no secrets, not even those of its own jobs' environments, unless
+    # the caller passes them. The repo has no repo-level secrets, so this passes only those.
+    secrets: inherit
     with:
       issue_number: ${{ fromJSON(needs.intake.outputs.issue) }}
