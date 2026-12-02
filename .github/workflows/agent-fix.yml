@@ -364,22 +364,12 @@ jobs:
           if ! printf '%s' "$title" | grep -qE '^(fix|test|refactor|perf)(\([a-z0-9-]+\))?: [^[:cntrl:]]+$'; then
             title="fix: agent fix for #$ISSUE"
           fi
-          # The Observe group of an intake issue, checked like the intake checks it, links the
-          # PR back to the error. Issues opened by hand have none.
-          observe=""
-          fingerprint=$(gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --json body --jq .body |
-            sed -nE 's/^\*\*Observe group:\*\* `([A-Za-z0-9_-]{8,128})`\r?$/\1/p' | head -n 1)
-          if [ -n "$fingerprint" ]; then
-            observe="Observe: https://expo.dev/accounts/leopic/projects/chronicles/observe/errors/$fingerprint"
-          fi
-          {
-            # This step adds the one "Fixes" line, so drop any the agent wrote.
-            { tail -n +2 "$in/pr.md" 2>/dev/null || true; } | head -c 20000 |
-              { grep -viE '^[[:space:]]*(fixes|closes|resolves) #[0-9]+\.?[[:space:]]*$' || true; }
-            printf '\n\nFixes #%s\n' "$ISSUE"
-            if [ -n "$observe" ]; then printf '%s\n' "$observe"; fi
-            printf '\nAgents did everything up to here. A human reviews before anything ships.\n'
-          } > "$RUNNER_TEMP/body.md"
+          # Only this script writes a closing keyword, for this issue only; for an intake issue it
+          # links the Observe error group. Without the issue body the PR just has no link.
+          gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --json body --jq .body \
+            > "$RUNNER_TEMP/issue.md" || : > "$RUNNER_TEMP/issue.md"
+          .github/scripts/agent-pr-body.sh "$in/pr.md" "$ISSUE" "$RUNNER_TEMP/issue.md" \
+            > "$RUNNER_TEMP/body.md"
 
           # The App's bot user, so the commit is linked to the account that pushes it.
           bot_id=$(GH_TOKEN="$APP_TOKEN" gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)

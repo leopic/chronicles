@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Builds the body of an agent PR from the agent's text (pr.md, title on line 1) and the issue.
+# Usage: agent-pr-body.sh <pr.md> <issue number> <issue body file>
+#
+# Only this script writes a closing keyword ("Fixes #N"), and only for the issue the run is for:
+# the agent's text could otherwise close any other issue on merge. A line of the agent's that
+# holds one is dropped. For an issue from the Observe intake it links the error group. The links
+# come first, so an unclosed code fence or comment in the agent's text cannot hide them.
+set -euo pipefail
+
+pr_md=$1
+issue=$2
+issue_body=$3
+
+if ! [[ "$issue" =~ ^[0-9]+$ ]]; then
+  echo "Not an issue number: $issue" >&2
+  exit 2
+fi
+
+# The group's page in the Observe dashboard; observe-issue.mjs links the same one.
+OBSERVE_ERRORS='https://expo.dev/accounts/leopic/projects/chronicles/observe/errors'
+
+# A closing keyword, maybe in markup and with a colon, before #N, owner/repo#N or an issue URL.
+CLOSING='(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?)[*_~]*:?[*_~]*[[:space:]]*[*_~]*([[:alnum:]_.-]+/[[:alnum:]_.-]+)?(#[0-9]|https?://)'
+
+# The fingerprint of an intake issue, checked as the intake checks it.
+fingerprint=$({ tr -d '\r' <"$issue_body" 2>/dev/null || true; } |
+  sed -nE 's/^\*\*Observe group:\*\* `([A-Za-z0-9_-]{8,128})`$/\1/p' | head -n 1)
+
+printf 'Fixes #%s\n' "$issue"
+if [ -n "$fingerprint" ]; then
+  printf 'Observe: %s/%s\n' "$OBSERVE_ERRORS" "$fingerprint"
+fi
+printf '\n'
+{ tail -n +2 "$pr_md" 2>/dev/null || true; } | tr -d '\r' | head -c 20000 |
+  { grep -viE "$CLOSING" || true; }
+printf '\n\nAgents did everything up to here. A human reviews before anything ships.\n'
