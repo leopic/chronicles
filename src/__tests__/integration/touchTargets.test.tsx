@@ -50,16 +50,15 @@ const expectTouchTarget = (node: Element) => {
   if (style.width !== undefined) expect(Number(style.width)).toBeGreaterThanOrEqual(MIN);
 };
 
-// On a phone with data, sync and settings are native header buttons, which iOS sizes.
-it('puts the dashboard icons in the native header on a phone', async () => {
+// On a phone with data, settings is a native header button, which iOS sizes.
+it('puts the dashboard icon in the native header on a phone', async () => {
   await findScreen('dashboard-screen');
-  expect(headerButtonLabels('Chronicles').sort()).toEqual(['Open settings', 'Sync concert data']);
+  expect(headerButtonLabels('Chronicles')).toEqual(['Open settings']);
 });
 
-// The empty state and the iPad draw them in their own top bar.
-it('gives the top bar icons 44 pt targets', async () => {
-  await renderRouter({ index: () => <HeaderActions onSync={() => {}} /> });
-  expectTouchTarget(screen.getByLabelText('Sync concert data'));
+// The empty state and the iPad draw it in their own top bar.
+it('gives the top bar icon a 44 pt target', async () => {
+  await renderRouter({ index: () => <HeaderActions /> });
   expectTouchTarget(screen.getByLabelText('Open settings'));
 });
 

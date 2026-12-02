@@ -7,9 +7,9 @@ import StatsLine, { type StatsTotals } from './StatsLine';
 import type { OnThisDayConcert } from './types';
 import { Space } from '@/utils/spacing';
 
-type Props = { totals: StatsTotals; onThisDay: OnThisDayConcert; onSync: () => void };
+type Props = { totals: StatsTotals; onThisDay: OnThisDayConcert };
 
-export default function TabletTopBar({ totals, onThisDay, onSync }: Props) {
+export default function TabletTopBar({ totals, onThisDay }: Props) {
   const colors = useChronicleColors();
   const styles = StyleSheet.create({
     // ── Tablet top bar ────────────────────────────────────────────────────
@@ -49,7 +49,7 @@ export default function TabletTopBar({ totals, onThisDay, onSync }: Props) {
       </View>
       <View style={styles.tabletTopBarRight}>
         {onThisDay && <CompactOnThisDayCard concert={onThisDay} variant="header" />}
-        <HeaderActions onSync={onSync} style={{ marginLeft: 'auto' }} />
+        <HeaderActions style={{ marginLeft: 'auto' }} />
       </View>
     </View>
   );

@@ -80,7 +80,6 @@ export default {
     upToDate: 'Up to Date',
     upToDateMessage: 'No new concerts found.',
     syncFailed: 'Sync Failed',
-    syncData: 'Sync concert data',
     openSettings: 'Open settings',
     opensConcertDetails: 'Opens concert details',
     onThisDay_one: 'ON THIS DAY · {{count}} YEAR AGO',

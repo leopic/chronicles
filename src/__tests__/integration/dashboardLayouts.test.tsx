@@ -1,5 +1,5 @@
 import { Alert, StyleSheet } from 'react-native';
-import { fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
+import { act, fireEvent, renderRouter, screen, waitFor, within } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
 import * as syncService from '@/services/syncService';
 import { seedDatabase } from '../../../test/database';
@@ -10,7 +10,6 @@ import {
   headerButtonLabels,
   inTab,
   launchApp,
-  pressHeaderButton,
 } from '../../../test/screen';
 import { formatDate } from '@/utils/date';
 import { Radius } from '@/utils/radius';
@@ -157,12 +156,23 @@ describe('the large title', () => {
     await launchApp();
   });
 
+  // The scroll view's RefreshControl, as pull to refresh reaches it.
+  const pullToRefresh = async () => {
+    const scrollView = screen.container.queryAll((n) => !!n.props.refreshControl)[0];
+    if (!scrollView) throw new Error('No RefreshControl on the dashboard');
+    await act(async () => {
+      await (
+        scrollView.props.refreshControl.props as { onRefresh: () => Promise<void> }
+      ).onRefresh();
+    });
+  };
+
   // The dashboard reloads after a sync; a sync that finds nothing new stands in for one.
-  async function syncFromHeader() {
+  async function syncByPulling() {
     jest
       .spyOn(syncService, 'syncConcertData')
       .mockResolvedValue({ success: true, newConcerts: 0, pagesProcessed: 0 });
-    await pressHeaderButton('Sync concert data');
+    await pullToRefresh();
     jest.restoreAllMocks();
   }
 
@@ -175,7 +185,7 @@ describe('the large title', () => {
       largeTitle: true,
       hidden: false,
     });
-    expect(headerButtonLabels('Chronicles').sort()).toEqual(['Open settings', 'Sync concert data']);
+    expect(headerButtonLabels('Chronicles')).toEqual(['Open settings']);
     expect(dashboard.getByTestId('dashboard-scroll')).toHaveProp(
       'contentInsetAdjustmentBehavior',
       'automatic',
@@ -183,14 +193,15 @@ describe('the large title', () => {
     expect(dashboard.getByText('8 shows · 5 artists · 3 countries')).toBeOnTheScreen();
   });
 
-  it('syncs from the header button', async () => {
+  it('syncs on pull to refresh, with no sync button', async () => {
     const sync = jest
       .spyOn(syncService, 'syncConcertData')
       .mockResolvedValue({ success: true, newConcerts: 0, pagesProcessed: 0 });
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     try {
       await findScreen('dashboard-screen');
-      await pressHeaderButton('Sync concert data');
+      expect(screen.queryByLabelText('Sync concert data')).not.toBeOnTheScreen();
+      await pullToRefresh();
       expect(sync).toHaveBeenCalledWith('e2e-seed');
     } finally {
       jest.restoreAllMocks();
@@ -203,7 +214,7 @@ describe('the large title', () => {
     await findScreen('dashboard-screen');
     expect(findNativeHeader('Chronicles')?.props.hidden).toBe(false);
     mockIsTablet = true;
-    await syncFromHeader();
+    await syncByPulling();
     const dashboard = await findScreen('dashboard-screen');
 
     expect(await dashboard.findByLabelText('2025, 4 shows')).toBeOnTheScreen();
@@ -212,8 +223,8 @@ describe('the large title', () => {
     expect(findNativeHeader('Chronicles')?.props.hidden).toBe(true);
   });
 
-  // The same for the empty state (a sync can find the history gone), whose top bar keeps the
-  // sync button a new user needs.
+  // The same for the empty state (a sync can find the history gone), which syncs on pull to
+  // refresh too: its top bar has no sync button.
   // Deletes the setlists of the shared DB and never restores them: keep this test last.
   it('drops the large title when the last concert goes away', async () => {
     await findScreen('dashboard-screen');
@@ -222,11 +233,12 @@ describe('the large title', () => {
     db.exec('PRAGMA foreign_keys = OFF');
     db.exec('DELETE FROM setlists');
     db.exec('PRAGMA foreign_keys = ON');
-    await syncFromHeader();
+    await syncByPulling();
 
     expect(await screen.findByText('Your chronicle starts here')).toBeOnTheScreen();
     expect(screen.getByText('Chronicles')).toBeOnTheScreen();
-    expect(screen.getByLabelText('Sync concert data')).toBeOnTheScreen();
+    expect(screen.queryByLabelText('Sync concert data')).not.toBeOnTheScreen();
+    expect(screen.getByTestId('dashboard-empty-scroll').props.refreshControl).toBeTruthy();
     expect(findNativeHeader('Chronicles')?.props.hidden).toBe(true);
   });
 });

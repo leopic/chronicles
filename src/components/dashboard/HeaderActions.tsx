@@ -6,9 +6,10 @@ import { useChronicleColors } from '@/utils/colors';
 import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { IconSize } from '@/utils/iconSize';
 
-type Props = { onSync: () => void; style?: StyleProp<ViewStyle> };
+// Pull to refresh syncs, so the bar holds only the settings button.
+type Props = { style?: StyleProp<ViewStyle> };
 
-export default function HeaderActions({ onSync, style }: Props) {
+export default function HeaderActions({ style }: Props) {
   const router = useRouter();
   const colors = useChronicleColors();
   const { t } = useTranslation();
@@ -29,19 +30,6 @@ export default function HeaderActions({ onSync, style }: Props) {
   });
   return (
     <View style={[styles.topBarActions, style]}>
-      <Pressable
-        style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}
-        onPress={onSync}
-        accessibilityRole="button"
-        accessibilityLabel={t('dashboard.syncData')}
-      >
-        <Icon
-          sf="arrow.clockwise"
-          md="refresh-outline"
-          size={IconSize.title2}
-          color={colors.textMuted}
-        />
-      </Pressable>
       <Pressable
         style={({ pressed }) => [styles.action, { opacity: pressed ? 0.7 : 1 }]}
         onPress={() => router.push('/(home)/settings')}

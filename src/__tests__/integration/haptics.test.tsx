@@ -121,12 +121,18 @@ const RESULTS = [
 ] as const;
 
 it.each(RESULTS)(
-  'plays the %s pattern when a Dashboard sync ends that way',
+  'plays the %s pattern when a Dashboard pull to refresh ends that way',
   async (feedback, result) => {
     jest.spyOn(syncService, 'setStoredUsername').mockResolvedValue();
     jest.spyOn(syncService, 'syncConcertData').mockResolvedValue(result);
 
-    await pressHeaderButton('Sync concert data');
+    // Pull to refresh: the dashboard's scroll view holds its RefreshControl element as a prop.
+    const scrollView = screen.container.queryAll((n) => !!n.props.refreshControl)[0];
+    await act(async () => {
+      await (
+        scrollView.props.refreshControl.props as { onRefresh: () => Promise<void> }
+      ).onRefresh();
+    });
 
     expect(syncService.syncConcertData).toHaveBeenCalled();
     expect(Haptics.notificationAsync).toHaveBeenCalledWith(feedback);
