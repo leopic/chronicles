@@ -1,23 +1,16 @@
-import { useEffect } from 'react';
 import { View, Text, Switch } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { useChronicleColors } from '@/utils/colors';
-import {
-  loadShowOnThisDayCard,
-  setShowOnThisDayCard,
-  useShowOnThisDayCard,
-} from '@/settings/onThisDayCard';
+import { setShowOnThisDayCard, useShowOnThisDayCard } from '@/settings/onThisDayCard';
 import type { SettingsStyles } from './useSettingsStyles';
 
 type Props = { styles: SettingsStyles };
 
+// Settings opens over the dashboard, which has already read the stored value.
 export default function DashboardSection({ styles }: Props) {
   const { t } = useTranslation();
   const colors = useChronicleColors();
   const showOnThisDay = useShowOnThisDayCard();
-  useEffect(() => {
-    void loadShowOnThisDayCard();
-  }, []);
   return (
     <>
       <Text style={styles.sectionLabel}>{t('settings.dashboard')}</Text>
@@ -32,7 +25,6 @@ export default function DashboardSection({ styles }: Props) {
           onValueChange={(value) => void setShowOnThisDayCard(value)}
           trackColor={{ true: colors.accent }}
           accessibilityLabel={t('settings.showOnThisDay')}
-          accessibilityHint={t('settings.showOnThisDayDetail')}
         />
       </View>
     </>
