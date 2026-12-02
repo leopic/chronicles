@@ -10,7 +10,7 @@ import {
   HeaderSearchBar,
   ListLetterIndex,
   letterIndexRoom,
-  tabBarContentStyle,
+  tabBarRoom,
 } from '@/components/ui';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
@@ -137,7 +137,7 @@ export default function VenueListPane({
         // the keyboard open.
         keyboardShouldPersistTaps="handled"
         // Room on the right for the A–Z strip.
-        contentContainerStyle={[tabBarContentStyle, showLetterIndex && letterIndexRoom]}
+        contentContainerStyle={[tabBarRoom(underLargeTitle), showLetterIndex && letterIndexRoom]}
         data={filteredVenues}
         keyExtractor={(item) => item.id}
         renderItem={({ item: venue }) => (

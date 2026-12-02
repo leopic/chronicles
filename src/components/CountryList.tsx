@@ -13,7 +13,7 @@ import { formatDate } from '@/utils/date';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import { Space } from '@/utils/spacing';
-import { tabBarContentStyle } from '@/components/ui';
+import { tabBarRoom } from '@/components/ui';
 
 interface CountryWithStats {
   name: string;
@@ -134,7 +134,7 @@ export default function CountryList({
       ref={ref}
       style={styles.list}
       showsVerticalScrollIndicator={false}
-      contentContainerStyle={tabBarContentStyle}
+      contentContainerStyle={tabBarRoom(!!underLargeTitle)}
       contentInsetAdjustmentBehavior={underLargeTitle ? 'automatic' : undefined}
       scrollToOverflowEnabled={underLargeTitle}
       onScroll={onScroll}

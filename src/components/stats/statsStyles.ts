@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { Type } from '@/utils/typography';
 import type { ChronicleColors } from '@/utils/colors';
 import { Space } from '@/utils/spacing';
@@ -20,7 +20,9 @@ export function createStatsStyles(colors: ChronicleColors) {
     // Under the native large title: the title's own inset.
     largeTitleSubtitle: { paddingHorizontal: Space.edge },
     scroll: { flex: 1 },
-    content: { paddingBottom: Space.s48 },
+    // iOS already insets the list by the tab bar on a phone, and an iPad has its tab bar on top:
+    // a normal end margin. Android keeps its room (see tabBarContent.ts).
+    content: { paddingBottom: Platform.OS === 'ios' ? Space.s16 : Space.s48 },
     section: {
       paddingHorizontal: Space.edge,
       paddingTop: Space.s20,

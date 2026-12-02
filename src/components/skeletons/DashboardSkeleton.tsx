@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import SkeletonBox from '@/components/SkeletonBox';
 import { useChronicleColors } from '@/utils/colors';
 import { Space } from '@/utils/spacing';
-import { TAB_BAR_PADDING } from '@/utils/spacing';
+import { tabBarRoom } from '@/components/ui';
 import { Radius } from '@/utils/radius';
 
 function EntryRow() {
@@ -93,9 +93,6 @@ export default function DashboardSkeleton({
       flex: 1,
       backgroundColor: colors.background,
     },
-    scrollContent: {
-      paddingBottom: TAB_BAR_PADDING,
-    },
     topBar: {
       paddingHorizontal: Space.edge,
       paddingVertical: Space.s12,
@@ -121,7 +118,7 @@ export default function DashboardSkeleton({
       <ScrollView
         testID="loading-skeleton-scroll"
         contentInsetAdjustmentBehavior={underLargeTitle ? 'automatic' : undefined}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={tabBarRoom(underLargeTitle)}
       >
         {!underLargeTitle && (
           <View style={styles.topBar}>
