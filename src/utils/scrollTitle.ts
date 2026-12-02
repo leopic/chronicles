@@ -6,7 +6,7 @@ import {
   type NativeSyntheticEvent,
 } from 'react-native';
 import { useChronicleColors } from './colors';
-import type { ScreenOptions } from './largeTitle';
+import { SOFT_TOP_EDGE, type ScreenOptions } from './largeTitle';
 import { Type } from './typography';
 
 /**
@@ -61,6 +61,7 @@ export function useScrollTitle(title: string, tintColor?: string) {
             fontFamily: Type.headline.fontFamily,
             color: titleUnderBar ? colors.textPrimary : 'transparent',
           },
+          ...SOFT_TOP_EDGE,
         }
       : {
           headerShown: true,
