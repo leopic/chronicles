@@ -194,7 +194,10 @@ it('removes root access before the agent starts', () => {
 
 it('runs no project code in a job that can write', () => {
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    const writes = Object.values(job.permissions ?? {}).includes('write');
+    // The App token writes too, though it is not in `permissions`.
+    const writes =
+      Object.values(job.permissions ?? {}).includes('write') ||
+      JSON.stringify(job).includes('AGENT_APP_PRIVATE_KEY');
     if (!writes) continue;
     for (const step of job.steps) {
       // Scripts in .github/scripts come from main, like this workflow; the rest is project code.
@@ -287,9 +290,15 @@ it('publishes as the App, from the publish job only', () => {
     'permission-contents': 'write',
     'permission-pull-requests': 'write',
   });
+  const checkout = publish.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
+  expect(checkout?.with?.token).toBe('${{ steps.app.outputs.token }}');
   const runs = publish.steps.map((step) => step.run ?? '').join('\n');
-  expect(runs).toMatch(/GH_TOKEN="\$APP_TOKEN" gh pr create /);
-  expect(runs).not.toContain('gh workflow run');
+  for (const command of ['list', 'create', 'edit', 'merge'])
+    expect(runs).toMatch(new RegExp(`GH_TOKEN="\\$APP_TOKEN" gh pr ${command} `));
+  expect(runs).not.toMatch(/(^|[^"]\s)gh pr /m);
+  // The App's bot user, so the push is not an unattributed change.
+  expect(runs).toContain('user.email="$bot_id+$APP_SLUG[bot]@users.noreply.github.com"');
+  expect(read('ci.yml').on).not.toHaveProperty('workflow_dispatch');
 });
 
 // Only the change is scanned, so the step needs main's history and must block on warnings.

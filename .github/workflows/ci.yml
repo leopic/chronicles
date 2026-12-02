@@ -5,8 +5,6 @@ on:
     branches: [main]
   push:
     branches: [main]
-  # The agent workflow starts CI on its PR branch: a PR opened with GITHUB_TOKEN starts none.
-  workflow_dispatch:
 
 permissions:
   contents: read
