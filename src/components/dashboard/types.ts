@@ -5,6 +5,7 @@ export type OnThisDayConcert = Awaited<ReturnType<typeof dbOperations.getOnThisD
 export type InsightStats = Awaited<ReturnType<typeof dbOperations.getInsightStats>>;
 export type YearConcerts = Awaited<ReturnType<typeof dbOperations.getSetlistsByYear>>;
 export type Milestone = InsightStats['milestones'][number];
+export type YearEnds = Awaited<ReturnType<typeof dbOperations.getYearEndConcerts>>[string];
 
 export type MonthlyRow = { year: string; month: number; count: number };
 

@@ -89,6 +89,15 @@ interface TopVenueRow {
   count: number;
 }
 
+export interface YearEndConcert {
+  setlistId: string;
+  artistName: string;
+  eventDate: string;
+  artistMbid: string | null;
+  artistImageUrl: string | null;
+  venueId: string | null;
+}
+
 interface ConcertDateRow {
   setlistId: string;
   artistName: string;
@@ -780,6 +789,41 @@ export class DatabaseOperations {
         : null,
       concertsByYear: byYear.map((row) => ({ year: row.year, count: row.count })),
     };
+  }
+
+  // The first and the last show of each year, keyed by year. A year with one show has the same
+  // show at both ends. Ties on one day go by setlist id, so the pick is stable.
+  async getYearEndConcerts(): Promise<
+    Record<string, { first: YearEndConcert; last: YearEndConcert }>
+  > {
+    const ISO = `substr(sl.eventDate, 7, 4) || substr(sl.eventDate, 4, 2) || substr(sl.eventDate, 1, 2)`;
+    const rows = (await this.db.getAllAsync(`
+      WITH ranked AS (
+        SELECT sl.id AS setlistId, a.name AS artistName, sl.eventDate,
+               a.mbid AS artistMbid, a.imageUrl AS artistImageUrl, sl.venueId AS venueId,
+               substr(sl.eventDate, 7, 4) AS year,
+               ROW_NUMBER() OVER (PARTITION BY substr(sl.eventDate, 7, 4) ORDER BY ${ISO} ASC, sl.id ASC) AS fromStart,
+               ROW_NUMBER() OVER (PARTITION BY substr(sl.eventDate, 7, 4) ORDER BY ${ISO} DESC, sl.id DESC) AS fromEnd
+        FROM setlists sl
+        LEFT JOIN artists a ON sl.artistMbid = a.mbid
+      )
+      SELECT * FROM ranked WHERE fromStart = 1 OR fromEnd = 1
+    `)) as Array<YearEndConcert & { year: string; fromStart: number; fromEnd: number }>;
+    const byYear: Record<string, { first: YearEndConcert; last: YearEndConcert }> = {};
+    for (const { year, fromStart, fromEnd, ...row } of rows) {
+      const concert: YearEndConcert = {
+        setlistId: row.setlistId,
+        artistName: row.artistName,
+        eventDate: row.eventDate,
+        artistMbid: row.artistMbid ?? null,
+        artistImageUrl: row.artistImageUrl ?? null,
+        venueId: row.venueId ?? null,
+      };
+      const ends = (byYear[year] ??= { first: concert, last: concert });
+      if (fromStart === 1) ends.first = concert;
+      if (fromEnd === 1) ends.last = concert;
+    }
+    return byYear;
   }
 
   // Per-year summary: shows, unique countries, unique cities, peak month
@@ -1739,7 +1783,7 @@ export class DatabaseOperations {
           SELECT sl.id AS setlistId, a.name AS artistName, sl.eventDate,
                  v.name AS venueName, c.name AS cityName,
                  sl.artistMbid AS artistMbid, sl.venueId AS venueId,
-                 ROW_NUMBER() OVER (ORDER BY ${ISO}) AS rn
+                 ROW_NUMBER() OVER (ORDER BY ${ISO}, sl.id) AS rn
           FROM setlists sl
           LEFT JOIN artists a ON sl.artistMbid = a.mbid
           LEFT JOIN venues v ON sl.venueId = v.id

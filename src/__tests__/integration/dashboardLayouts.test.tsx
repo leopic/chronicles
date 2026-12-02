@@ -87,13 +87,13 @@ describe('phone layout', () => {
     expect(screen.getAllByText('4 shows')).toHaveLength(2);
   });
 
-  it('puts the most recent and first concert on the timeline', async () => {
+  it('puts the most recent and the first show ever on the timeline', async () => {
     const mostRecent = await screen.findByLabelText(
       `Most recent, The Strokes, ${formatDate('10-05-2025')}`,
     );
     expect(within(mostRecent).getByText('The Strokes')).toBeOnTheScreen();
     expect(
-      screen.getByLabelText(`First concert, Radiohead, ${formatDate('15-03-2024')}`),
+      screen.getByLabelText(`1ST SHOW: Radiohead, ${formatDate('15-03-2024')}`),
     ).toBeOnTheScreen();
   });
 

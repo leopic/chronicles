@@ -30,6 +30,7 @@ import type {
   MonthlyRow,
   OnThisDayConcert,
   YearConcerts,
+  YearEnds,
   YearSummary,
 } from '@/components/dashboard/types';
 import { Haptic } from '@/utils/haptics';
@@ -78,6 +79,7 @@ export default function DashboardScreen() {
   const [monthlyData, setMonthlyData] = useState<MonthlyRow[]>([]);
   const [yearSummaries, setYearSummaries] = useState<YearSummary[]>([]);
   const [insightStats, setInsightStats] = useState<InsightStats | null>(null);
+  const [yearEndsByYear, setYearEndsByYear] = useState<Record<string, YearEnds>>({});
   const [onThisDay, setOnThisDay] = useState<OnThisDayConcert>(null);
   const [panelOnThisDay, setPanelOnThisDay] = useState<OnThisDayConcert>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
@@ -90,7 +92,7 @@ export default function DashboardScreen() {
   // `isCancelled` lets an effect drop a stale result once its cleanup has run.
   const loadDashboard = async (isCancelled: () => boolean = () => false) => {
     try {
-      const [dashStats, fetchedAt, onThisDayResult, monthly, summaries, insights] =
+      const [dashStats, fetchedAt, onThisDayResult, monthly, summaries, insights, yearEnds] =
         await Promise.all([
           dbOperations.getDashboardStats(),
           dbOperations.getLastFetchedAt(),
@@ -98,6 +100,7 @@ export default function DashboardScreen() {
           dbOperations.getConcertsByYearMonth(),
           dbOperations.getYearSummaries(),
           dbOperations.getInsightStats(),
+          dbOperations.getYearEndConcerts(),
         ]);
       if (isCancelled()) return;
       setStats(dashStats);
@@ -105,6 +108,7 @@ export default function DashboardScreen() {
       setYearSummaries(summaries);
       setOnThisDay(onThisDayResult);
       setInsightStats(insights);
+      setYearEndsByYear(yearEnds);
       setLastSyncedAt(fetchedAt);
       // Default to the most recent year on first load
       const sorted = [...dashStats.concertsByYear].sort((a, b) => Number(b.year) - Number(a.year));
@@ -290,12 +294,12 @@ export default function DashboardScreen() {
             <DashboardSummary totals={totals} lastSyncedAt={lastSyncedAt} style={styles.summary} />
             {onThisDay && <OnThisDayCard onThisDay={onThisDay} />}
             <YearTimeline
-              stats={stats}
               onThisDay={onThisDay}
               yearsSorted={yearsSorted}
               summaryByYear={summaryByYear}
               monthlyByYear={monthlyByYear}
               milestonesByYear={milestonesByYear}
+              yearEndsByYear={yearEndsByYear}
             />
           </TabScrollView>
         </>

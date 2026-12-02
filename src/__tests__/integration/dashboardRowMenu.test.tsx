@@ -13,7 +13,7 @@ const menuOf = async (label: RegExp) => rowMenuActions(await screen.findByLabelT
 it.each([
   [/^Most recent, The Strokes/, 'Open venue', 'venue-concerts-screen', 'Madison Square Garden'],
   [/^Most recent, The Strokes/, 'Open artist', 'artist-concerts-screen', 'The Strokes'],
-  [/^First concert, Radiohead/, 'Open artist', 'artist-concerts-screen', 'Radiohead'],
+  [/^1ST SHOW: Radiohead/, 'Open artist', 'artist-concerts-screen', 'Radiohead'],
 ])('%s: "%s" opens its screen', async (row, title, screenId, name) => {
   const actions = await menuOf(row);
   expect(actions.map((action) => action.title)).toEqual(['Open artist', 'Open venue']);
