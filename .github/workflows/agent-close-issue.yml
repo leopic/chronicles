@@ -56,4 +56,4 @@ jobs:
             exit 0
           fi
           gh issue close "$issue" -R "$GITHUB_REPOSITORY" --reason completed \
-            --comment "Fixed by #$PR."
+            --comment "✅ Fixed by #$PR. Sound is back, show must go on."

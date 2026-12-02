@@ -55,7 +55,7 @@ jobs:
           ISSUE: ${{ inputs.issue_number || github.event.issue.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "🤖 A robot operator picked up this ticket, please stand-by...
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "🎤 Soundcheck here: I heard the feedback. Our Roadie is gonna try and plug the mics now.
 
           Live run: $RUN_URL"
 
@@ -371,7 +371,7 @@ jobs:
           .github/scripts/apply-agent-patch.sh "$in/agent.patch" || status=$?
           if [ "$status" -eq 3 ]; then
             {
-              echo "The agent changed no code."
+              echo "🎚️ Roadie gave us the thumbs up, seems everything was fine: no code changed."
               if [ -f "$in/comment.md" ]; then echo; head -c 4000 "$in/comment.md"; fi
             } > "$RUNNER_TEMP/comment.md"
             gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
@@ -412,7 +412,7 @@ jobs:
           # The App's push starts CI on the PR, so approving the PR is the only human step.
           GH_TOKEN="$APP_TOKEN" gh pr merge "$pr" -R "$GITHUB_REPOSITORY" --auto --squash
           gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --add-label agent:pr-open
-          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "The agent opened #$pr."
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "🎸 The Roadie patched it up in #$pr. Waiting for the human's final check before showtime."
 
   # A failed, timed-out or cancelled agent run says so on the issue; else it would stay silent.
   report-failure:
@@ -438,4 +438,4 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body \
-            "⚠️ The agent run stopped before it finished. Log: $RUN_URL"
+            "⚠️ The Roadie tripped over a cable: the run stopped before it finished. Log: $RUN_URL"

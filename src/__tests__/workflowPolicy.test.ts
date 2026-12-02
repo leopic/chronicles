@@ -536,7 +536,7 @@ describe('agent-close-issue.yml', () => {
       '--reason',
       'completed',
       '--comment',
-      'Fixed by #273.',
+      '✅ Fixed by #273. Sound is back, show must go on.',
     ]);
   });
 
