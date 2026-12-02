@@ -627,7 +627,7 @@ export class DatabaseOperations {
   ): Promise<{ setId: number; songOrder: number; plays: number }[]> {
     return this.db.getAllAsync(
       `
-      SELECT s.setId, s.songOrder, COUNT(DISTINCT sl2.id) AS plays
+      SELECT s.setId, COALESCE(s.songOrder, 0) AS songOrder, COUNT(DISTINCT sl2.id) AS plays
       FROM songs s
       JOIN sets st ON st.id = s.setId
       JOIN setlists sl ON sl.id = st.setlistId
