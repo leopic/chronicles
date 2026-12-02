@@ -93,6 +93,18 @@ it('isolates the commands the agent runs', () => {
   expect(isolation).toBeLessThan(root);
 });
 
+// Claude Code runs each command in a namespace inside bubblewrap; Ubuntu's AppArmor profiles
+// blocked that on the runner and the agent had no shell (2026-12-02). Unloaded while sudo works.
+it('lets the isolation start its nested namespace', () => {
+  const isolation = fix.steps.find((step) =>
+    step.run?.includes('install -y --no-install-recommends bubblewrap'),
+  );
+  expect(isolation?.run).toContain('/etc/apparmor.d/bwrap-userns-restrict');
+  expect(isolation?.run).toContain('/etc/apparmor.d/unprivileged_userns');
+  expect(isolation?.run).toContain('bwrap --unshare-user --dev-bind / / -- unshare -U -r true');
+  expect(isolation?.run).toContain('sudo apparmor_parser -R "$profile"');
+});
+
 it('keeps git credentials out of the agent checkout', () => {
   const checkout = fix.steps.find((step) => step.uses?.startsWith('actions/checkout@'));
   expect(checkout?.with?.['persist-credentials']).toBe(false);

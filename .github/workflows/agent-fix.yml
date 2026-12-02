@@ -108,6 +108,17 @@ jobs:
           if [ -f /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           fi
+          # Claude Code starts each command in a second namespace inside bubblewrap (apply-seccomp).
+          # Ubuntu's AppArmor profiles block that ("nested userns is capability-restricted"), so
+          # no command ran. Unload just those profiles; AppArmor stays on. Fails if one won't go.
+          for profile in /etc/apparmor.d/bwrap-userns-restrict /etc/apparmor.d/unprivileged_userns; do
+            if [ -f "$profile" ]; then
+              sudo apparmor_parser -R "$profile"
+            fi
+          done
+          if ! bwrap --unshare-user --dev-bind / / -- unshare -U -r true; then
+            echo "::error::A namespace still can't start inside bubblewrap."; exit 1
+          fi
 
       # Managed settings: no other settings file can lift them, and only root can change this
       # one. Claude Code reloads settings during a session, and the agent's code can write the
