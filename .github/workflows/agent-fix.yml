@@ -7,7 +7,8 @@ name: Agent fix
 # code checks it (only src/ and app/), pushes it and opens a PR with auto-merge on. Nothing
 # merges without a code owner's approval and green CI (`main` ruleset).
 # The Observe intake (observe-intake.yml) also calls it with the number of an issue it opened
-# from its fixed template: a label added with the workflow token would start nothing.
+# from its fixed template. The `fixer:gh` label Soundcheck puts on that issue fires a label
+# event too, but its jobs skip it: the label must come from Leo.
 on:
   issues:
     types: [labeled]

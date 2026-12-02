@@ -47,6 +47,9 @@ function expectSoundcheck(job: Job) {
   expect(step?.uses).toMatch(/^actions\/create-github-app-token@[0-9a-f]{40}$/);
   expect(step?.with).toEqual(SOUNDCHECK);
   expect(JSON.stringify(job)).not.toContain('github.token');
+  // Every step that runs gh gets the token; without it gh fails at run time.
+  for (const s of job.steps.filter((s) => /\bgh (issue|api|pr) /.test(s.run ?? '')))
+    expect(s.env?.GH_TOKEN).toBe('${{ steps.soundcheck.outputs.token }}');
 }
 const fix = workflow.jobs.fix;
 const agentStep = fix.steps.find((step) => step.uses?.startsWith('anthropics/claude-code-action@'));
@@ -593,9 +596,13 @@ describe('observe-intake.yml', () => {
   it('gives the Expo token to the fetch step only', () => {
     expect(JSON.stringify(intake.env)).not.toContain('secrets.');
     expect(JSON.stringify(intake.env)).not.toContain('github.token');
-    const withSecrets = steps.filter((step) => JSON.stringify(step).includes('secrets.EXPO_TOKEN'));
-    expect(withSecrets.map((step) => step.name)).toEqual(['Fetch the error group']);
-    expect(withSecrets[0].env).toEqual({ EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}' });
+    // EXPO_TOKEN in the fetch step, Soundcheck's key in its token step, no other secret.
+    const withSecrets = steps.filter((step) => JSON.stringify(step).includes('secrets.'));
+    expect(withSecrets.map((step) => step.name ?? step.id)).toEqual([
+      'soundcheck',
+      'Fetch the error group',
+    ]);
+    expect(withSecrets[1].env).toEqual({ EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}' });
   });
 
   // eas-cli comes from npm with unlocked dependencies: it must not see a token that writes.

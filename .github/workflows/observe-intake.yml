@@ -2,7 +2,7 @@ name: Observe intake
 
 # A new EAS Observe error group becomes a GitHub issue from a fixed template
 # (.github/scripts/observe-issue.mjs), and the fix agent starts on it (agent-fix.yml, by call:
-# a label added with this workflow's token would start nothing). An EAS workflow on
+# it skips the label event of Soundcheck's `fixer:gh`, which isn't Leo's). An EAS workflow on
 # `observe: new_error` dispatches this with the group's fingerprint.
 # Anyone can send errors to Observe, so the guards are: no raw error text, at most one open
 # issue per error group, a daily cap on agent runs, and Leo's approval on the agent's PR.
