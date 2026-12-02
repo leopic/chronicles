@@ -5,6 +5,7 @@ import { useChronicleColors } from '@/utils/colors';
 import { useLargeTitleOptions, type ScreenOptions } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { useTabletLayout } from '@/utils/tablet';
+import { HEADER_SEARCH_SETTINGS } from '@/components/ui/HeaderSearchBar';
 
 // iOS 26 draws a form sheet in glass when its content is clear; before 26 a clear sheet would
 // have no background at all.
@@ -53,11 +54,7 @@ export function SearchTabStack({
   const index = searchInHeader(!isTablet)
     ? {
         ...largeTitle,
-        headerSearchBarOptions: {
-          placeholder: t(placeholderKey),
-          autoCapitalize: 'none' as const,
-          hideWhenScrolling: false,
-        },
+        headerSearchBarOptions: { placeholder: t(placeholderKey), ...HEADER_SEARCH_SETTINGS },
       }
     : undefined;
   return <TabStack index={index} />;
