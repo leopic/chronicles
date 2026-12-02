@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { HEADER_SEARCH_SETTINGS } from './headerSearchSettings';
 
 type Props = {
   placeholder: string;
@@ -21,8 +22,7 @@ export default function HeaderSearchBar({ placeholder, onChangeText, onFocus }: 
   return (
     <Stack.SearchBar
       placeholder={placeholder}
-      autoCapitalize="none"
-      hideWhenScrolling={false}
+      {...HEADER_SEARCH_SETTINGS}
       onChangeText={(event) => onChangeText(event.nativeEvent.text)}
       onCancelButtonPress={() => onChangeText('')}
       onFocus={onFocus}

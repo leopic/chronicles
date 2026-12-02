@@ -26,7 +26,7 @@ import ArtistsHeader from '@/components/artists/ArtistsHeader';
 import type { ArtistWithStats } from '@/components/artists/types';
 import { useArtistsStyles } from '@/components/artists/useArtistsStyles';
 import { useTabletLayout } from '@/utils/tablet';
-import { useLargeTitleOptions } from '@/utils/largeTitle';
+import { useLargeTitleOptions, NO_HEADER } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
 import { useScreenReady } from '@/utils/useScreenReady';
@@ -157,7 +157,7 @@ export default function ArtistsScreen() {
     if (isTablet) {
       return (
         <>
-          <Stack.Screen options={{ headerShown: false }} />
+          <Stack.Screen options={NO_HEADER} />
           <ListSkeleton variant="artists" searchable />
         </>
       );
@@ -180,7 +180,7 @@ export default function ArtistsScreen() {
         style={styles.container}
         testID="artists-screen"
       >
-        <Stack.Screen options={{ headerShown: false }} />
+        <Stack.Screen options={NO_HEADER} />
         <ArtistsHeader styles={styles} />
         <EmptyState
           icon={{ sf: 'person', md: 'person-outline' }}
@@ -254,7 +254,7 @@ export default function ArtistsScreen() {
         style={styles.container}
         testID="artists-screen"
       >
-        <Stack.Screen options={{ headerShown: false }} />
+        <Stack.Screen options={NO_HEADER} />
         <View style={styles.masterDetail}>
           <View style={[styles.sidebar, { width: sidebarWidth }]}>
             <ArtistsHeader styles={styles} subtitle={subtitle} />
