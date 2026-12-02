@@ -62,6 +62,8 @@ export default {
     timeline: 'Timeline',
     firstConcert: 'First concert',
     mostRecent: 'Most recent',
+    firstOfYear: 'First show of {{year}}',
+    lastOfYear: 'Last show of {{year}}',
     yearsAgo: '{{count}} year ago',
     yearsAgo_other: '{{count}} years ago',
     concertsPerYear: 'Concerts per Year',
