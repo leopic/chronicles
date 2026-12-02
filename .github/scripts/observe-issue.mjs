@@ -121,6 +121,10 @@ const firstSeen =
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,6})?)?(Z|[+-]\d{2}:\d{2})$/,
   ) ?? 'unknown';
 
+// The group's page in the Observe dashboard. The fingerprint passed the check above, so the
+// link cannot point anywhere else.
+const OBSERVE_ERRORS = 'https://expo.dev/accounts/leopic/projects/chronicles/observe/errors';
+
 const shortMessage = message.length > 60 ? `${message.slice(0, 60)}…` : message;
 const title = `${group.isFatal === true ? 'Crash' : 'Error'}: ${type}: ${shortMessage}`;
 
@@ -128,6 +132,7 @@ const body = `Error group from EAS Observe, opened by the Observe intake. The er
 
 **Error:** \`${type}: ${message}\`
 **Observe group:** \`${fingerprint}\`
+**In Observe:** ${OBSERVE_ERRORS}/${fingerprint}
 **Build:** ${platforms.join(', ') || 'unknown platform'}, app version \`${appVersion}\`, update \`${updateId}\`, environment \`${environment}\`
 **Seen:** ${count(group.eventCount)} times, ${count(group.uniqueUserCount)} users, first at ${firstSeen}
 

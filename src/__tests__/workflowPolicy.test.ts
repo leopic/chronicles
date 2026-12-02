@@ -215,6 +215,15 @@ it('publishes only through the patch check', () => {
   expect(runs.indexOf('apply-agent-patch.sh')).toBeLessThan(runs.indexOf('git push'));
 });
 
+// agentPrBody.test.ts tests the script; this keeps the publish step on it.
+it('builds the PR body only with the body script', () => {
+  const runs = workflow.jobs.publish.steps.map((step) => step.run ?? '').join('\n');
+  expect(runs).toContain('.github/scripts/agent-pr-body.sh "$in/pr.md" "$ISSUE"');
+  expect(runs).toContain('--body-file "$RUNNER_TEMP/body.md"');
+  expect(runs).not.toMatch(/printf[^\n]*Fixes/);
+  expect(agentStep?.with?.prompt).toContain('Do not write a `Fixes #` line');
+});
+
 it('pins the agent action to a commit', () => {
   expect(agentStep?.uses).toMatch(/@[0-9a-f]{40}( |$)/);
 });

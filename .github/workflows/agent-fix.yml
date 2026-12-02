@@ -215,7 +215,7 @@ jobs:
             5. Write the PR text to ${{ runner.temp }}/agent-io/pr.md. Line 1 is the PR title,
                which becomes the squash commit, so write it as a conventional commit
                (`fix(scope): ...`). The rest is the body: the cause, the fix, and the test that
-               failed before and passes now.
+               failed before and passes now. Do not write a `Fixes #` line: a later step adds it.
 
             Do not commit, push or open a PR: a later step does that from your changes.
 
@@ -364,10 +364,12 @@ jobs:
           if ! printf '%s' "$title" | grep -qE '^(fix|test|refactor|perf)(\([a-z0-9-]+\))?: [^[:cntrl:]]+$'; then
             title="fix: agent fix for #$ISSUE"
           fi
-          {
-            { tail -n +2 "$in/pr.md" 2>/dev/null || true; } | head -c 20000
-            printf '\n\nFixes #%s\n\nAgents did everything up to here. A human reviews before anything ships.\n' "$ISSUE"
-          } > "$RUNNER_TEMP/body.md"
+          # Only this script writes a closing keyword, for this issue only; for an intake issue it
+          # links the Observe error group. Without the issue body the PR just has no link.
+          gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --json body --jq .body \
+            > "$RUNNER_TEMP/issue.md" || : > "$RUNNER_TEMP/issue.md"
+          .github/scripts/agent-pr-body.sh "$in/pr.md" "$ISSUE" "$RUNNER_TEMP/issue.md" \
+            > "$RUNNER_TEMP/body.md"
 
           # The App's bot user, so the commit is linked to the account that pushes it.
           bot_id=$(GH_TOKEN="$APP_TOKEN" gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)

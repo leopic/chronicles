@@ -81,6 +81,9 @@ it('writes the error, the group, the build and the app frames', () => {
   expect(result.body).toContain("**Error:** `TypeError: Cannot read property 'toFixed' of null`");
   expect(result.body).toContain('**Observe group:** `a1b2c3d4e5f6a7b8`');
   expect(result.body).toContain(
+    '**In Observe:** https://expo.dev/accounts/leopic/projects/chronicles/observe/errors/a1b2c3d4e5f6a7b8\n',
+  );
+  expect(result.body).toContain(
     'update `7b24b680-1111-4222-8333-944455556666`, environment `preview`',
   );
   expect(result.body).toContain('3 times, 1 users');
