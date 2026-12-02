@@ -65,15 +65,18 @@ const message = cleanMessage(
   typeof group.message === 'string' ? group.message : occurrence.message,
 );
 
-// "at fn (app/x.tsx:1:2)", "at async fn (...)" or "fn@app/x.tsx:1:2". A frame counts only if
+// "at fn (app/x.tsx:1:2)", "at async fn (...)" or "fn@app/x.tsx:1:2". Observe symbolicates
+// release frames as "at fn (address at /src/x.tsx:1:2)". A frame counts only if
 // its file exists in this checkout under src/ or app/, and its name is a plain identifier (or
 // <anonymous>): a forger can't use frames to carry free text to the agent. node_modules and
 // bundle frames are dropped.
 const NAME = '[A-Za-z_$][\\w$]{0,39}(?:\\.[A-Za-z_$][\\w$]{0,39}){0,2}';
-const PATH =
-  '(?<![\\w./-])((?:src|app)\\/[\\w./()[\\]+-]{1,150}\\.(?:tsx|ts|jsx|js|mjs)):(\\d{1,6})(?::(\\d{1,6}))?';
+const FILE =
+  '((?:src|app)\\/[\\w./()[\\]+-]{1,150}\\.(?:tsx|ts|jsx|js|mjs)):(\\d{1,6})(?::(\\d{1,6}))?';
+const PATH = `(?<![\\w./-])${FILE}`;
+// Inside the parentheses the file starts right after "(", "(/" or "(address at /".
 const AT_FRAME = new RegExp(
-  `\\bat\\s+(?:(?:async|new)\\s+)?(${NAME}|<anonymous>)\\s+\\(${PATH}\\)`,
+  `\\bat\\s+(?:(?:async|new)\\s+)?(${NAME}|<anonymous>)\\s+\\((?:address at )?\\/?${FILE}\\)`,
 );
 const AT_SIGN_FRAME = new RegExp(`(?:^|\\s)(${NAME})@${PATH}`);
 const BARE_FRAME = new RegExp(`\\bat\\s+${PATH}`);
