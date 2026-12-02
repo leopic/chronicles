@@ -34,6 +34,23 @@ const read = (name: string) =>
   parse(readFileSync(join(__dirname, '../../.github/workflows', name), 'utf8')) as Workflow;
 
 const workflow = read('agent-fix.yml');
+
+// Soundcheck, the triage App, writes to issues and nothing else. Its token comes from this step,
+// in a main-only environment.
+const SOUNDCHECK = {
+  'client-id': '${{ vars.TRIAGE_APP_CLIENT_ID }}',
+  'private-key': '${{ secrets.TRIAGE_APP_PRIVATE_KEY }}',
+  'permission-issues': 'write',
+};
+function expectSoundcheck(job: Job) {
+  const step = job.steps.find((s) => s.id === 'soundcheck');
+  expect(step?.uses).toMatch(/^actions\/create-github-app-token@[0-9a-f]{40}$/);
+  expect(step?.with).toEqual(SOUNDCHECK);
+  expect(JSON.stringify(job)).not.toContain('github.token');
+  // Every step that runs gh gets the token; without it gh fails at run time.
+  for (const s of job.steps.filter((s) => /\bgh (issue|api|pr) /.test(s.run ?? '')))
+    expect(s.env?.GH_TOKEN).toBe('${{ steps.soundcheck.outputs.token }}');
+}
 const fix = workflow.jobs.fix;
 const agentStep = fix.steps.find((step) => step.uses?.startsWith('anthropics/claude-code-action@'));
 
@@ -62,7 +79,7 @@ it('starts from a call with an issue number, or from Leo labeling his or an inta
   for (const name of ['fix', 'pick-up']) {
     const condition = (workflow.jobs[name].if ?? '').replace(/\s+/g, ' ').trim();
     expect(condition).toBe(
-      "inputs.issue_number || (github.event_name == 'issues' && github.event.label.name == 'fixer:gh' && !github.event.issue.pull_request && (github.event.issue.user.login == github.repository_owner || (github.event.issue.user.login == 'github-actions[bot]' && contains(github.event.issue.labels.*.name, 'source:observe'))) && github.event.sender.login == github.repository_owner)",
+      "inputs.issue_number || (github.event_name == 'issues' && github.event.label.name == 'fixer:gh' && !github.event.issue.pull_request && (github.event.issue.user.login == github.repository_owner || (github.event.issue.user.login == 'chronicles-soundcheck[bot]' && contains(github.event.issue.labels.*.name, 'source:observe'))) && github.event.sender.login == github.repository_owner)",
     );
   }
 });
@@ -72,7 +89,7 @@ it('reads only an open issue by Leo or the intake when called, and fails if it c
   expect(save).toContain('set -o pipefail');
   expect(save).toContain('(.pull_request | not) and .state == "open"');
   expect(save).toContain('.user.login == $owner');
-  expect(save).toContain('.user.login == "github-actions[bot]"');
+  expect(save).toContain('.user.login == "chronicles-soundcheck[bot]"');
   expect(save).toContain('any(.labels[]; .name == "source:observe")');
   expect(save).toMatch(
     /\| jq -f \.github\/scripts\/clean-issue\.jq > "\$RUNNER_TEMP\/agent-io\/issue\.json"$/m,
@@ -196,10 +213,10 @@ it('removes root access before the agent starts', () => {
 
 it('runs no project code in a job that can write', () => {
   for (const [name, job] of Object.entries(workflow.jobs)) {
-    // The App token writes too, though it is not in `permissions`.
+    // App tokens write too, though they are not in `permissions`.
     const writes =
       Object.values(job.permissions ?? {}).includes('write') ||
-      JSON.stringify(job).includes('AGENT_APP_PRIVATE_KEY');
+      /(AGENT|TRIAGE)_APP_PRIVATE_KEY/.test(JSON.stringify(job));
     if (!writes) continue;
     for (const step of job.steps) {
       // Scripts in .github/scripts come from main, like this workflow; the rest is project code.
@@ -288,15 +305,27 @@ it('lets only the Observe intake call the agent workflow', () => {
 
 // GitHub holds PR runs from GITHUB_TOKEN for approval, so the App pushes and opens the PR. Its
 // key lives in a main-only environment, and only the publish job, which runs no agent code, sees it.
+// The comments on the issue come from Soundcheck, never from the agent's job.
+it('comments on the issue as Soundcheck, from jobs without agent code', () => {
+  for (const name of ['pick-up', 'report-failure']) {
+    const job = workflow.jobs[name];
+    expect(job.environment).toBe('triage');
+    expect(job.permissions).toEqual({});
+    expectSoundcheck(job);
+  }
+  expect(JSON.stringify(fix)).not.toContain('TRIAGE_APP');
+});
+
 it('publishes as the App, from the publish job only', () => {
   const publish = workflow.jobs.publish;
   expect(publish.environment).toBe('agent-publish');
-  expect(publish.permissions).toEqual({ issues: 'write' });
+  expect(publish.permissions).toEqual({});
+  expectSoundcheck(publish);
   const withKey = Object.entries(workflow.jobs).filter(([, job]) =>
     JSON.stringify(job).includes('AGENT_APP_PRIVATE_KEY'),
   );
   expect(withKey.map(([name]) => name)).toEqual(['publish']);
-  const app = publish.steps[0];
+  const app = publish.steps.find((step) => step.id === 'app') as Step;
   expect(app.uses).toMatch(/^actions\/create-github-app-token@[0-9a-f]{40}$/);
   expect(app.with).toEqual({
     'client-id': '${{ vars.AGENT_APP_CLIENT_ID }}',
@@ -433,26 +462,34 @@ it.each([
 describe('agent-close-issue.yml', () => {
   const closeWorkflow = read('agent-close-issue.yml');
   const close = closeWorkflow.jobs.close;
-  const step = close.steps[0];
+  const step = close.steps.find((s) => s.run) as Step;
 
   it('runs on merged agent PRs from this repo by the App, with only issue writes', () => {
-    expect(closeWorkflow.on).toEqual({ pull_request: { types: ['closed'], branches: ['main'] } });
+    // pull_request_target runs on main, which the triage environment needs; safe only because
+    // the job checks out and runs nothing from the PR (next test).
+    expect(closeWorkflow.on).toEqual({
+      pull_request_target: { types: ['closed'], branches: ['main'] },
+    });
     expect(closeWorkflow.permissions).toEqual({});
-    expect(close.permissions).toEqual({ issues: 'write' });
+    expect(close.permissions).toEqual({});
+    expect(close.environment).toBe('triage');
+    expectSoundcheck(close);
     // Exact, so a flipped `&&` or a negated clause fails here.
     expect((close.if ?? '').replace(/\s+/g, ' ').trim()).toBe(
       [
         'github.event.pull_request.merged == true',
         'github.event.pull_request.head.repo.full_name == github.repository',
-        "github.event.pull_request.user.login == 'chronicles-agent-publisher[bot]'",
+        "github.event.pull_request.user.login == 'chronicles-roadie[bot]'",
         "startsWith(github.event.pull_request.head.ref, 'agent/issue-')",
       ].join(' && '),
     );
   });
 
   it('checks out nothing and keeps expressions out of the script', () => {
-    expect(close.steps).toHaveLength(1);
-    expect(step.uses).toBeUndefined();
+    expect(close.steps.map((s) => s.uses?.split('@')[0] ?? 'run')).toEqual([
+      'actions/create-github-app-token',
+      'run',
+    ]);
     expect(step.run).not.toContain('${{');
   });
 
@@ -499,7 +536,7 @@ describe('agent-close-issue.yml', () => {
       '--reason',
       'completed',
       '--comment',
-      'Fixed by #273.',
+      '✅ Fixed by #273. Sound is back, show must go on.',
     ]);
   });
 
@@ -534,9 +571,22 @@ describe('observe-intake.yml', () => {
     expect(intakeWorkflow.permissions).toEqual({});
   });
 
-  it('gives the Expo token job only issue writes, in the main-only environment', () => {
-    expect(intake.permissions).toEqual({ contents: 'read', issues: 'write' });
+  it('opens the issue as Soundcheck, in the main-only environment', () => {
+    expect(intake.permissions).toEqual({ contents: 'read' });
     expect(intake.environment).toBe('observe');
+    expectSoundcheck(intake);
+  });
+
+  // The talk demo needs more runs; the cap falls back to 3 by itself after the prep day.
+  it('caps agent runs at 3 a day, 10 through the demo prep', () => {
+    expect(intake.env).toMatchObject({
+      DAILY_CAP: 3,
+      DEMO_PREP_CAP: 10,
+      DEMO_PREP_UNTIL: '2026-12-08',
+    });
+    const run = intake.steps.map((step) => step.run ?? '').join('\n');
+    expect(run).toContain('if [[ ! "$today" > "$DEMO_PREP_UNTIL" ]]; then cap=$DEMO_PREP_CAP; fi');
+    expect(run).toContain('if [ "$runs" -ge "$cap" ]; then');
   });
 
   // The talk demo needs more runs; the cap falls back to 3 by itself after the prep day.
@@ -558,14 +608,20 @@ describe('observe-intake.yml', () => {
   it('gives the Expo token to the fetch step only', () => {
     expect(JSON.stringify(intake.env)).not.toContain('secrets.');
     expect(JSON.stringify(intake.env)).not.toContain('github.token');
+    // EXPO_TOKEN in the fetch step, Soundcheck's key in its token step, no other secret.
     const withSecrets = steps.filter((step) => JSON.stringify(step).includes('secrets.'));
-    expect(withSecrets.map((step) => step.name)).toEqual(['Fetch the error group']);
-    expect(withSecrets[0].env).toEqual({ EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}' });
+    expect(withSecrets.map((step) => step.name ?? step.id)).toEqual([
+      'soundcheck',
+      'Fetch the error group',
+    ]);
+    expect(withSecrets[1].env).toEqual({ EXPO_TOKEN: '${{ secrets.EXPO_TOKEN }}' });
   });
 
   // eas-cli comes from npm with unlocked dependencies: it must not see a token that writes.
-  it('gives the GitHub token only to the step that opens the issue', () => {
-    const withToken = steps.filter((step) => JSON.stringify(step).includes('github.token'));
+  it('gives the Soundcheck token only to the step that opens the issue', () => {
+    const withToken = steps.filter((step) =>
+      JSON.stringify(step).includes('steps.soundcheck.outputs.token'),
+    );
     expect(withToken.map((step) => step.name)).toEqual(['Open the issue']);
   });
 

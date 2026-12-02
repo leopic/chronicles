@@ -2,7 +2,7 @@ name: Observe intake
 
 # A new EAS Observe error group becomes a GitHub issue from a fixed template
 # (.github/scripts/observe-issue.mjs), and the fix agent starts on it (agent-fix.yml, by call:
-# a label added with this workflow's token would start nothing). An EAS workflow on
+# it skips the label event of Soundcheck's `fixer:gh`, which isn't Leo's). An EAS workflow on
 # `observe: new_error` dispatches this with the group's fingerprint.
 # Anyone can send errors to Observe, so the guards are: no raw error text, at most one open
 # issue per error group, a daily cap on agent runs, and Leo's approval on the agent's PR.
@@ -28,11 +28,11 @@ jobs:
     concurrency:
       group: observe-intake
       cancel-in-progress: false
-    # EXPO_TOKEN (a robot that can read Observe) lives here, and only `main` can use it.
+    # EXPO_TOKEN (a robot that can read Observe) and Soundcheck's key live here, and only `main`
+    # can use them. Soundcheck opens the issue.
     environment: observe
     permissions:
       contents: read
-      issues: write
     outputs:
       issue: ${{ steps.open.outputs.issue }}
       start: ${{ steps.open.outputs.start }}
@@ -46,6 +46,14 @@ jobs:
       DEMO_PREP_UNTIL: '2026-12-08'
 
     steps:
+      # Soundcheck: the triage App. Only this repo, only issues.
+      - id: soundcheck
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
+          permission-issues: write
+
       # main's scripts. No install: nothing from the project runs next to EXPO_TOKEN.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -90,7 +98,7 @@ jobs:
         id: open
         working-directory: ${{ runner.temp }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.soundcheck.outputs.token }}
         run: |
           set -euo pipefail
           if [ "$(jq -r '.fingerprint // empty' group.json)" != "$FINGERPRINT" ]; then
@@ -141,10 +149,8 @@ jobs:
     if: needs.intake.outputs.start == 'true'
     # The most the agent workflow's jobs need; each of its jobs asks for less.
     permissions:
-      actions: write
-      contents: write
-      issues: write
-      pull-requests: write
+      contents: read
+      issues: read
     uses: ./.github/workflows/agent-fix.yml
     # A called workflow sees no secrets, not even those of its own jobs' environments, unless
     # the caller passes them. The repo has no repo-level secrets, so this passes only those.

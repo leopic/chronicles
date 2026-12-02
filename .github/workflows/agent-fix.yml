@@ -7,7 +7,8 @@ name: Agent fix
 # code checks it (only src/ and app/), pushes it and opens a PR with auto-merge on. Nothing
 # merges without a code owner's approval and green CI (`main` ruleset).
 # The Observe intake (observe-intake.yml) also calls it with the number of an issue it opened
-# from its fixed template: a label added with the workflow token would start nothing.
+# from its fixed template. The `fixer:gh` label Soundcheck puts on that issue fires a label
+# event too, but its jobs skip it: the label must come from Leo.
 on:
   issues:
     types: [labeled]
@@ -31,21 +32,30 @@ jobs:
       || (github.event_name == 'issues'
         && github.event.label.name == 'fixer:gh' && !github.event.issue.pull_request
         && (github.event.issue.user.login == github.repository_owner
-          || (github.event.issue.user.login == 'github-actions[bot]'
+          || (github.event.issue.user.login == 'chronicles-soundcheck[bot]'
             && contains(github.event.issue.labels.*.name, 'source:observe')))
         && github.event.sender.login == github.repository_owner)
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      issues: write
+    # Soundcheck's key lives here, and only `main` can use it.
+    environment: triage
+    permissions: {}
     steps:
+      # Soundcheck: the triage App. Only this repo, only issues.
+      - id: soundcheck
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
+          permission-issues: write
+
       - name: Comment on the issue
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.soundcheck.outputs.token }}
           ISSUE: ${{ inputs.issue_number || github.event.issue.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "🤖 A robot operator picked up this ticket, please stand-by...
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "🎤 Soundcheck here: I heard the feedback. Our Roadie is gonna try and plug the mics now.
 
           Live run: $RUN_URL"
 
@@ -58,7 +68,7 @@ jobs:
       || (github.event_name == 'issues'
         && github.event.label.name == 'fixer:gh' && !github.event.issue.pull_request
         && (github.event.issue.user.login == github.repository_owner
-          || (github.event.issue.user.login == 'github-actions[bot]'
+          || (github.event.issue.user.login == 'chronicles-soundcheck[bot]'
             && contains(github.event.issue.labels.*.name, 'source:observe')))
         && github.event.sender.login == github.repository_owner)
     runs-on: ubuntu-latest
@@ -168,7 +178,7 @@ jobs:
             if ! jq -e --arg owner "$GITHUB_REPOSITORY_OWNER" '
                 (.pull_request | not) and .state == "open"
                 and (.user.login == $owner
-                  or (.user.login == "github-actions[bot]"
+                  or (.user.login == "chronicles-soundcheck[bot]"
                     and any(.labels[]; .name == "source:observe")))' \
                 "$RUNNER_TEMP/issue-raw.json" > /dev/null; then
               echo "::error::Issue $ISSUE_NUMBER is not an open issue by Leo or the Observe intake."
@@ -301,17 +311,24 @@ jobs:
     needs: fix
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # The App key lives in this environment, which only `main` can use. The App pushes the
-    # branch and opens the PR: GitHub holds PR runs from GITHUB_TOKEN for approval, not an App's.
+    # The App keys live in this environment, which only `main` can use. Roadie pushes the branch
+    # and opens the PR: GitHub holds PR runs from GITHUB_TOKEN for approval, not an App's.
+    # Soundcheck reads, labels and comments on the issue.
     environment: agent-publish
-    permissions:
-      issues: write         # label and comment on the issue
+    permissions: {}
     env:
-      GH_TOKEN: ${{ github.token }}
       ISSUE: ${{ inputs.issue_number || github.event.issue.number }}
       BRANCH: agent/issue-${{ inputs.issue_number || github.event.issue.number }}
     steps:
-      # Only this repo, only what publishing needs.
+      # Soundcheck: the triage App. Only this repo, only issues.
+      - id: soundcheck
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
+          permission-issues: write
+
+      # Roadie: the fixer App. Only this repo, only what publishing needs.
       - id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
@@ -332,6 +349,7 @@ jobs:
 
       - name: Publish the fix
         env:
+          GH_TOKEN: ${{ steps.soundcheck.outputs.token }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
           APP_SLUG: ${{ steps.app.outputs.app-slug }}
         run: |
@@ -353,7 +371,7 @@ jobs:
           .github/scripts/apply-agent-patch.sh "$in/agent.patch" || status=$?
           if [ "$status" -eq 3 ]; then
             {
-              echo "The agent changed no code."
+              echo "🎚️ Roadie gave us the thumbs up, seems everything was fine: no code changed."
               if [ -f "$in/comment.md" ]; then echo; head -c 4000 "$in/comment.md"; fi
             } > "$RUNNER_TEMP/comment.md"
             gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/comment.md"
@@ -394,7 +412,7 @@ jobs:
           # The App's push starts CI on the PR, so approving the PR is the only human step.
           GH_TOKEN="$APP_TOKEN" gh pr merge "$pr" -R "$GITHUB_REPOSITORY" --auto --squash
           gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --add-label agent:pr-open
-          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "The agent opened #$pr."
+          gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "🎸 The Roadie patched it up in #$pr. Waiting for the human's final check before showtime."
 
   # A failed, timed-out or cancelled agent run says so on the issue; else it would stay silent.
   report-failure:
@@ -402,14 +420,22 @@ jobs:
     if: failure() || cancelled()
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      issues: write
+    environment: triage
+    permissions: {}
     steps:
+      # Soundcheck: the triage App. Only this repo, only issues.
+      - id: soundcheck
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
+          permission-issues: write
+
       - name: Comment on the issue
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.soundcheck.outputs.token }}
           ISSUE: ${{ inputs.issue_number || github.event.issue.number }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body \
-            "⚠️ The agent run stopped before it finished. Log: $RUN_URL"
+            "⚠️ The Roadie tripped over a cable: the run stopped before it finished. Log: $RUN_URL"
