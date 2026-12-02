@@ -9,6 +9,7 @@ import {
   foregroundStyle,
   frame,
   lineLimit,
+  minimumScaleFactor,
   padding,
   resizable,
   widgetURL,
@@ -118,6 +119,8 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
         font({ size: 11, weight: 'bold' }),
         foregroundStyle(palette.accent),
         lineLimit(1),
+        // The medium widget's text has half the width next to the photo: shrink a little first.
+        minimumScaleFactor(0.8),
       ]}
     >
       {small ? props.headingShort : props.heading}
@@ -134,12 +137,13 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
       {props.artistName}
     </Text>
   );
-  const line = (text: string, color: string, strong = false) => (
+  const line = (text: string, color: string, strong = false, lines = 1) => (
     <Text
       modifiers={[
         font({ size: 13, weight: strong ? 'semibold' : 'regular' }),
         foregroundStyle(color),
-        lineLimit(1),
+        lineLimit(lines),
+        minimumScaleFactor(0.8),
       ]}
     >
       {text}
@@ -186,38 +190,24 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
     );
   }
 
-  // Medium, with a photo: the photo on the left, fading into the details on the right.
+  // Medium, with a photo: the photo fills the left half with a hard edge, the details the right.
+  // A fade hid part of the photo; at half the width the (square) photo shows almost whole.
+  // Both halves ask for all the room, so SwiftUI splits the width evenly. A tour name rarely
+  // fits that half on one line, so it gets two.
   if (!small && props.artistName && props.photo) {
     return (
       <HStack
         spacing={0}
         modifiers={[containerBackground(palette.background, 'widget'), widgetURL(props.url)]}
       >
-        <ZStack modifiers={[frame({ minWidth: 140, maxWidth: 140, maxHeight: 1000 }), clipped()]}>
-          {photo}
-          <Rectangle
-            modifiers={[
-              foregroundStyle({
-                type: 'linearGradient',
-                // Full background before the edge, so no line shows where the text starts.
-                colors: [palette.backgroundClear, palette.background, palette.background],
-                startPoint: { x: 0.3, y: 0.5 },
-                endPoint: { x: 1, y: 0.5 },
-              }),
-            ]}
-          />
-        </ZStack>
-        <VStack
-          alignment="leading"
-          spacing={2}
-          modifiers={[padding({ vertical: inset, trailing: inset, leading: 4 }), fill]}
-        >
+        <ZStack modifiers={[fill, clipped()]}>{photo}</ZStack>
+        <VStack alignment="leading" spacing={2} modifiers={[padding({ all: inset }), fill]}>
           {heading}
           <Spacer />
           {artist}
           {props.venue ? line(props.venue, palette.text, true) : null}
           {props.cityDate ? line(props.cityDate, palette.muted) : null}
-          {props.tour ? line(props.tour, palette.accent) : null}
+          {props.tour ? line(props.tour, palette.accent, false, 2) : null}
         </VStack>
       </HStack>
     );
