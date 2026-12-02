@@ -25,15 +25,20 @@ jobs:
       - name: Dispatch observe-intake.yml
         run: |
           set -euo pipefail
+          : "${GH_INTAKE_DISPATCH_TOKEN:?The token is missing from EAS preview.}"
+          command -v curl >/dev/null || { echo "curl is missing." >&2; exit 1; }
           # The intake's own check; it checks again.
           if ! [[ "$FINGERPRINT" =~ ^[A-Za-z0-9_-]{8,128}$ ]]; then
             echo "Not a usable fingerprint." >&2
             exit 1
           fi
-          curl --fail-with-body --silent --show-error -X POST \
-            -H "Authorization: Bearer $GH_INTAKE_DISPATCH_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            https://api.github.com/repos/leopic/my-setlisfm/actions/workflows/observe-intake.yml/dispatches \
-            -d "{\"ref\":\"main\",\"inputs\":{\"fingerprint\":\"$FINGERPRINT\"}}"
+          # One new group starts one run, so retry a hiccup; --fail-with-body turns a 401 or 404
+          # into a red run. The token goes in on stdin, not on the command line.
+          printf 'header = "Authorization: Bearer %s"\n' "$GH_INTAKE_DISPATCH_TOKEN" |
+            curl --config - --fail-with-body --silent --show-error \
+              --retry 3 --retry-all-errors -X POST \
+              -H "Accept: application/vnd.github+json" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              https://api.github.com/repos/leopic/my-setlisfm/actions/workflows/observe-intake.yml/dispatches \
+              -d "{\"ref\":\"main\",\"inputs\":{\"fingerprint\":\"$FINGERPRINT\"}}"
           echo "Started the intake for $FINGERPRINT."
