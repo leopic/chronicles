@@ -622,19 +622,21 @@ export class DatabaseOperations {
   }
 
   // For each song of this concert: at how many of my concerts by the same artist I heard it.
+  // A song stored without a position has no key to show a count under, so it is left out
+  // (as 0 it would take the place of the set's first song).
   async getSongPlayCounts(
     setlistId: string,
   ): Promise<{ setId: number; songOrder: number; plays: number }[]> {
     return this.db.getAllAsync(
       `
-      SELECT s.setId, COALESCE(s.songOrder, 0) AS songOrder, COUNT(DISTINCT sl2.id) AS plays
+      SELECT s.setId, s.songOrder, COUNT(DISTINCT sl2.id) AS plays
       FROM songs s
       JOIN sets st ON st.id = s.setId
       JOIN setlists sl ON sl.id = st.setlistId
       JOIN setlists sl2 ON sl2.artistMbid = sl.artistMbid
       JOIN sets st2 ON st2.setlistId = sl2.id
       JOIN songs s2 ON s2.setId = st2.id AND s2.name = s.name
-      WHERE sl.id = ?
+      WHERE sl.id = ? AND s.songOrder IS NOT NULL
       GROUP BY s.id
     `,
       [setlistId],
