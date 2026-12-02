@@ -59,3 +59,13 @@ export function SearchTabStack({
     : undefined;
   return <TabStack index={index} />;
 }
+
+/**
+ * A tab whose root screen has a large title but no search field (the Dashboard): the title is
+ * set here for the same reason as in SearchTabStack. The iPad draws its own header.
+ */
+export function LargeTitleTabStack({ title }: { title: string }) {
+  const { isTablet } = useTabletLayout();
+  const largeTitle = useLargeTitleOptions(title);
+  return <TabStack index={isTablet ? undefined : largeTitle} />;
+}

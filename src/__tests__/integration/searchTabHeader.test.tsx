@@ -3,6 +3,8 @@ import { renderRouter, screen } from 'expo-router/testing-library';
 import ArtistsLayout from '../../../app/(tabs)/(artists)/_layout';
 import ConcertsLayout from '../../../app/(tabs)/(concerts)/_layout';
 import VenuesLayout from '../../../app/(tabs)/(venues)/_layout';
+import StatsLayout from '../../../app/(tabs)/(stats)/_layout';
+import HomeLayout from '../../../app/(tabs)/(home)/_layout';
 import { findNativeHeader, headerSearchBar } from '../../../test/screen';
 
 let mockIsTablet = false;
@@ -32,6 +34,25 @@ it.each([
     expect(headerSearchBar(placeholder)).toBeDefined();
   },
 );
+
+it.each([
+  ['Stats', StatsLayout],
+  ['Chronicles', HomeLayout],
+])('builds the %s header with its large title', async (title, Layout) => {
+  await renderRouter({ _layout: Layout, index: blankScreen });
+  expect(await screen.findByTestId('blank')).toBeOnTheScreen();
+  expect(findNativeHeader(title)?.props).toMatchObject({ largeTitle: true, hidden: false });
+});
+
+it.each([
+  ['Stats', StatsLayout],
+  ['Chronicles', HomeLayout],
+])('leaves the %s header to the screen on an iPad', async (title, Layout) => {
+  mockIsTablet = true;
+  await renderRouter({ _layout: Layout, index: blankScreen });
+  expect(await screen.findByTestId('blank')).toBeOnTheScreen();
+  expect(findNativeHeader(title)).toBeUndefined();
+});
 
 it('leaves the header alone on an iPad, which draws its own search field', async () => {
   mockIsTablet = true;
