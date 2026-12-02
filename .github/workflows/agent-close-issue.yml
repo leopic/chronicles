@@ -1,10 +1,11 @@
 name: Close the agent's issue
 
-# GitHub does not close the issue named by "Fixes #N" when the agent's App merges its PR
+# GitHub does not close the issue named by "Fixes #N" when Roadie (the fixer App) merges its PR
 # (#270, #273). This closes it once the PR is merged: only for a branch agent/issue-N in this
-# repo, opened by the App. It checks out nothing and runs no code from the PR.
+# repo, opened by Roadie. It checks out nothing and runs no code from the PR, so
+# pull_request_target is safe; it runs on `main`, which the `triage` environment needs.
 on:
-  pull_request:
+  pull_request_target:
     types: [closed]
     branches: [main]
 
@@ -16,16 +17,25 @@ jobs:
     if: >-
       github.event.pull_request.merged == true
       && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.login == 'chronicles-agent-publisher[bot]'
+      && github.event.pull_request.user.login == 'chronicles-roadie[bot]'
       && startsWith(github.event.pull_request.head.ref, 'agent/issue-')
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    permissions:
-      issues: write
+    # Soundcheck's key lives here, and only `main` can use it.
+    environment: triage
+    permissions: {}
     steps:
+      # Soundcheck: the triage App. Only this repo, only issues.
+      - id: soundcheck
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
+          permission-issues: write
+
       - name: Close the issue
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.soundcheck.outputs.token }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
           PR: ${{ github.event.pull_request.number }}
         run: |
