@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { HEADER_SEARCH_SETTINGS } from './headerSearchSettings';
 
 type Props = {
   placeholder: string;
@@ -17,13 +18,6 @@ type Props = {
  * the list is pulled down. Stack.SearchBar also sets headerShown, so keep it out of branches
  * that hide the header.
  */
-// The field's fixed settings. The tab layout builds the header with them (SearchTabStack), so
-// they must match here: a field that changes shape after the header is laid out moves it.
-export const HEADER_SEARCH_SETTINGS = {
-  autoCapitalize: 'none',
-  hideWhenScrolling: false,
-} as const;
-
 export default function HeaderSearchBar({ placeholder, onChangeText, onFocus }: Props) {
   return (
     <Stack.SearchBar

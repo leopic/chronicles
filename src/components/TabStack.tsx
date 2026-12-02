@@ -5,7 +5,7 @@ import { useChronicleColors } from '@/utils/colors';
 import { useLargeTitleOptions, type ScreenOptions } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { useTabletLayout } from '@/utils/tablet';
-import { HEADER_SEARCH_SETTINGS } from '@/components/ui/HeaderSearchBar';
+import { HEADER_SEARCH_SETTINGS } from '@/components/ui/headerSearchSettings';
 
 // iOS 26 draws a form sheet in glass when its content is clear; before 26 a clear sheet would
 // have no background at all.
@@ -20,7 +20,7 @@ export default function TabStack({ index }: { index?: ScreenOptions }) {
   const colors = useChronicleColors();
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      {index && <Stack.Screen name="index" options={index} />}
+      {index ? <Stack.Screen name="index" options={index} /> : null}
       <Stack.Screen
         name="recognition/[id]"
         options={{
