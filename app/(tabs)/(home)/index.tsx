@@ -34,6 +34,7 @@ import type {
   YearSummary,
 } from '@/components/dashboard/types';
 import { loadShowOnThisDayCard, useShowOnThisDayCard } from '@/settings/onThisDayCard';
+import { APP_NAME } from '@/utils/appName';
 import { Haptic } from '@/utils/haptics';
 import { useScreenReady } from '@/utils/useScreenReady';
 
@@ -56,7 +57,7 @@ export default function DashboardScreen() {
   // Phone: the app's name as the native large title, which collapses as the timeline scrolls.
   // The iPad and the empty state keep their own top bar; header options outlive the branch
   // that set them, so each branch sets them.
-  const largeTitle = useLargeTitleOptions('Chronicles');
+  const largeTitle = useLargeTitleOptions(APP_NAME);
   const noLargeTitle = <Stack.Screen options={{ headerShown: false }} />;
   const styles = StyleSheet.create({
     container: {
