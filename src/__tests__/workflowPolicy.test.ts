@@ -272,6 +272,18 @@ it('lets the agent workflow start CI', () => {
   expect(read('ci.yml').on).toHaveProperty('workflow_dispatch');
 });
 
+// A dispatched CI run doesn't show on the agent's PR; it reports a commit status instead. Only
+// that job may write statuses, and it runs no code from the branch.
+it('reports a dispatched CI run on the PR, from a job without branch code', () => {
+  const ci = read('ci.yml');
+  expect(ci.permissions).toEqual({ contents: 'read' });
+  const report = ci.jobs.report;
+  expect(report.if).toContain("github.event_name == 'workflow_dispatch'");
+  expect(report.permissions).toEqual({ statuses: 'write' });
+  expect(report.steps.every((step: Step) => !step.uses)).toBe(true);
+  expect(report.steps[0].run).toContain('/statuses/$GITHUB_SHA');
+});
+
 // Only the change is scanned, so the step needs main's history and must block on warnings.
 it('blocks on new React Doctor issues in the required CI job', () => {
   const steps = read('ci.yml').jobs.check.steps;
