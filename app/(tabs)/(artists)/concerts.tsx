@@ -38,10 +38,12 @@ function indexLetter({ sortName = '' }: DBArtist): string {
 const EDITED_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
 
 // When the setlist was last edited on setlist.fm, e.g. "Jan 2024".
-function formatEdited(lastUpdated: string): string {
+function formatEdited(lastUpdated: string): string | null {
   // setlist.fm stamps look like 2024-01-15T10:00:00.000+0000.
   const [year, month] = lastUpdated.split('-').map(Number);
-  return EDITED_FORMAT.format(new Date(year, month - 1));
+  const date = new Date(year, month - 1);
+  // An unreadable stamp has no date to show; formatting it would throw.
+  return Number.isNaN(date.getTime()) ? null : EDITED_FORMAT.format(date);
 }
 
 interface YearGroup {
@@ -399,6 +401,7 @@ export default function ArtistConcertsListScreen() {
                     concert.stateName,
                     concert.countryName,
                   );
+                  const edited = concert.lastUpdated ? formatEdited(concert.lastUpdated) : null;
 
                   return (
                     <RowLink key={concert.id} href={concertHref(concert)}>
@@ -431,11 +434,9 @@ export default function ArtistConcertsListScreen() {
                             {concert.tour?.name && (
                               <Text style={[styles.entryTour, tinted]}>{concert.tour.name}</Text>
                             )}
-                            {concert.lastUpdated && (
+                            {edited && (
                               <Text style={styles.entrySecondary}>
-                                {t('artists.setlistEdited', {
-                                  date: formatEdited(concert.lastUpdated),
-                                })}
+                                {t('artists.setlistEdited', { date: edited })}
                               </Text>
                             )}
                           </View>
