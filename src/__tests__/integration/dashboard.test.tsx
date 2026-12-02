@@ -15,3 +15,11 @@ it('says when the last sync was the way a person would', async () => {
   // time zones from UTC+12.
   expect(await screen.findByText(/^Synced on Mar 2[01], 2025$/)).toBeOnTheScreen();
 });
+
+it('leaves the habits to the stats tab', async () => {
+  await renderRouter('./app', { initialUrl: '/' });
+  expect(await screen.findByText('8 shows · 5 artists · 3 countries')).toBeOnTheScreen();
+  expect(screen.queryByText('HABITS')).not.toBeOnTheScreen();
+  expect(screen.queryByText('TOP DAY')).not.toBeOnTheScreen();
+  expect(screen.queryByText('BUSIEST WEEK')).not.toBeOnTheScreen();
+});
