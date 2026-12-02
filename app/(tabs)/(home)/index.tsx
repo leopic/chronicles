@@ -294,7 +294,6 @@ export default function DashboardScreen() {
             <DashboardSummary totals={totals} lastSyncedAt={lastSyncedAt} style={styles.summary} />
             {onThisDay && <OnThisDayCard onThisDay={onThisDay} />}
             <YearTimeline
-              stats={stats}
               onThisDay={onThisDay}
               yearsSorted={yearsSorted}
               summaryByYear={summaryByYear}

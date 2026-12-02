@@ -1783,7 +1783,7 @@ export class DatabaseOperations {
           SELECT sl.id AS setlistId, a.name AS artistName, sl.eventDate,
                  v.name AS venueName, c.name AS cityName,
                  sl.artistMbid AS artistMbid, sl.venueId AS venueId,
-                 ROW_NUMBER() OVER (ORDER BY ${ISO}) AS rn
+                 ROW_NUMBER() OVER (ORDER BY ${ISO}, sl.id) AS rn
           FROM setlists sl
           LEFT JOIN artists a ON sl.artistMbid = a.mbid
           LEFT JOIN venues v ON sl.venueId = v.id

@@ -60,7 +60,6 @@ export default {
     mostSeenArtist: 'Most seen artist',
     mostVisitedVenue: 'Most visited venue — {{city}}',
     timeline: 'Timeline',
-    firstConcert: 'First concert',
     mostRecent: 'Most recent',
     firstOfYear: 'First show of {{year}}',
     lastOfYear: 'Last show of {{year}}',

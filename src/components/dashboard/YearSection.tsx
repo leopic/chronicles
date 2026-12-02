@@ -24,7 +24,6 @@ type SectionProps = {
   // Position in the newest-first list; the first year gets the active dot.
   yearIndex: number;
   isPastYear: boolean;
-  stats: DashboardStats;
   onThisDay: OnThisDayConcert;
   summary: YearSummary | undefined;
   monthly: MonthCounts | undefined;
@@ -43,7 +42,6 @@ function YearSection({
   showsInYear,
   yearIndex,
   isPastYear,
-  stats,
   onThisDay,
   summary,
   monthly,
@@ -55,7 +53,9 @@ function YearSection({
 }: SectionProps) {
   const { t } = useTranslation();
   const entries = getYearEntries(yearStr, yearEnds, onThisDay, yearMilestones);
-  const mostRecentId = stats.lastConcert?.setlistId;
+  // The newest year's last show is the most recent one; taking it from the same query keeps
+  // same-day ties consistent.
+  const mostRecentId = yearIndex === 0 ? yearEnds?.last.setlistId : undefined;
 
   return (
     <View>
@@ -121,7 +121,6 @@ function YearSection({
 }
 
 type Props = {
-  stats: DashboardStats;
   onThisDay: OnThisDayConcert;
   yearsSorted: DashboardStats['concertsByYear'];
   summaryByYear: Record<string, YearSummary>;
@@ -132,7 +131,6 @@ type Props = {
 
 // Phone layout: every year, newest first.
 export function YearTimeline({
-  stats,
   onThisDay,
   yearsSorted,
   summaryByYear,
@@ -152,7 +150,6 @@ export function YearTimeline({
         showsInYear={yearItem.count}
         yearIndex={yearIndex}
         isPastYear={yearStr !== currentYear}
-        stats={stats}
         onThisDay={onThisDay}
         summary={summaryByYear[yearStr]}
         monthly={monthlyByYear[yearStr]}

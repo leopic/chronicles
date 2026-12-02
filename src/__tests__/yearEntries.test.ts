@@ -38,3 +38,13 @@ it('lists the show on this day once, in its year only', () => {
   expect(ids(entries)).toEqual(['onThisDay:z', 'yearFirst:a']);
   expect(ids(getYearEntries('2014', undefined, onThisDay as OnThisDayConcert, []))).toEqual([]);
 });
+
+it('lists the latest show as a landmark when it is one', () => {
+  const entries = getYearEntries('2013', ends('a', 'z'), null, [milestone('z', '20-12-2013', 150)]);
+  expect(ids(entries)).toEqual(['milestone:z', 'yearFirst:a']);
+});
+
+it('lists a year without year ends by its landmarks alone', () => {
+  const entries = getYearEntries('2013', undefined, null, [milestone('m', '05-05-2013', 100)]);
+  expect(ids(entries)).toEqual(['milestone:m']);
+});

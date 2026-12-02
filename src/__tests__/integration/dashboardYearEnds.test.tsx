@@ -53,3 +53,19 @@ it('shows every year from its last show to its first, each show once', async () 
   expect(screen.queryByLabelText(/^First show of 2024/)).not.toBeOnTheScreen();
   expect(screen.queryAllByLabelText(/Radiohead, Mar 15, 2024$/)).toHaveLength(1);
 });
+
+it('keeps "Most recent" on one of two shows on the latest day', async () => {
+  getTestDatabase().exec(
+    `INSERT INTO setlists (id, artistMbid, venueId, eventDate, url) VALUES
+       ('tie-a', 'artist-3', 'venue-3', '01-06-2026', 'https://example.com/tie-a'),
+       ('tie-b', 'artist-5', 'venue-3', '01-06-2026', 'https://example.com/tie-b')`,
+  );
+  try {
+    await launchApp();
+    // Ties go by setlist id, so the last show of the day is tie-b (Kraftwerk).
+    expect(await screen.findByLabelText('Most recent, Kraftwerk, Jun 1, 2026')).toBeOnTheScreen();
+    expect(screen.getByLabelText('First show of 2026, Daft Punk, Jun 1, 2026')).toBeOnTheScreen();
+  } finally {
+    getTestDatabase().exec(`DELETE FROM setlists WHERE id IN ('tie-a', 'tie-b')`);
+  }
+});
