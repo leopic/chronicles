@@ -299,18 +299,29 @@ jobs:
     needs: fix
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # The App key lives in this environment, which only `main` can use. The App pushes the
+    # branch and opens the PR: GitHub holds PR runs from GITHUB_TOKEN for approval, not an App's.
+    environment: agent-publish
     permissions:
-      actions: write        # start CI on the branch
-      contents: write       # push agent/issue-N
       issues: write         # label and comment on the issue
-      pull-requests: write  # open the PR, turn on auto-merge
     env:
       GH_TOKEN: ${{ github.token }}
       ISSUE: ${{ inputs.issue_number || github.event.issue.number }}
       BRANCH: agent/issue-${{ inputs.issue_number || github.event.issue.number }}
     steps:
+      # Only this repo, only what publishing needs.
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       # The same commit the agent started from, with this workflow's scripts.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          token: ${{ steps.app.outputs.token }}
 
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -318,6 +329,9 @@ jobs:
           path: ${{ runner.temp }}/in
 
       - name: Publish the fix
+        env:
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
         run: |
           set -euo pipefail
           in="$RUNNER_TEMP/in"
@@ -355,26 +369,26 @@ jobs:
             printf '\n\nFixes #%s\n\nAgents did everything up to here. A human reviews before anything ships.\n' "$ISSUE"
           } > "$RUNNER_TEMP/body.md"
 
-          git -c core.hooksPath=/dev/null -c user.name='github-actions[bot]' \
-            -c user.email='41898283+github-actions[bot]@users.noreply.github.com' \
+          # The App's bot user, so the commit is linked to the account that pushes it.
+          bot_id=$(GH_TOKEN="$APP_TOKEN" gh api "users/$APP_SLUG%5Bbot%5D" --jq .id)
+          git -c core.hooksPath=/dev/null -c user.name="$APP_SLUG[bot]" \
+            -c user.email="$bot_id+$APP_SLUG[bot]@users.noreply.github.com" \
             commit -q -m "$title" -m "Fixes #$ISSUE"
           # A rerun replaces the branch of an earlier run. A new push dismisses approvals.
           git push --force origin "HEAD:refs/heads/$BRANCH"
 
-          pr=$(gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
+          pr=$(GH_TOKEN="$APP_TOKEN" gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
             --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           if [ -z "$pr" ]; then
-            url=$(gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
+            url=$(GH_TOKEN="$APP_TOKEN" gh pr create -R "$GITHUB_REPOSITORY" --base main --head "$BRANCH" \
               --title "$title" --body-file "$RUNNER_TEMP/body.md" --label needs-human:review)
             pr=${url##*/}
           else
-            gh pr edit "$pr" -R "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            GH_TOKEN="$APP_TOKEN" gh pr edit "$pr" -R "$GITHUB_REPOSITORY" --title "$title" --body-file "$RUNNER_TEMP/body.md"
           fi
 
-          # A push with this token starts no workflows, so start CI by hand: the ruleset
-          # requires its check. Approving the PR is then the only human step.
-          gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref "$BRANCH"
-          gh pr merge "$pr" -R "$GITHUB_REPOSITORY" --auto --squash
+          # The App's push starts CI on the PR, so approving the PR is the only human step.
+          GH_TOKEN="$APP_TOKEN" gh pr merge "$pr" -R "$GITHUB_REPOSITORY" --auto --squash
           gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --add-label agent:pr-open
           gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "The agent opened #$pr."
 
