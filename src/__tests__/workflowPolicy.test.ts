@@ -5,6 +5,7 @@ import { parse } from 'yaml';
 // The agent's code runs in the `fix` job of agent-fix.yml. These rules keep a hijacked agent
 // from pushing, reading the Claude token or reaching a write token. See the comments there.
 type Step = {
+  id?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -93,6 +94,18 @@ it('isolates the commands the agent runs', () => {
   expect(isolation).toBeLessThan(root);
 });
 
+// With the env scrub on, Claude Code ignores acceptEdits: without Edit rules the agent could
+// not change a file (2026-12-02). Edit(path) covers Write too.
+it('lets the agent edit files in src/, app/ and agent-io only', () => {
+  const claude = fix.steps.find((step) => step.id === 'claude');
+  const allowed = String(claude?.with?.claude_args).match(/--allowedTools "([^"]*)"/)?.[1] ?? '';
+  expect(allowed.split(',').filter((tool) => tool.startsWith('Edit'))).toEqual([
+    'Edit(./src/**)',
+    'Edit(./app/**)',
+    'Edit(/${{ runner.temp }}/agent-io/**)',
+  ]);
+});
+
 // Claude Code runs each command in a namespace inside bubblewrap; Ubuntu's AppArmor profiles
 // blocked that on the runner and the agent had no shell (2026-12-02). Unloaded while sudo works.
 it('lets the isolation start its nested namespace', () => {
@@ -154,8 +167,11 @@ it('allows no tool that writes outside the project or to GitHub', () => {
   const allowed = args.match(/--allowedTools "([^"]*)"/)?.[1].split(',') ?? [];
   expect(allowed.length).toBeGreaterThan(0);
   for (const tool of allowed) {
-    // A bare file tool has no path limit; push, commit and MCP tools write to GitHub.
-    expect(tool).toMatch(/^Bash\(/);
+    // A bare file tool has no path limit; push, commit and MCP tools write to GitHub. File
+    // edits only with a path (see the next test).
+    expect(tool).toMatch(
+      /^(Bash\(|Edit\((\.\/src|\.\/app|\/\$\{\{ runner\.temp \}\}\/agent-io)\/\*\*\)$)/,
+    );
     expect(tool).not.toMatch(/git (push|commit|add|switch|checkout|remote|config)|gh |curl|mcp__/);
   }
   expect(args).not.toMatch(/--dangerously|bypassPermissions/);

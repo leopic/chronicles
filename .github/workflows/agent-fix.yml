@@ -222,12 +222,14 @@ jobs:
             If you cannot reproduce the bug, or the fix needs files outside src/ and app/,
             undo your changes and write what you tried to ${{ runner.temp }}/agent-io/comment.md.
             It becomes a comment on the issue. Then stop.
+          # With the env scrub on, Claude Code ignores --permission-mode acceptEdits (so it isn't
+          # passed: it would allow every file if that changed), and file edits need allow rules (without them every write asked for an approval no one
+          # gives). Edit(path) covers Write too; only src/, app/ and agent-io, as the prompt says.
           claude_args: |
             --max-turns 80
-            --permission-mode acceptEdits
             --add-dir ${{ runner.temp }}/agent-io
             --setting-sources user
-            --allowedTools "Bash(yarn test *),Bash(yarn lint *),Bash(npx tsc --noEmit *),Bash(npx expo export *),Bash(git status *),Bash(git diff *),Bash(git log *)"
+            --allowedTools "Bash(yarn test *),Bash(yarn lint *),Bash(npx tsc --noEmit *),Bash(npx expo export *),Bash(git status *),Bash(git diff *),Bash(git log *),Edit(./src/**),Edit(./app/**),Edit(/${{ runner.temp }}/agent-io/**)"
 
       # Everything the agent changed, against the commit it started from. The publish job
       # checks it; nothing here is trusted, since the agent's code ran in this job.
