@@ -12,6 +12,7 @@ import { useSettingsStyles } from '@/components/settings/useSettingsStyles';
 import SettingsHeader from '@/components/settings/SettingsHeader';
 import AccountSection from '@/components/settings/AccountSection';
 import SyncSection from '@/components/settings/SyncSection';
+import DashboardSection from '@/components/settings/DashboardSection';
 import AboutSection from '@/components/settings/AboutSection';
 import DataSection from '@/components/settings/DataSection';
 import { Haptic } from '@/utils/haptics';
@@ -146,6 +147,8 @@ export default function SettingsScreen() {
               void handleSync();
             }}
           />
+          {/* ── Dashboard ───────────────────────────────────────────────── */}
+          <DashboardSection styles={styles} />
           {/* ── About ───────────────────────────────────────────────────── */}
           <AboutSection styles={styles} />
           {/* ── Danger zone ─────────────────────────────────────────────── */}

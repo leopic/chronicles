@@ -33,6 +33,7 @@ import type {
   YearEnds,
   YearSummary,
 } from '@/components/dashboard/types';
+import { loadShowOnThisDayCard, useShowOnThisDayCard } from '@/settings/onThisDayCard';
 import { Haptic } from '@/utils/haptics';
 import { useScreenReady } from '@/utils/useScreenReady';
 
@@ -88,6 +89,7 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const usernameRef = useRef('');
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
+  const showOnThisDayCard = useShowOnThisDayCard();
 
   // `isCancelled` lets an effect drop a stale result once its cleanup has run.
   const loadDashboard = async (isCancelled: () => boolean = () => false) => {
@@ -101,6 +103,8 @@ export default function DashboardScreen() {
           dbOperations.getYearSummaries(),
           dbOperations.getInsightStats(),
           dbOperations.getYearEndConcerts(),
+          // Read with the data, so the card doesn't flash in when it's off.
+          loadShowOnThisDayCard(),
         ]);
       if (isCancelled()) return;
       setStats(dashStats);
@@ -257,7 +261,11 @@ export default function DashboardScreen() {
         <>
           {noLargeTitle}
           {/* Two-section top bar */}
-          <TabletTopBar totals={totals} onThisDay={onThisDay} onSync={handleSync} />
+          <TabletTopBar
+            totals={totals}
+            onThisDay={showOnThisDayCard ? onThisDay : null}
+            onSync={handleSync}
+          />
           {/* Two-column body */}
           <View style={styles.tabletBody}>
             {/* Left: year grid */}
@@ -292,7 +300,7 @@ export default function DashboardScreen() {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           >
             <DashboardSummary totals={totals} lastSyncedAt={lastSyncedAt} style={styles.summary} />
-            {onThisDay && <OnThisDayCard onThisDay={onThisDay} />}
+            {onThisDay && showOnThisDayCard && <OnThisDayCard onThisDay={onThisDay} />}
             <YearTimeline
               onThisDay={onThisDay}
               yearsSorted={yearsSorted}
