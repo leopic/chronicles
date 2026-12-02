@@ -10,7 +10,7 @@ import { parseSetlistDate } from '@/utils/date';
 import type { SortOption } from '@/utils/sort';
 import { hasLetterIndex } from '@/utils/letterIndex';
 import { scrollListToTop, useListTop } from '@/utils/scrollListToTop';
-import { useLargeTitleOptions } from '@/utils/largeTitle';
+import { useLargeTitleOptions, NO_HEADER } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
 import { useSyncContext } from '@/contexts/SyncContext';
@@ -141,7 +141,7 @@ export default function ConcertsScreen() {
   // empty state keep their own header; header options outlive the branch that set them, so
   // each branch sets them.
   const largeTitle = useLargeTitleOptions(t('concerts.title'));
-  const noLargeTitle = <Stack.Screen options={{ headerShown: false }} />;
+  const noLargeTitle = <Stack.Screen options={NO_HEADER} />;
 
   const { lastSyncTimestamp } = useSyncContext();
   const [rawConcerts, setRawConcerts] = useState<ConcertWithDetails[]>([]);

@@ -10,6 +10,12 @@ export type ScreenOptions = Exclude<
 >;
 
 /**
+ * No header, for a tab root's iPad, empty or loading-on-iPad branch. The search tabs set a
+ * search field in their layout (SearchTabStack), so a branch without one removes it here.
+ */
+export const NO_HEADER: ScreenOptions = { headerShown: false, headerSearchBarOptions: undefined };
+
+/**
  * The blur under the bar when content scrolls beneath it (iOS 26). Left on automatic, iOS picks
  * the hard style on some screens: a frosted panel with a line, where the rows stop. Soft fades
  * the rows out under the bar on every screen.

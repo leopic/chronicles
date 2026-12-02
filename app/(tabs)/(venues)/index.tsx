@@ -17,7 +17,7 @@ import { geoMenuInHeader } from '@/components/venues/geoMenuInHeader';
 import { createVenueStyles } from '@/components/venues/venueStyles';
 import type { GeoStats, VenueWithStats } from '@/components/venues/types';
 import { useTabletLayout } from '@/utils/tablet';
-import { useLargeTitleOptions } from '@/utils/largeTitle';
+import { useLargeTitleOptions, NO_HEADER } from '@/utils/largeTitle';
 import { searchInHeader } from '@/utils/searchInHeader';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
 import { useScreenReady } from '@/utils/useScreenReady';
@@ -31,7 +31,7 @@ export default function VenuesScreen() {
   // empty state keep their own header; header options outlive the branch that set them, so
   // each branch sets them.
   const largeTitle = useLargeTitleOptions(t('venues.title'));
-  const noLargeTitle = <Stack.Screen options={{ headerShown: false }} />;
+  const noLargeTitle = <Stack.Screen options={NO_HEADER} />;
 
   const { lastSyncTimestamp } = useSyncContext();
   const router = useRouter();

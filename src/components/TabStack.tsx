@@ -1,6 +1,10 @@
 import { Platform } from 'react-native';
 import { Stack } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import { useChronicleColors } from '@/utils/colors';
+import { useLargeTitleOptions, type ScreenOptions } from '@/utils/largeTitle';
+import { searchInHeader } from '@/utils/searchInHeader';
+import { useTabletLayout } from '@/utils/tablet';
 
 // iOS 26 draws a form sheet in glass when its content is clear; before 26 a clear sheet would
 // have no background at all.
@@ -11,10 +15,11 @@ const glassSheets = Platform.OS === 'ios' && Number.parseInt(String(Platform.Ver
  * recognition/[id] opens as a native form sheet: grabber, swipe down to close, as tall as its
  * content.
  */
-export default function TabStack() {
+export default function TabStack({ index }: { index?: ScreenOptions }) {
   const colors = useChronicleColors();
   return (
     <Stack screenOptions={{ headerShown: false }}>
+      {index && <Stack.Screen name="index" options={index} />}
       <Stack.Screen
         name="recognition/[id]"
         options={{
@@ -26,4 +31,34 @@ export default function TabStack() {
       />
     </Stack>
   );
+}
+
+/**
+ * A tab whose root list has the search field in the native bar (iPhone): its large title and
+ * search field are set here, so iOS builds the header with both. Set only by the screen, they
+ * reach the header a render late; a search field added to a header iOS already laid out
+ * collapses the large title, and the list jumps on the tab's first visit. The screen's own
+ * Stack.SearchBar then only adds its handlers.
+ */
+export function SearchTabStack({
+  titleKey,
+  placeholderKey,
+}: {
+  titleKey: string;
+  placeholderKey: string;
+}) {
+  const { t } = useTranslation();
+  const { isTablet } = useTabletLayout();
+  const largeTitle = useLargeTitleOptions(t(titleKey));
+  const index = searchInHeader(!isTablet)
+    ? {
+        ...largeTitle,
+        headerSearchBarOptions: {
+          placeholder: t(placeholderKey),
+          autoCapitalize: 'none' as const,
+          hideWhenScrolling: false,
+        },
+      }
+    : undefined;
+  return <TabStack index={index} />;
 }
