@@ -589,6 +589,18 @@ describe('observe-intake.yml', () => {
     expect(run).toContain('if [ "$runs" -ge "$cap" ]; then');
   });
 
+  // The talk demo needs more runs; the cap falls back to 3 by itself after the prep day.
+  it('caps agent runs at 3 a day, 10 through the demo prep', () => {
+    expect(intake.env).toMatchObject({
+      DAILY_CAP: 3,
+      DEMO_PREP_CAP: 10,
+      DEMO_PREP_UNTIL: '2026-12-08',
+    });
+    const run = intake.steps.map((step) => step.run ?? '').join('\n');
+    expect(run).toContain('if [[ ! "$today" > "$DEMO_PREP_UNTIL" ]]; then cap=$DEMO_PREP_CAP; fi');
+    expect(run).toContain('if [ "$runs" -ge "$cap" ]; then');
+  });
+
   it('runs one intake at a time, so the guards cannot race', () => {
     expect(intake.concurrency).toEqual({ group: 'observe-intake', 'cancel-in-progress': false });
   });
