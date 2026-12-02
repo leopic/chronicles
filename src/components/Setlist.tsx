@@ -36,7 +36,9 @@ const TAPE_BADGES: Record<
 function TapeBadge({ tape }: { tape: number }) {
   const { t } = useTranslation();
   const colors = useChronicleColors();
+  // A tape value with no badge (the database can hold one a sync never writes) shows none.
   const badge = TAPE_BADGES[tape];
+  if (!badge) return null;
   const label = t(badge.label);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.s4 }}>
