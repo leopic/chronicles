@@ -5,8 +5,9 @@
 # Only this script writes a closing keyword ("Fixes #N"), and only for the issue the run is for:
 # the agent's text could otherwise close any other issue on merge. A line of the agent's that
 # holds one is dropped. For an issue from the Observe intake it links the error group. Both go
-# in a table after the agent's text; an unclosed code fence there is closed first, so it cannot
-# swallow the table.
+# in a table after the agent's text. Broken markdown there (an open code fence or HTML comment)
+# can hide the table on the PR page; that only looks wrong: the issue still closes on merge
+# (agent-close-issue.yml), and no other issue can.
 set -euo pipefail
 
 pr_md=$1
@@ -32,9 +33,6 @@ text=$({ tail -n +2 "$pr_md" 2>/dev/null || true; } | tr -d '\r' | head -c 20000
   { grep -viE "$CLOSING" || true; })
 
 printf '%s\n' "$text"
-# An odd number of fence lines leaves a code block open.
-fences=$(printf '%s\n' "$text" | { grep -cE '^[[:space:]]*(```|~~~)' || true; })
-if [ $((fences % 2)) -eq 1 ]; then printf '```\n'; fi
 
 printf '\n---\n\n'
 printf '| **Issue** | Fixes #%s |\n' "$issue"

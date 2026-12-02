@@ -51,16 +51,6 @@ it('writes the agent text, then the issue in a table, then the footer', () => {
   );
 });
 
-it('closes a code fence the agent left open, before the table', () => {
-  const { out } = body('fix(x): title\n```ts\nconst a = 1;\n');
-  expect(out).toContain('const a = 1;\n```\n\n---\n\n| **Issue** | Fixes #269 |');
-});
-
-it('leaves closed code fences alone', () => {
-  const { out } = body('fix(x): title\n```ts\nconst a = 1;\n```\n');
-  expect(out.match(/```/g)).toHaveLength(2);
-});
-
 it.each([
   'Fixes #269',
   'fixes #12 too',
