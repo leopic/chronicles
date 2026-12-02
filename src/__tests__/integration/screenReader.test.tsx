@@ -52,13 +52,6 @@ describe('phone dashboard', () => {
     const [countries] = await screen.findAllByText('countries');
     expect(readWith(countries).getByText('3')).toBeOnTheScreen();
   });
-
-  it('reads each habit card on its own, not row by row across both', async () => {
-    const topDay = readWith(await screen.findByText('TOP DAY'));
-    expect(topDay.getByText('Friday')).toBeOnTheScreen();
-    expect(topDay.getByText('3 concert days')).toBeOnTheScreen();
-    expect(topDay.queryByText('BUSIEST WEEK')).not.toBeOnTheScreen();
-  });
 });
 
 describe('stats', () => {

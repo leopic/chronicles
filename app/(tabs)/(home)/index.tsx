@@ -8,7 +8,6 @@ import { syncConcertData, getStoredUsername, setStoredUsername } from '@/service
 import { useChronicleColors } from '@/utils/colors';
 import { useSyncContext } from '@/contexts/SyncContext';
 import DashboardSkeleton from '@/components/skeletons/DashboardSkeleton';
-import InsightCards from '@/components/InsightCards';
 import { TabScrollView, EmptyState } from '@/components/ui';
 import { useTabletLayout } from '@/utils/tablet';
 import OnThisDayCard from '@/components/dashboard/OnThisDayCard';
@@ -290,7 +289,6 @@ export default function DashboardScreen() {
           >
             <DashboardSummary totals={totals} lastSyncedAt={lastSyncedAt} style={styles.summary} />
             {onThisDay && <OnThisDayCard onThisDay={onThisDay} />}
-            {insightStats && <InsightCards stats={insightStats} />}
             <YearTimeline
               stats={stats}
               onThisDay={onThisDay}

@@ -117,16 +117,6 @@ export default {
     retry: 'Try Again',
   },
 
-  // Dashboard insight cards
-  insights: {
-    habits: 'HABITS',
-    topDay: 'TOP DAY',
-    busiestWeek: 'BUSIEST WEEK',
-    concertDays_one: '{{count}} concert day',
-    concertDays_other: '{{count}} concert days',
-    startingOn: 'starting {{date}}',
-  },
-
   // Tablet master-detail placeholders
   panes: {
     selectConcert: 'Select a concert',
