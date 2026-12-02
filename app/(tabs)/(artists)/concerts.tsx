@@ -31,8 +31,9 @@ interface ConcertWithDetails extends SetlistWithDetails {
 }
 
 // The letter the artist is filed under, from setlist.fm's sort name ("Strokes, The" → S).
-function indexLetter({ sortName = '' }: DBArtist): string {
-  return sortName.charAt(0).toUpperCase();
+// The column is nullable, so a missing sort name files under no letter.
+function indexLetter({ sortName }: DBArtist): string {
+  return (sortName ?? '').charAt(0).toUpperCase();
 }
 
 const EDITED_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
@@ -340,7 +341,7 @@ export default function ArtistConcertsListScreen() {
           {artistName}
         </Text>
         <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>
-        {artist && (
+        {artist && indexLetter(artist) !== '' && (
           <Text style={styles.headerSubtitle}>
             {t('artists.filedUnder', { letter: indexLetter(artist) })}
           </Text>
