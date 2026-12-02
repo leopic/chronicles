@@ -20,7 +20,7 @@ import {
   HeaderSearchBar,
   ListLetterIndex,
   letterIndexRoom,
-  tabBarContentStyle,
+  tabBarRoom,
 } from '@/components/ui';
 import SetlistDetailPane from '@/components/panes/SetlistDetailPane';
 import ConcertFlatRow from '@/components/concerts/ConcertFlatRow';
@@ -362,7 +362,7 @@ export default function ConcertsScreen() {
       // One tap works with the keyboard up (under a large title the controls are in the list).
       keyboardShouldPersistTaps="handled"
       // Room on the right for the A–Z strip.
-      contentContainerStyle={[tabBarContentStyle, showLetterIndex && letterIndexRoom]}
+      contentContainerStyle={[tabBarRoom(!!largeTitleHeader), showLetterIndex && letterIndexRoom]}
       data={listData}
       keyExtractor={keyExtractor}
       renderItem={renderItem}

@@ -15,7 +15,7 @@ import {
   HeaderSearchBar,
   ListLetterIndex,
   letterIndexRoom,
-  tabBarContentStyle,
+  tabBarRoom,
 } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
 import ArtistDetailPane from '@/components/panes/ArtistDetailPane';
@@ -222,7 +222,7 @@ export default function ArtistsScreen() {
       onScroll={largeTitleHeader ? listTop.onScroll : undefined}
       scrollToOverflowEnabled={!!largeTitleHeader}
       // Room on the right for the A–Z strip.
-      contentContainerStyle={[tabBarContentStyle, showLetterIndex && letterIndexRoom]}
+      contentContainerStyle={[tabBarRoom(!!largeTitleHeader), showLetterIndex && letterIndexRoom]}
       keyboardShouldPersistTaps="handled"
       data={filteredArtists}
       keyExtractor={(item) => item.mbid}

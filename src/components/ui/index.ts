@@ -1,6 +1,6 @@
 export { default as EmptyState } from './EmptyState';
 export { default as TabScrollView } from './TabScrollView';
-export { tabBarContentStyle } from './tabBarContent';
+export { tabBarRoom } from './tabBarContent';
 export { default as Icon } from './Icon';
 export { default as SearchInput } from './SearchInput';
 export { default as HeaderSearchBar } from './HeaderSearchBar';
