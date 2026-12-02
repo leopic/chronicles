@@ -10,6 +10,13 @@ export type ScreenOptions = Exclude<
 >;
 
 /**
+ * The blur under the bar when content scrolls beneath it (iOS 26). Left on automatic, iOS picks
+ * the hard style on some screens: a frosted panel with a line, where the rows stop. Soft fades
+ * the rows out under the bar on every screen.
+ */
+export const SOFT_TOP_EDGE: ScreenOptions = { scrollEdgeEffects: { top: 'soft' } };
+
+/**
  * Header options for a tab's root screen: the iOS large title, which collapses into the bar
  * as the list scrolls (Settings, Mail). The bar is transparent, so iOS 26 draws its glass edge.
  * The screen's list needs contentInsetAdjustmentBehavior="automatic" to start below the title
@@ -38,6 +45,7 @@ export function useLargeTitleOptions(title: string): ScreenOptions {
     headerLargeStyle: { backgroundColor: 'transparent' },
     headerLargeTitleStyle: { fontFamily: Type.largeTitle.fontFamily, color: colors.textPrimary },
     headerTitleStyle: { fontFamily: Type.headline.fontFamily, color: colors.textPrimary },
+    ...SOFT_TOP_EDGE,
   };
 }
 
