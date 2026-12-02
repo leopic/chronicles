@@ -41,6 +41,9 @@ jobs:
       PROJECT_ID: 9906e5cd-8403-4484-8864-346fd65d2475
       # Agent runs per UTC day. Issues past it still open, labeled budget:paused.
       DAILY_CAP: 3
+      # Higher while the talk demo (2026-12-09) is prepared; back to DAILY_CAP after this day.
+      DEMO_PREP_CAP: 10
+      DEMO_PREP_UNTIL: '2026-12-08'
 
     steps:
       # main's scripts. No install: nothing from the project runs next to EXPO_TOKEN.
@@ -116,7 +119,9 @@ jobs:
             runs=$(gh issue list -R "$GITHUB_REPOSITORY" --label source:observe --label fixer:gh \
               --state all --limit 200 --json createdAt \
               --jq "[.[] | select(.createdAt | startswith(\"$today\"))] | length")
-            if [ "$runs" -ge "$DAILY_CAP" ]; then
+            cap=$DAILY_CAP
+            if [[ ! "$today" > "$DEMO_PREP_UNTIL" ]]; then cap=$DEMO_PREP_CAP; fi
+            if [ "$runs" -ge "$cap" ]; then
               labels="$labels,budget:paused"
               start=false
             else

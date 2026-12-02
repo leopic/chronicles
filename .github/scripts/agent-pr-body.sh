@@ -4,8 +4,10 @@
 #
 # Only this script writes a closing keyword ("Fixes #N"), and only for the issue the run is for:
 # the agent's text could otherwise close any other issue on merge. A line of the agent's that
-# holds one is dropped. For an issue from the Observe intake it links the error group. The links
-# come first, so an unclosed code fence or comment in the agent's text cannot hide them.
+# holds one is dropped. For an issue from the Observe intake it links the error group. Both go
+# in a list after the agent's text. Broken markdown there (an open code fence or HTML comment)
+# can hide the list on the PR page; that only looks wrong: the issue still closes on merge
+# (agent-close-issue.yml), and no other issue can.
 set -euo pipefail
 
 pr_md=$1
@@ -27,11 +29,14 @@ CLOSING='(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?)[*_~]*:?[*_~]*[[:
 fingerprint=$({ tr -d '\r' <"$issue_body" 2>/dev/null || true; } |
   sed -nE 's/^\*\*Observe group:\*\* `([A-Za-z0-9_-]{8,128})`$/\1/p' | head -n 1)
 
-printf 'Fixes #%s\n' "$issue"
+text=$({ tail -n +2 "$pr_md" 2>/dev/null || true; } | tr -d '\r' | head -c 20000 |
+  { grep -viE "$CLOSING" || true; })
+
+printf '%s\n' "$text"
+
+printf '\n### Details\n\n'
+printf -- '- **Issue**: fixes #%s\n' "$issue"
 if [ -n "$fingerprint" ]; then
-  printf 'Observe: %s/%s\n' "$OBSERVE_ERRORS" "$fingerprint"
+  printf -- '- **Observe**: [%s](%s/%s)\n' "$fingerprint" "$OBSERVE_ERRORS" "$fingerprint"
 fi
-printf '\n'
-{ tail -n +2 "$pr_md" 2>/dev/null || true; } | tr -d '\r' | head -c 20000 |
-  { grep -viE "$CLOSING" || true; }
-printf '\n\nAgents did everything up to here. A human reviews before anything ships.\n'
+printf '\n---\n\nBots did everything up to here, time to poke the human.\n'

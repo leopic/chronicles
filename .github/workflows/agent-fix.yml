@@ -214,8 +214,10 @@ jobs:
                `npx expo export --platform ios --output-dir /tmp/export`. All must pass.
             5. Write the PR text to ${{ runner.temp }}/agent-io/pr.md. Line 1 is the PR title,
                which becomes the squash commit, so write it as a conventional commit
-               (`fix(scope): ...`). The rest is the body: the cause, the fix, and the test that
-               failed before and passes now. Do not write a `Fixes #` line: a later step adds it.
+               (`fix(scope): ...`). The rest is the body, in three sections with these headings:
+               `### What happened?` (the cause), `### The fix`, and `### The proof` (the test
+               that failed before and passes now, and the checks you ran). Do not write a
+               `Fixes #` line: a later step adds it.
 
             Do not commit, push or open a PR: a later step does that from your changes.
 

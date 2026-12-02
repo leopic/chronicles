@@ -24,14 +24,32 @@ function body(prText: string, issueBody = '', issue = '269') {
 
 const closing = (text: string) => text.match(/\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\b/gi) ?? [];
 
-it('writes one Fixes line, for the issue, before the agent text', () => {
-  const { status, out } = body('fix(x): title\n\nFixes #269.\n\n## Cause\n\nA cause.\n');
+it('writes the agent text, then the issue in a list, then the footer', () => {
+  const { status, out } = body(
+    'fix(x): title\n### What happened?\n\nA cause.\n\nFixes #269.\n\n### The fix\n\nA fix.\n',
+  );
   expect(status).toBe(0);
-  expect(out.startsWith('Fixes #269\n\n')).toBe(true);
-  expect(out.match(/Fixes #269/g)).toHaveLength(1);
-  expect(out).toContain('## Cause\n\nA cause.');
-  expect(out).not.toContain('fix(x): title');
-  expect(out).toMatch(/A human reviews before anything ships\.\n$/);
+  expect(out).toBe(
+    [
+      '### What happened?',
+      '',
+      'A cause.',
+      '',
+      '',
+      '### The fix',
+      '',
+      'A fix.',
+      '',
+      '### Details',
+      '',
+      '- **Issue**: fixes #269',
+      '',
+      '---',
+      '',
+      'Bots did everything up to here, time to poke the human.',
+      '',
+    ].join('\n'),
+  );
 });
 
 it.each([
@@ -49,7 +67,7 @@ it.each([
 ])('drops an agent line that would close an issue: %s', (line) => {
   const { out } = body(`fix(x): title\nbefore\n${line}\nafter\n`);
   expect(out).toContain('before\nafter');
-  expect(closing(out)).toEqual(['Fixes']);
+  expect(closing(out)).toEqual(['fixes']);
 });
 
 it('keeps lines that only mention the words', () => {
@@ -58,10 +76,12 @@ it('keeps lines that only mention the words', () => {
   expect(out).toContain('It fixes the crash on #-less dates.');
 });
 
-it('links the Observe group of an intake issue', () => {
+it('links the Observe group of an intake issue in the list', () => {
   const issue = `Text\n**Observe group:** \`${FINGERPRINT}\`\r\n**In Observe:** x\n`;
   const { out } = body('fix(x): title\n', issue);
-  expect(out.startsWith(`Fixes #269\nObserve: ${OBSERVE}/${FINGERPRINT}\n\n`)).toBe(true);
+  expect(out).toContain(
+    `- **Issue**: fixes #269\n- **Observe**: [${FINGERPRINT}](${OBSERVE}/${FINGERPRINT})\n`,
+  );
 });
 
 it.each([
@@ -71,13 +91,13 @@ it.each([
   ['text after the group', `**Observe group:** \`${FINGERPRINT}\` see https://evil.example`],
   ['a group mid-line', `see **Observe group:** \`${FINGERPRINT}\``],
 ])('adds no Observe link for %s', (_, issue) => {
-  expect(body('fix(x): title\n', issue).out).not.toContain('Observe:');
+  expect(body('fix(x): title\n', issue).out).not.toContain('**Observe**');
 });
 
 it('still writes the body when the agent wrote no text', () => {
   const { status, out } = body('');
   expect(status).toBe(0);
-  expect(out.startsWith('Fixes #269\n')).toBe(true);
+  expect(out).toContain('- **Issue**: fixes #269\n');
 });
 
 it('refuses an issue that is not a number', () => {
