@@ -156,10 +156,10 @@ describe('the large title', () => {
     await launchApp();
   });
 
-  // The scroll view's RefreshControl, as pull to refresh reaches it.
-  const pullToRefresh = async () => {
-    const scrollView = screen.container.queryAll((n) => !!n.props.refreshControl)[0];
-    if (!scrollView) throw new Error('No RefreshControl on the dashboard');
+  // A scroll view's RefreshControl, as pull to refresh reaches it: the phone timeline's by
+  // default, or the one with `testID`.
+  const pullToRefresh = async (testID = 'dashboard-scroll') => {
+    const scrollView = screen.getByTestId(testID);
     await act(async () => {
       await (
         scrollView.props.refreshControl.props as { onRefresh: () => Promise<void> }
@@ -221,6 +221,17 @@ describe('the large title', () => {
     expect(dashboard.getByText('Chronicles')).toBeOnTheScreen();
     expect(dashboard.getByLabelText('Open settings')).toBeOnTheScreen();
     expect(findNativeHeader('Chronicles')?.props.hidden).toBe(true);
+
+    // With no sync button in its top bar, pulling the year grid is how an iPad syncs.
+    const sync = jest
+      .spyOn(syncService, 'syncConcertData')
+      .mockResolvedValue({ success: true, newConcerts: 0, pagesProcessed: 0 });
+    try {
+      await pullToRefresh('dashboard-year-grid');
+      expect(sync).toHaveBeenCalledWith('e2e-seed');
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   // The same for the empty state (a sync can find the history gone), which syncs on pull to
@@ -238,7 +249,17 @@ describe('the large title', () => {
     expect(await screen.findByText('Your chronicle starts here')).toBeOnTheScreen();
     expect(screen.getByText('Chronicles')).toBeOnTheScreen();
     expect(screen.queryByLabelText('Sync concert data')).not.toBeOnTheScreen();
-    expect(screen.getByTestId('dashboard-empty-scroll').props.refreshControl).toBeTruthy();
     expect(findNativeHeader('Chronicles')?.props.hidden).toBe(true);
+
+    // A new user with no concerts syncs by pulling the empty state.
+    const sync = jest
+      .spyOn(syncService, 'syncConcertData')
+      .mockResolvedValue({ success: true, newConcerts: 0, pagesProcessed: 0 });
+    try {
+      await pullToRefresh('dashboard-empty-scroll');
+      expect(sync).toHaveBeenCalledWith('e2e-seed');
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 });

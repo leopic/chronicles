@@ -85,6 +85,7 @@ export default function TabletYearGrid({
   });
   return (
     <ScrollView
+      testID="dashboard-year-grid"
       style={styles.yearGridCol}
       contentContainerStyle={styles.yearGridContent}
       keyboardShouldPersistTaps="handled"
