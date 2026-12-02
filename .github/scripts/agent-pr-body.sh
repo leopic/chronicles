@@ -34,9 +34,9 @@ text=$({ tail -n +2 "$pr_md" 2>/dev/null || true; } | tr -d '\r' | head -c 20000
 
 printf '%s\n' "$text"
 
-printf '\n---\n'
+printf '\n### Details\n\n'
 printf -- '- **Issue**: fixes #%s\n' "$issue"
 if [ -n "$fingerprint" ]; then
   printf -- '- **Observe**: [%s](%s/%s)\n' "$fingerprint" "$OBSERVE_ERRORS" "$fingerprint"
 fi
-printf '\nBots did everything up to here, time to wake the human.\n'
+printf '\n---\n\nBots did everything up to here, time to poke the human.\n'
