@@ -215,6 +215,19 @@ it('publishes only through the patch check', () => {
   expect(runs.indexOf('apply-agent-patch.sh')).toBeLessThan(runs.indexOf('git push'));
 });
 
+// The publish step writes the one "Fixes" line and links an intake issue's Observe group; the
+// fingerprint must pass the intake's check, so issue text cannot point the link elsewhere.
+it('writes one Fixes line and links the Observe group', () => {
+  const runs = workflow.jobs.publish.steps.map((step) => step.run ?? '').join('\n');
+  expect(runs).toContain("grep -viE '^[[:space:]]*(fixes|closes|resolves) #[0-9]+");
+  expect(runs.match(/Fixes #%s/g)).toHaveLength(1);
+  expect(runs).toContain('`([A-Za-z0-9_-]{8,128})`\\r?$/\\1/p');
+  expect(runs).toContain(
+    'observe="Observe: https://expo.dev/accounts/leopic/projects/chronicles/observe/errors/$fingerprint"',
+  );
+  expect(agentStep?.with?.prompt).toContain('Do not write a `Fixes #` line');
+});
+
 it('pins the agent action to a commit', () => {
   expect(agentStep?.uses).toMatch(/@[0-9a-f]{40}( |$)/);
 });
