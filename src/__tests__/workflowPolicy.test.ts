@@ -109,7 +109,7 @@ it('isolates the commands the agent runs', () => {
   const isolation = fix.steps.findIndex((step) =>
     step.run?.includes('install -y --no-install-recommends bubblewrap'),
   );
-  const root = fix.steps.findIndex((step) => step.run?.includes('sudo -n true'));
+  const root = fix.steps.findIndex((step) => step.run?.includes('sudo.off -n true'));
   expect(isolation).toBeGreaterThan(-1);
   expect(isolation).toBeLessThan(root);
 });
@@ -204,8 +204,14 @@ it('restores no cache into the agent job', () => {
 });
 
 it('removes root access before the agent starts', () => {
-  const rootStep = fix.steps.findIndex((step) => step.run?.includes('sudo -n true'));
-  expect(fix.steps[rootStep]?.run).toContain('[ -w /var/run/docker.sock ]');
+  const rootStep = fix.steps.findIndex((step) => step.run?.includes('sudo.off -n true'));
+  const run = fix.steps[rootStep]?.run ?? '';
+  expect(run).toContain('[ -w /var/run/docker.sock ]');
+  // Off the PATH too, so the action's isolation step skips its sudo retries (about 15 s).
+  expect(run).toContain(
+    "sudo sh -c 'find /etc/sudoers.d -type f -delete && mv /usr/bin/sudo /usr/local/lib/sudo.off'",
+  );
+  expect(run).toContain('if command -v sudo >/dev/null; then');
   const agentIndex = fix.steps.findIndex((step) => step === agentStep);
   expect(rootStep).toBeGreaterThan(-1);
   expect(rootStep).toBeLessThan(agentIndex);

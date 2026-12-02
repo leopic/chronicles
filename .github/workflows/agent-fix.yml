@@ -139,8 +139,9 @@ jobs:
       # - the env scrub, so no file can turn it off
 
       # Then root goes: it lets code leave the isolation and read the Claude process, through
-      # sudo or Docker (root containers). The action's own isolation step then can't use
-      # sudo; it is allowed to fail. Fails closed.
+      # sudo or Docker (root containers). sudo also leaves the PATH, so the action's own
+      # isolation step (which checks `command -v sudo`) skips its install instead of retrying
+      # it three times. Fails closed.
       - name: Lock settings and remove root access
         run: |
           sudo install -d -m 755 /etc/claude-code
@@ -148,8 +149,12 @@ jobs:
             | sudo tee /etc/claude-code/managed-settings.json >/dev/null
           sudo chmod 644 /etc/claude-code/managed-settings.json
           sudo chmod 600 /var/run/docker.sock
-          sudo find /etc/sudoers.d -type f -delete
-          if sudo -n true 2>/dev/null; then
+          # One call: once the sudoers files are gone, sudo can't move itself.
+          sudo sh -c 'find /etc/sudoers.d -type f -delete && mv /usr/bin/sudo /usr/local/lib/sudo.off'
+          if command -v sudo >/dev/null; then
+            echo "::error::sudo is still on the PATH."; exit 1
+          fi
+          if /usr/local/lib/sudo.off -n true 2>/dev/null; then
             echo "::error::sudo still works."; exit 1
           fi
           if [ -w /var/run/docker.sock ]; then
