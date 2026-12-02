@@ -22,6 +22,7 @@ type Job = {
   uses?: string;
   with?: Record<string, unknown>;
   needs?: string | string[];
+  secrets?: string | Record<string, string>;
   concurrency?: { group?: string; 'cancel-in-progress'?: boolean };
   steps: Step[];
 };
@@ -462,6 +463,11 @@ describe('observe-intake.yml', () => {
     expect(fixCall.if).toBe("needs.intake.outputs.start == 'true'");
     expect(fixCall.uses).toBe('./.github/workflows/agent-fix.yml');
     expect(fixCall.with).toEqual({ issue_number: '${{ fromJSON(needs.intake.outputs.issue) }}' });
+  });
+
+  // Without it the agent's environment secrets (the Claude token, the App key) arrive empty.
+  it('lets the agent workflow read its environment secrets', () => {
+    expect(fixCall.secrets).toBe('inherit');
   });
 });
 
