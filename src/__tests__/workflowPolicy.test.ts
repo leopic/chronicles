@@ -269,20 +269,27 @@ it('lets only the Observe intake call the agent workflow', () => {
   expect(callers).toEqual(['observe-intake.yml']);
 });
 
-it('lets the agent workflow start CI', () => {
-  expect(read('ci.yml').on).toHaveProperty('workflow_dispatch');
-});
-
-// A dispatched CI run doesn't show on the agent's PR; it reports a commit status instead. Only
-// that job may write statuses, and it runs no code from the branch.
-it('reports a dispatched CI run on the PR, from a job without branch code', () => {
-  const ci = read('ci.yml');
-  expect(ci.permissions).toEqual({ contents: 'read' });
-  const report = ci.jobs.report;
-  expect(report.if).toContain("github.event_name == 'workflow_dispatch'");
-  expect(report.permissions).toEqual({ statuses: 'write' });
-  expect(report.steps.every((step: Step) => !step.uses)).toBe(true);
-  expect(report.steps[0].run).toContain('/statuses/$GITHUB_SHA');
+// GitHub holds PR runs from GITHUB_TOKEN for approval, so the App pushes and opens the PR. Its
+// key lives in a main-only environment, and only the publish job, which runs no agent code, sees it.
+it('publishes as the App, from the publish job only', () => {
+  const publish = workflow.jobs.publish;
+  expect(publish.environment).toBe('agent-publish');
+  expect(publish.permissions).toEqual({ issues: 'write' });
+  const withKey = Object.entries(workflow.jobs).filter(([, job]) =>
+    JSON.stringify(job).includes('AGENT_APP_PRIVATE_KEY'),
+  );
+  expect(withKey.map(([name]) => name)).toEqual(['publish']);
+  const app = publish.steps[0];
+  expect(app.uses).toMatch(/^actions\/create-github-app-token@[0-9a-f]{40}$/);
+  expect(app.with).toEqual({
+    'client-id': '${{ vars.AGENT_APP_CLIENT_ID }}',
+    'private-key': '${{ secrets.AGENT_APP_PRIVATE_KEY }}',
+    'permission-contents': 'write',
+    'permission-pull-requests': 'write',
+  });
+  const runs = publish.steps.map((step) => step.run ?? '').join('\n');
+  expect(runs).toMatch(/GH_TOKEN="\$APP_TOKEN" gh pr create /);
+  expect(runs).not.toContain('gh workflow run');
 });
 
 // Only the change is scanned, so the step needs main's history and must block on warnings.

@@ -81,29 +81,3 @@ jobs:
       - name: Bundle
         if: ${{ !cancelled() }}
         run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/export"
-
-  # A dispatched run (the agent's PR branch) is tied to the commit, not to the PR, so the PR's
-  # checks list leaves it out. This posts its result as a commit status, which the list shows,
-  # with a link to the run. It runs no code from the branch: only this job can write statuses.
-  report:
-    name: Report to the PR
-    needs: check
-    if: always() && github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    permissions:
-      statuses: write
-    steps:
-      - name: Post the commit status
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ needs.check.result }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          case "$RESULT" in
-            success) state=success; text="Passed" ;;
-            cancelled) state=error; text="Cancelled" ;;
-            *) state=failure; text="Failed" ;;
-          esac
-          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
-            -f state="$state" -f context="CI (agent branch)" \
-            -f description="Lint, test, typecheck: $text" -f target_url="$RUN_URL" >/dev/null
