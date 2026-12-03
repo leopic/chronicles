@@ -96,7 +96,9 @@ jobs:
           || (github.event.issue.user.login == 'chronicles-soundcheck[bot]'
             && contains(github.event.issue.labels.*.name, 'source:observe')))
         && github.event.sender.login == github.repository_owner)
-    runs-on: ubuntu-latest
+    # The lock step below (no sudo, no Docker, fixed settings) is proven on this image. On
+    # ubuntu-26.04, ubuntu-latest since late 2026, it can't remove sudo and stops the job.
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     # The Claude token lives in this environment, which only `main` can use: a workflow file
     # pushed to any other branch can't read it.
