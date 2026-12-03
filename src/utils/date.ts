@@ -18,6 +18,8 @@ export function parseSetlistDate(dateString: string): Date {
 export function formatMonthStrip(dateString: string): string {
   const [day, month, year] = dateString.split('-').map(Number);
   const daysInMonth = new Date(year, month, 0).getDate();
+  // A day the month doesn't have (or a malformed date) has no place on the strip.
+  if (!(day >= 1 && day <= daysInMonth)) return '';
   return '·'.repeat(day - 1) + '●' + '·'.repeat(daysInMonth - day);
 }
 
