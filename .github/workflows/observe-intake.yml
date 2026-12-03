@@ -148,10 +148,14 @@ jobs:
   fix:
     needs: intake
     if: needs.intake.outputs.start == 'true'
-    # The most the agent workflow's jobs need; each of its jobs asks for less.
+    # The most the agent workflow's jobs need; each of its jobs asks for less. GitHub fails the
+    # whole run at startup if one job asks for more. Actions: write is only for `round-two`,
+    # which starts round 2 of the review.
     permissions:
+      actions: write
       contents: read
       issues: read
+      pull-requests: read
     uses: ./.github/workflows/agent-fix.yml
     # A called workflow sees no secrets, not even those of its own jobs' environments, unless
     # the caller passes them. The repo has no repo-level secrets, so this passes only those.

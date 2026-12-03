@@ -221,6 +221,14 @@ it for an App's merge); its key (`TRIAGE_APP_PRIVATE_KEY`, `TRIAGE_APP_CLIENT_ID
 `observe`, `triage` and `agent-publish`. All three environments accept `main` only. The trust
 checks in `agent-fix.yml` and the close gate name these logins: renaming an App changes them.
 
+The fixer runs on Opus. A second model reviews each agent PR: the `review` job (Sonnet) reads
+the fix and posts Must fix / Can wait / Won't fix through Soundcheck. It has no shell, and its
+own key (`REVIEW_ANTHROPIC_API_KEY`, a Console workspace with a spend limit) in its own
+`review` environment (main only). A Must fix in round 1 dispatches `agent-fix.yml` once more
+with `round: 2` (the `round-two` job, `actions: write` only): the fixer works through the
+findings on the same PR and the review runs again. After round 2 it stops: the PR gets
+`review:passed` or `review:changes-requested`, and Leo decides.
+
 `.github/workflows/observe-intake.yml` is the other way in: dispatched with an EAS Observe error
 fingerprint (by `.eas/workflows/observe-new-error.yml` for each new preview error group, with
 the fine-grained token `GH_INTAKE_DISPATCH_TOKEN` in EAS `preview`, or by hand), it opens an issue from a fixed template (`.github/scripts/observe-issue.mjs`,
