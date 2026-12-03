@@ -1,4 +1,5 @@
 import { Directory, File } from 'expo-file-system';
+import { Observe } from 'expo-observe';
 import { widgetsDirectory } from 'expo-widgets';
 import { dbOperations } from '@/database/operations';
 import { storeArtistPhotoColor } from '@/services/artistColorService';
@@ -9,8 +10,13 @@ import { isPlaceholderPhoto } from '@/utils/photoColor';
 // The widget is at most ~170 pt tall: 500 px is sharp at 3x without a big file.
 const WIDGET_PHOTO_SIZE = 500;
 
-/** An artist's photo and its color, for the widget. Empty strings when there is none. */
-export type WidgetArtistArt = { photo: string; color: string };
+/**
+ * An artist's photo and its color, for the widget. Empty strings when there is none; `problem`
+ * then says why (sent to Observe, see reportWidgetPhotos).
+ */
+export type WidgetArtistArt = { photo: string; color: string; problem?: string };
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 // The photo's URL in the file name: a new photo gets a new file, so the widget never shows the
 // old one.
@@ -25,33 +31,63 @@ function photoFileName(mbid: string, imageUrl: string) {
  * and its color. Best effort: no photo, a placeholder, no network or no color give empty strings.
  */
 export async function widgetArtistArt(mbid: string): Promise<WidgetArtistArt> {
+  // The step that failed, for the report: the photo is best effort, so a failure is silent here.
+  let step = 'lookup';
   try {
     const imageUrl = await getArtistImageUri(mbid);
-    if (!imageUrl) return { photo: '', color: '' };
+    if (!imageUrl) return { photo: '', color: '', problem: 'none: no photo found' };
+    step = 'color';
     await storeArtistPhotoColor(mbid, imageUrl);
     const color = (await dbOperations.getArtistImageColor(mbid)) ?? '';
+    step = 'file';
     const file = new File(widgetsDirectory, photoFileName(mbid, imageUrl));
     if (!file.exists) {
+      step = 'download';
       await File.downloadFileAsync(deezerPhotoUrl(imageUrl, WIDGET_PHOTO_SIZE), file, {
         idempotent: true,
       });
       // Deezer sends its grey "no photo" image for some artists, and now and then for an artist
       // that has a photo. The widget shows no photo then; the next update tries again. A file
       // that can't be read goes too, or it would "exist" from then on.
+      step = 'check';
       let keep = false;
+      let problem = `placeholder: ${imageUrl}`;
       try {
         keep = !isPlaceholderPhoto(new Uint8Array(await file.arrayBuffer()));
-      } catch {
+      } catch (error) {
         // Not a readable JPEG: deleted below.
+        problem = `unreadable: ${message(error)}`;
       }
       if (!keep) {
         file.delete();
-        return { photo: '', color };
+        return { photo: '', color, problem };
       }
     }
     return { photo: file.uri, color };
+  } catch (error) {
+    return { photo: '', color: '', problem: `${step}: ${message(error)}` };
+  }
+}
+
+/**
+ * Tells Observe how many artists the widget got a photo for, and why the others got none: the
+ * widget has no logs of its own, and a release build shows none. One event per update. A photo
+ * the update saved but that is gone afterwards (deleted by the pruning) counts as missing too.
+ */
+export function reportWidgetPhotos(art: Map<string, WidgetArtistArt>) {
+  try {
+    const missing: string[] = [];
+    for (const [mbid, { photo, problem }] of art) {
+      if (!photo) missing.push(`${mbid} ${problem ?? 'unknown'}`);
+      // The file name only: the folder is the same for all, and long.
+      else if (!new File(photo).exists) missing.push(`${mbid} gone: ${photo.split('/').pop()}`);
+    }
+    Observe.logEvent('widget.photos', {
+      body: missing.join('\n'),
+      attributes: { artists: art.size, missing: missing.length },
+    });
   } catch {
-    return { photo: '', color: '' };
+    // Only a report: it never stops the widget update.
   }
 }
 

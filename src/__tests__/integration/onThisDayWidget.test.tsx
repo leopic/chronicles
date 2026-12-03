@@ -15,7 +15,7 @@ import {
   WIDGET_MATCHES_PER_DAY,
   PHOTO_BATCH,
 } from '@/widgets/onThisDayTimeline';
-import { pruneWidgetPhotos, widgetArtistArt } from '@/widgets/widgetArt';
+import { pruneWidgetPhotos, reportWidgetPhotos, widgetArtistArt } from '@/widgets/widgetArt';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
 import { findScreen, launchApp } from '../../../test/screen';
@@ -125,6 +125,21 @@ describe('the widget timeline', () => {
       const shown = (pruneWidgetPhotos as jest.Mock).mock.lastCall?.[0] as Map<string, string>;
       expect(shown.get('artist-1')).toBe('file:///widgets/artist-radiohead.jpg');
       expect([...shown.values()].filter(Boolean)).toHaveLength(1);
+    });
+
+    it('reports the photos to Observe, after the pruning', async () => {
+      (pruneWidgetPhotos as jest.Mock).mockClear();
+      (reportWidgetPhotos as jest.Mock).mockClear();
+      await buildOnThisDayTimeline(from, t);
+      const reported = (reportWidgetPhotos as jest.Mock).mock.lastCall?.[0] as Map<
+        string,
+        { photo: string }
+      >;
+      expect(reported.get('artist-1')?.photo).toBe('file:///widgets/artist-radiohead.jpg');
+      // After the pruning: a photo it deleted shows as gone.
+      const [pruned] = (pruneWidgetPhotos as jest.Mock).mock.invocationCallOrder;
+      const [report] = (reportWidgetPhotos as jest.Mock).mock.invocationCallOrder;
+      expect(pruned).toBeLessThan(report);
     });
   });
 });

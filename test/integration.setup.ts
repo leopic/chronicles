@@ -41,6 +41,7 @@ jest.mock('expo-widgets', () => ({
 jest.mock('@/widgets/widgetArt', () => ({
   widgetArtistArt: jest.fn(async () => ({ photo: '', color: '' })),
   pruneWidgetPhotos: jest.fn(),
+  reportWidgetPhotos: jest.fn(),
 }));
 
 // DatabaseManager logs its init steps through console.warn; they're noise here.

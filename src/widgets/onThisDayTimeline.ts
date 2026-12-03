@@ -11,7 +11,12 @@ import OnThisDayWidget, {
   type WidgetMatch,
   type WidgetPalette,
 } from './OnThisDayWidget';
-import { pruneWidgetPhotos, widgetArtistArt, type WidgetArtistArt } from './widgetArt';
+import {
+  pruneWidgetPhotos,
+  reportWidgetPhotos,
+  widgetArtistArt,
+  type WidgetArtistArt,
+} from './widgetArt';
 
 type Palette = { [K in keyof typeof chronicleLight]: string };
 
@@ -72,6 +77,7 @@ export async function buildOnThisDayTimeline(
     batch.forEach((mbid, j) => art.set(mbid, found[j]));
   }
   pruneWidgetPhotos(new Map([...art].map(([mbid, { photo }]) => [mbid, photo])));
+  reportWidgetPhotos(art);
 
   // What the widget shows of one concert; `index` is its place among the day's matches.
   const widgetMatch = (
