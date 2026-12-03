@@ -890,15 +890,14 @@ export class DatabaseOperations {
     return rows as { year: string; month: number; count: number }[];
   }
 
-  // Find a past concert that happened around this date in a previous year: the best of
+  // Find a past concert that happened around this date in a previous year: the first of
   // getOnThisDayConcerts. `on` is today by default; the home screen widget asks for the days ahead.
   async getOnThisDayConcert(on: Date = new Date()) {
     const matches = await this.getOnThisDayConcerts(on);
     return matches.length > 0 ? matches[0] : null;
   }
 
-  // Every past concert around this date in a previous year, best first: nearest day, then most
-  // recent year.
+  // Every past concert around this date in a previous year, most recent first.
   async getOnThisDayConcerts(on: Date = new Date()): Promise<
     {
       setlistId: string;
@@ -929,7 +928,7 @@ export class DatabaseOperations {
     // 2. Build a reference date with today's month/day in the concert's year, the year before
     //    and the year after, so the window wraps over New Year (Dec 28 finds a Jan 2 concert)
     // 3. Compute the absolute day difference; at most one of the three is within the window
-    // 4. Keep anniversaries before this year, sort by the smallest diff, then most recent year
+    // 4. Keep anniversaries before this year, most recent concert first
     const ANNIVERSARY_YEAR = 'CAST(substr(sl.eventDate, 7, 4) AS INTEGER) + offsets.yearOffset';
     const rows = (await this.db.getAllAsync(
       `
@@ -945,6 +944,7 @@ export class DatabaseOperations {
           c.name as cityName,
           sl.tourName,
           ${ANNIVERSARY_YEAR} as anniversaryYear,
+          ${EVENT_JULIAN_DAY} as eventDay,
           ABS(${EVENT_JULIAN_DAY} - ${anniversaryJulianDay(ANNIVERSARY_YEAR)}) as dayDiff
         FROM setlists sl
         CROSS JOIN (SELECT -1 AS yearOffset UNION ALL SELECT 0 UNION ALL SELECT 1) offsets
@@ -953,7 +953,7 @@ export class DatabaseOperations {
         LEFT JOIN cities c ON v.cityId = c.id
       )
       WHERE dayDiff <= 7 AND anniversaryYear < ?3
-      ORDER BY dayDiff ASC, anniversaryYear DESC, setlistId
+      ORDER BY eventDay DESC, setlistId
       `,
       [mm, dd, currentYear],
     )) as OnThisDayRow[];

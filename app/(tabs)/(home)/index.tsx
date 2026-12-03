@@ -271,7 +271,7 @@ export default function DashboardScreen() {
         <>
           {noLargeTitle}
           {/* Two-section top bar */}
-          {/* The iPad's top bar has room for one card: the best match. */}
+          {/* The iPad's top bar has room for one card: the most recent match. */}
           <TabletTopBar
             totals={totals}
             onThisDay={showOnThisDayCard ? (onThisDay[0] ?? null) : null}

@@ -178,7 +178,7 @@ describe('the app', () => {
   });
 });
 
-// Several concerts around one day: the widget shows the best and its button steps through the
+// Several concerts around one day: the widget shows the most recent and its button steps through the
 // others, in the widget itself (iOS runs the press in the widget's runtime and keeps the props
 // it returns).
 describe('a day with several concerts', () => {
@@ -196,30 +196,31 @@ describe('a day with several concerts', () => {
       getTestDatabase().exec(`DELETE FROM setlists WHERE id = '${id}'`);
   });
 
-  // Mar 8, 2026 (day 7): Daft Punk on Mar 8, 2020, The Strokes on Mar 9, 2019, Radiohead (set-1).
+  // Mar 8, 2026 (day 7): Radiohead (set-1) on Mar 15, 2024, Daft Punk on Mar 8, 2020, The
+  // Strokes on Mar 9, 2019: the most recent first.
   const addTwoMatches = () => {
     addShow('w-daft-punk', 'artist-3', '08-03-2020');
     addShow('w-strokes', 'artist-2', '09-03-2019');
   };
 
-  it('shows the best and keeps the others, in the Dashboard order', async () => {
+  it('shows the most recent first and keeps the others, in the Dashboard order', async () => {
     addTwoMatches();
     const { props } = (await buildOnThisDayTimeline(from, t))[7];
     expect(props).toMatchObject({
-      artistName: 'Daft Punk',
+      artistName: 'Radiohead',
       position: '1 of 3',
       page: 0,
-      url: 'chronicles:///concert/w-daft-punk',
+      url: 'chronicles:///concert/set-1',
       nextLabel: 'Next show around this date',
     });
     expect(props.more.map((m) => [m.artistName, m.position, m.heading, m.url])).toEqual([
+      ['Daft Punk', '2 of 3', 'ON THIS DAY · 6 YEARS AGO', 'chronicles:///concert/w-daft-punk'],
       [
         'The Strokes',
-        '2 of 3',
+        '3 of 3',
         'AROUND THIS DATE · 7 YEARS AGO',
         'chronicles:///concert/w-strokes',
       ],
-      ['Radiohead', '3 of 3', 'AROUND THIS DATE · 2 YEARS AGO', 'chronicles:///concert/set-1'],
     ]);
   });
 
@@ -292,15 +293,15 @@ describe('a day with several concerts', () => {
     const day = (await buildOnThisDayTimeline(from, t))[7].props;
     const props = photo ? withPhoto(day) : day;
     const first = onThisDayLayout(props, environment(family as string));
-    expect(texts(first)).toEqual(expect.arrayContaining(['Daft Punk', '1 of 3']));
+    expect(texts(first)).toEqual(expect.arrayContaining(['Radiohead', '1 of 3']));
     expect(press(first)).toEqual({ page: 1 });
 
     const second = onThisDayLayout({ ...props, page: 1 }, environment(family as string));
-    expect(texts(second)).toEqual(expect.arrayContaining(['The Strokes', '2 of 3']));
-    expect(texts(second)).not.toContain('Daft Punk');
+    expect(texts(second)).toEqual(expect.arrayContaining(['Daft Punk', '2 of 3']));
+    expect(texts(second)).not.toContain('Radiohead');
     // A tap anywhere else opens the concert on show.
-    expect(JSON.stringify(second)).toContain('chronicles:///concert/w-strokes');
-    expect(JSON.stringify(second)).not.toContain('chronicles:///concert/w-daft-punk');
+    expect(JSON.stringify(second)).toContain('chronicles:///concert/w-daft-punk');
+    expect(JSON.stringify(second)).not.toContain('chronicles:///concert/set-1');
     if (photo) expect(JSON.stringify(second)).toContain('file:///widgets/b.jpg');
 
     const last = onThisDayLayout({ ...props, page: 2 }, environment(family as string));
@@ -338,7 +339,7 @@ describe('a day with several concerts', () => {
     addTwoMatches();
     const { props } = (await buildOnThisDayTimeline(from, t))[7];
     const tree = onThisDayLayout({ ...props, page: 9 }, environment('systemMedium'));
-    expect(texts(tree)).toEqual(expect.arrayContaining(['Radiohead', '3 of 3']));
+    expect(texts(tree)).toEqual(expect.arrayContaining(['The Strokes', '3 of 3']));
     expect(press(tree)).toEqual({ page: 0 });
   });
 
@@ -403,7 +404,7 @@ describe('a day with several concerts', () => {
         page: 1,
       };
       const tree = onThisDayLayout(older, environment('systemSmall'));
-      expect(texts(tree)).toEqual(expect.arrayContaining(['The Strokes', props.headingShort]));
+      expect(texts(tree)).toEqual(expect.arrayContaining(['Daft Punk', props.headingShort]));
     },
   );
 

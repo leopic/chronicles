@@ -39,7 +39,7 @@ const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(),
 
 /**
  * One widget entry per day from `from`'s midnight on: that day's "On this day" concerts, as the
- * Dashboard lists them, best first. The widget shows the first and steps to the others with
+ * Dashboard lists them, most recent first. The widget shows the first and steps to the others with
  * its button. A day without one names the next day in the timeline that has one.
  */
 export async function buildOnThisDayTimeline(
