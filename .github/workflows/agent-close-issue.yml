@@ -2,23 +2,57 @@ name: Close the agent's issue
 
 # GitHub does not close the issue named by "Fixes #N" when Roadie (the fixer App) merges its PR
 # (#270, #273). This closes it once the PR is merged: only for a branch agent/issue-N in this
-# repo, opened by Roadie. It checks out nothing and runs no code from the PR, so
-# pull_request_target is safe; it runs on `main`, which the `triage` environment needs.
+# repo, opened by Roadie. It runs on the merge's push to `main`, which the `triage` environment
+# needs (GitHub blocks pull_request_target in public repos by default). It checks out nothing
+# and runs no code from the PR.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
     branches: [main]
 
 permissions: {}
 
 jobs:
+  # Every push to main: which PR, if any, did this commit merge? Only a merged agent PR from
+  # this repo, by Roadie, gives a branch; anything else leaves the outputs empty and skips `close`.
+  find:
+    name: Find the agent's PR
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      head_ref: ${{ steps.pr.outputs.head_ref }}
+      pr: ${{ steps.pr.outputs.pr }}
+    steps:
+      - id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # GitHub links a merge commit to its PR a moment after the push: ask a few times.
+          for try in 1 2 3 4 5; do
+            pulls=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/pulls")
+            [ "$pulls" != "[]" ] && break
+            [ "$try" -lt 5 ] && sleep 5
+          done
+          found=$(jq -r --arg repo "$GITHUB_REPOSITORY" '
+            [.[] | select(.merged_at != null
+              and .head.repo.full_name == $repo
+              and .user.login == "chronicles-roadie[bot]"
+              and (.head.ref | test("^agent/issue-[0-9]+$")))][0]
+            | if . then "head_ref=\(.head.ref)\npr=\(.number)" else empty end' <<< "$pulls")
+          if [ -z "$found" ]; then
+            echo "::notice::$SHA merged no agent PR; no issue to close."
+          else
+            echo "$found" >> "$GITHUB_OUTPUT"
+          fi
+
   close:
     name: Close the issue
-    if: >-
-      github.event.pull_request.merged == true
-      && github.event.pull_request.head.repo.full_name == github.repository
-      && github.event.pull_request.user.login == 'chronicles-roadie[bot]'
-      && startsWith(github.event.pull_request.head.ref, 'agent/issue-')
+    needs: find
+    if: needs.find.outputs.head_ref != ''
     runs-on: ubuntu-latest
     timeout-minutes: 5
     # Soundcheck's key lives here, and only `main` can use it.
@@ -36,8 +70,8 @@ jobs:
       - name: Close the issue
         env:
           GH_TOKEN: ${{ steps.soundcheck.outputs.token }}
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          PR: ${{ github.event.pull_request.number }}
+          HEAD_REF: ${{ needs.find.outputs.head_ref }}
+          PR: ${{ needs.find.outputs.pr }}
         run: |
           set -euo pipefail
           if ! [[ "$HEAD_REF" =~ ^agent/issue-([0-9]+)$ ]]; then
