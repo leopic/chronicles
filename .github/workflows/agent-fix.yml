@@ -292,7 +292,9 @@ jobs:
                (`fix(scope): ...`). The rest is the body, in three sections with these headings:
                `### What happened?` (the cause), `### The fix`, and `### The proof` (the test
                that failed before and passes now, and the checks you ran). Do not write a
-               `Fixes #` line: a later step adds it.
+               `Fixes #` line: a later step adds it. Keep it short: a human reads it on a
+               phone. Each section is one to three sentences or bullets; name the file and the
+               cause, not every detail. Write each paragraph and bullet on one line, unwrapped.
 
             Do not commit, push or open a PR: a later step does that from your changes.
 

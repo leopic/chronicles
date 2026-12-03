@@ -65,8 +65,76 @@ it.each([
   'Fixes https://github.com/leopic/x/issues/1',
   'This closes #14.\r',
 ])('drops an agent line that would close an issue: %s', (line) => {
-  const { out } = body(`fix(x): title\nbefore\n${line}\nafter\n`);
-  expect(out).toContain('before\nafter');
+  const { out } = body(`fix(x): title\nbefore\n\n${line}\n\nafter\n`);
+  expect(out).toContain('before\n\n\nafter');
+  expect(closing(out)).toEqual(['fixes']);
+});
+
+// GitHub shows every line break; the agent wraps its text at 100 characters.
+it('joins a wrapped paragraph or list item into one line', () => {
+  const { out } = body(
+    [
+      'fix(x): title',
+      '### What happened?',
+      'The screen builds',
+      'the tile from the name.',
+      '',
+      '- `venueInitials` falls',
+      '  back to an empty name.',
+      '- Second item.',
+      '1. Numbered',
+      '   item.',
+      '> A quote',
+      '| a | b |',
+      '| - | - |',
+      '```',
+      'code line one',
+      '  code line two',
+      '```',
+      'After.',
+    ].join('\n'),
+  );
+  expect(out.split('\n### Details')[0]).toBe(
+    [
+      '### What happened?',
+      'The screen builds the tile from the name.',
+      '',
+      '- `venueInitials` falls back to an empty name.',
+      '- Second item.',
+      '1. Numbered item.',
+      '> A quote',
+      '| a | b |',
+      '| - | - |',
+      '```',
+      'code line one',
+      '  code line two',
+      '```',
+      'After.',
+      '',
+    ].join('\n'),
+  );
+});
+
+it('drops a paragraph whose closing keyword is wrapped across two lines', () => {
+  const { out } = body('fix(x): title\nKeep this.\n\nThis one\nfixes\n#12 for good.\n');
+  expect(out).toContain('Keep this.');
+  expect(out).not.toContain('for good');
+  expect(closing(out)).toEqual(['fixes']);
+});
+
+it('keeps rules, ~~~ fences and indented headings on their own lines', () => {
+  const text = ['A', '---', 'B', '===', '~~~', 'x', 'y', '~~~', 'C', '  ## H', 'D'].join('\n');
+  const { out } = body(`fix(x): title\n${text}\n`);
+  expect(out.split('\n### Details')[0]).toBe(`${text}\n`);
+});
+
+it.each([
+  ['in a list item', '- This one\n  fixes\n  #12 for good.'],
+  ['around a dropped line', 'This one fixes\nFixes #269\n#12 for good.'],
+])('drops a closing keyword wrapped %s', (_, text) => {
+  const { out } = body(`fix(x): title\nKeep this.\n\n${text}\n`);
+  expect(out).toContain('Keep this.');
+  expect(out).not.toContain('for good');
   expect(closing(out)).toEqual(['fixes']);
 });
 

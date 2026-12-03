@@ -29,8 +29,27 @@ CLOSING='(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?)[*_~]*:?[*_~]*[[:
 fingerprint=$({ tr -d '\r' <"$issue_body" 2>/dev/null || true; } |
   sed -nE 's/^\*\*Observe group:\*\* `([A-Za-z0-9_-]{8,128})`$/\1/p' | head -n 1)
 
+# GitHub shows each line break of a PR body, so a paragraph or list item wrapped at 100
+# characters (as the repo's Markdown is) reads broken. Joins each back into one line: a line
+# continues the one before unless it is blank, a heading, a rule, a list item, a quote, a table
+# row or in a code fence. The closing-keyword filter runs before (a line of its own is dropped
+# alone) and after (a keyword wrapped across two lines drops its paragraph).
+unwrap() {
+  awk '
+    function flush() { if (buf != "") print buf; buf = "" }
+    /^[[:space:]]*(```|~~~)/ { flush(); print; fence = !fence; next }
+    fence { print; next }
+    /^[[:space:]]*$/ { flush(); print; next }
+    /^[[:space:]]*(#+[[:space:]]|>|\|)/ { flush(); print; next }
+    /^[[:space:]]*#+[[:space:]]*$/ { flush(); print; next }
+    /^[[:space:]]*(---+|===+|\*\*\*+)[[:space:]]*$/ { flush(); print; next }
+    /^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]/ { flush(); buf = $0; next }
+    { line = $0; sub(/^[[:space:]]+/, "", line); buf = (buf == "") ? line : buf " " line }
+    END { flush() }'
+}
+
 text=$({ tail -n +2 "$pr_md" 2>/dev/null || true; } | tr -d '\r' | head -c 20000 |
-  { grep -viE "$CLOSING" || true; })
+  { grep -viE "$CLOSING" || true; } | unwrap | { grep -viE "$CLOSING" || true; })
 
 printf '%s\n' "$text"
 
