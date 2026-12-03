@@ -326,11 +326,12 @@ describe('the review round', () => {
   });
 
   // Its own key in its own main-only environment, so a leak there reaches nothing else.
-  it("reviews with its own key, not the fixer's", () => {
+  it("reviews with its own token, not the fixer's", () => {
     expect(review.environment).toBe('review');
-    expect(reviewer?.with?.anthropic_api_key).toBe('${{ secrets.REVIEW_ANTHROPIC_API_KEY }}');
+    expect(reviewer?.with?.claude_code_oauth_token).toBe('${{ secrets.REVIEW_OAUTH_TOKEN }}');
+    expect(reviewer?.with?.anthropic_api_key).toBeUndefined();
     expect(JSON.stringify(review)).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
-    expect(JSON.stringify(fix)).not.toContain('REVIEW_ANTHROPIC_API_KEY');
+    expect(JSON.stringify(fix)).not.toContain('REVIEW_OAUTH_TOKEN');
     expect(review.permissions).toEqual({ contents: 'read', issues: 'read' });
   });
 
@@ -345,7 +346,7 @@ describe('the review round', () => {
     expect(checkout?.with?.ref).toBe('${{ needs.publish.outputs.sha }}');
   });
 
-  // No shell: nothing from the PR runs next to the key.
+  // No shell: nothing from the PR runs next to the token.
   it('lets the reviewer only read files and write its review', () => {
     const args = String(reviewer?.with?.claude_args);
     expect(args.match(/--allowedTools "([^"]*)"/)?.[1]).toBe(
