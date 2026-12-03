@@ -34,9 +34,20 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       padding: Space.s24,
       backgroundColor: colors.background,
     },
-    title: { ...Type.title1, color: colors.textPrimary, marginBottom: Space.s8 },
+    title: {
+      ...Type.title1,
+      color: colors.textPrimary,
+      textAlign: 'center',
+      marginBottom: Space.s8,
+    },
     message: {
       ...Type.subheadline,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      marginBottom: Space.s8,
+    },
+    detail: {
+      ...Type.caption,
       color: colors.textSecondary,
       textAlign: 'center',
       marginBottom: Space.s24,
@@ -53,9 +64,11 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <SafeAreaView style={styles.container}>
       <Text style={styles.title}>
-        {t('errorBoundary.title', { defaultValue: 'Something went wrong' })}
+        {t('errorBoundary.title', { defaultValue: 'Ohhhhh, someone dropped the mic…' })}
       </Text>
-      <Text style={styles.message}>{error.message}</Text>
+      <Text style={styles.message}>{t('errorBoundary.message')}</Text>
+      {/* The raw error stays, small, for a screenshot sent with a bug report. */}
+      <Text style={styles.detail}>{error.message}</Text>
       <Pressable
         style={({ pressed }) => [styles.button, { opacity: pressed ? 0.7 : 1 }]}
         onPress={retry}

@@ -24,7 +24,10 @@ it('shows the error from a route and recovers on retry', async () => {
     index: Flaky,
   });
 
-  expect(await screen.findByText('Something went wrong')).toBeOnTheScreen();
+  expect(await screen.findByText('Ohhhhh, someone dropped the mic…')).toBeOnTheScreen();
+  expect(
+    screen.getByText('The error was sent to our cleaning crew to investigate. Sorry about that!'),
+  ).toBeOnTheScreen();
   expect(screen.getByText('Database is locked')).toBeOnTheScreen();
   // Render errors skip the global handler, so the boundary reports them to EAS Observe.
   expect(reportError).toHaveBeenCalledWith(
@@ -54,6 +57,6 @@ it('keeps the error screen when sending the error fails', async () => {
     },
   });
 
-  expect(await screen.findByText('Something went wrong')).toBeOnTheScreen();
+  expect(await screen.findByText('Ohhhhh, someone dropped the mic…')).toBeOnTheScreen();
   await waitFor(() => expect(warn).toHaveBeenCalledWith('Observe dispatch failed:', offline));
 });
