@@ -6,9 +6,10 @@ jest.mock('expo-file-system', () => {
   class File {
     uri: string;
     name: string;
-    constructor(dir: string, name: string) {
+    // new File(dir, name), or new File(uri) for a saved photo.
+    constructor(dir: string, name = '') {
       this.uri = `${dir}${name}`;
-      this.name = name;
+      this.name = name || dir.slice(dir.lastIndexOf('/') + 1);
     }
     get exists() {
       return mockFiles.get(this.uri) ?? false;
@@ -39,6 +40,7 @@ jest.mock('expo-file-system', () => {
   }
   return { File, Directory };
 });
+jest.mock('expo-observe', () => ({ Observe: { logEvent: jest.fn() } }));
 jest.mock('expo-widgets', () => ({ widgetsDirectory: 'file:///group/ExpoWidgets/' }));
 jest.mock('@/services/artistImageService', () => ({
   getArtistImageUri: jest.fn(async (mbid: string) =>
@@ -61,12 +63,14 @@ jest.mock('@/database/operations', () => ({
 }));
 
 import { File } from 'expo-file-system';
-import { pruneWidgetPhotos, widgetArtistArt } from '@/widgets/widgetArt';
+import { Observe } from 'expo-observe';
+import { pruneWidgetPhotos, reportWidgetPhotos, widgetArtistArt } from '@/widgets/widgetArt';
 
 beforeEach(() => {
   mockFiles.clear();
   mockDownloads.length = 0;
   mockDeleted.length = 0;
+  jest.mocked(Observe.logEvent).mockClear();
 });
 
 it('saves the photo where the widget reads it, at the widget size, once', async () => {
@@ -82,20 +86,37 @@ it('saves the photo where the widget reads it, at the widget size, once', async 
 });
 
 it('gives no photo for an artist without one, or when the download fails', async () => {
-  expect(await widgetArtistArt('no-photo')).toEqual({ photo: '', color: '' });
+  expect(await widgetArtistArt('no-photo')).toEqual({
+    photo: '',
+    color: '',
+    problem: 'none: no photo found',
+  });
   (File.downloadFileAsync as jest.Mock).mockRejectedValueOnce(new Error('offline'));
-  expect(await widgetArtistArt('abc')).toEqual({ photo: '', color: '' });
+  expect(await widgetArtistArt('abc')).toEqual({
+    photo: '',
+    color: '',
+    problem: 'download: offline',
+  });
 });
 
 it('gives no photo for a placeholder, and tries again next time', async () => {
-  expect(await widgetArtistArt('blank')).toEqual({ photo: '', color: '#cc3300' });
+  expect(await widgetArtistArt('blank')).toEqual({
+    photo: '',
+    color: '#cc3300',
+    problem:
+      'placeholder: https://cdn-images.dzcdn.net/images/artist/blank/250x250-000000-80-0-0.jpg',
+  });
   expect(mockDeleted).toHaveLength(1);
   await widgetArtistArt('blank');
   expect(mockDownloads).toHaveLength(2);
 });
 
 it("deletes a file it can't read, so the next update downloads it again", async () => {
-  expect(await widgetArtistArt('broken')).toEqual({ photo: '', color: '#cc3300' });
+  expect(await widgetArtistArt('broken')).toEqual({
+    photo: '',
+    color: '#cc3300',
+    problem: 'unreadable: not a JPEG',
+  });
   expect(mockDeleted).toHaveLength(1);
   await widgetArtistArt('broken');
   expect(mockDownloads).toHaveLength(2);
@@ -132,5 +153,42 @@ describe('pruning', () => {
     );
     expect(mockDeleted).not.toContain(`${dir}artist-${b}-1.jpg`);
     expect(mockDeleted).not.toContain(`${dir}artist-${c}-1.jpg`);
+  });
+});
+
+describe('the report to Observe', () => {
+  it('says which artists got no photo, and why', async () => {
+    (File.downloadFileAsync as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+    const art = new Map([
+      ['abc', await widgetArtistArt('abc')],
+      ['def', await widgetArtistArt('def')],
+      ['blank', await widgetArtistArt('blank')],
+    ]);
+    reportWidgetPhotos(art);
+    expect(Observe.logEvent).toHaveBeenCalledWith('widget.photos', {
+      body: [
+        'abc download: offline',
+        'blank placeholder: https://cdn-images.dzcdn.net/images/artist/blank/250x250-000000-80-0-0.jpg',
+      ].join('\n'),
+      attributes: { artists: 3, missing: 2 },
+    });
+  });
+
+  it('counts a saved photo that is gone again as missing', async () => {
+    const art = await widgetArtistArt('abc');
+    mockFiles.delete(art.photo);
+    reportWidgetPhotos(new Map([['abc', art]]));
+    expect(jest.mocked(Observe.logEvent).mock.calls[0][1]?.body).toBe(
+      `abc gone: ${art.photo.split('/').pop()}`,
+    );
+  });
+
+  // Then a photo that doesn't show is the widget's own problem, not a missing file.
+  it('says so when every artist has its photo', async () => {
+    reportWidgetPhotos(new Map([['abc', await widgetArtistArt('abc')]]));
+    expect(Observe.logEvent).toHaveBeenCalledWith('widget.photos', {
+      body: '',
+      attributes: { artists: 1, missing: 0 },
+    });
   });
 });
