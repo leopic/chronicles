@@ -103,7 +103,11 @@ export function pruneWidgetPhotos(photos: Map<string, string>) {
       // artist-<mbid>-<hash>.jpg; the hash (base 36) has no dash.
       const mbid = item.name.slice('artist-'.length, item.name.lastIndexOf('-'));
       const current = photos.get(mbid);
-      if (current === undefined || (current !== '' && current !== item.uri)) item.delete();
+      // By file name, not URI: on a device, a file saved this update can be file:///private/var/…
+      // while the listing says file:///var/… for the same file (iOS drops /private only for a
+      // path that exists). Comparing URIs deleted every new photo right after its download.
+      const currentName = current?.slice(current.lastIndexOf('/') + 1);
+      if (current === undefined || (current !== '' && currentName !== item.name)) item.delete();
     }
   } catch {
     // An old photo left behind is harmless.

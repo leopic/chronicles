@@ -143,6 +143,19 @@ describe('pruning', () => {
     );
   });
 
+  // On a device, a photo saved this update can be file:///private/var/… while the listing says
+  // file:///var/…: the same file.
+  it('keeps the photo it shows when its URI is written another way', () => {
+    pruneWidgetPhotos(
+      new Map([
+        [a, `file:///private/group/ExpoWidgets/artist-${a}-new.jpg`],
+        [b, `${dir}artist-${b}-1.jpg`],
+        [c, `${dir}artist-${c}-1.jpg`],
+      ]),
+    );
+    expect(mockDeleted).toEqual([`${dir}artist-${a}-old.jpg`]);
+  });
+
   // A failed download or lookup this time: the widget keeps the photo it has.
   it('keeps the photo of an artist whose download failed', () => {
     pruneWidgetPhotos(
