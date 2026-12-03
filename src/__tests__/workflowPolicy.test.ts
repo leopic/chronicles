@@ -72,6 +72,20 @@ it('runs the agent with a read-only token, no id-token, and the main-only enviro
   expect(fix.environment).toBe('agent');
 });
 
+// The sudo check runs right after sudo itself: bash's remembered path would find it.
+it('forgets remembered paths before it checks that sudo is gone', () => {
+  const run = fix.steps.find((s) => s.name === 'Lock settings and remove root access')?.run ?? '';
+  const lines = run.split('\n').map((l) => l.trim());
+  const check = lines.indexOf('if command -v sudo >/dev/null; then');
+  expect(check).toBeGreaterThan(-1);
+  expect(
+    lines.slice(
+      lines.findIndex((l) => l.includes('mv /usr/bin/sudo')),
+      check,
+    ),
+  ).toContain('hash -r');
+});
+
 // The lock step that removes sudo is proven on one image; ubuntu-latest can move under it.
 it('runs the agent on the image its lock step is proven on', () => {
   expect(fix['runs-on']).toBe('ubuntu-24.04');
