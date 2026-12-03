@@ -129,7 +129,8 @@ export default {
 
   // Error boundary
   errorBoundary: {
-    title: 'Something went wrong',
+    title: 'Ohhhhh, someone dropped the mic…',
+    message: 'The error was sent to our cleaning crew to investigate. Sorry about that!',
     retry: 'Try Again',
   },
 
