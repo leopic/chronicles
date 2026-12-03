@@ -26,6 +26,7 @@ type Step = {
 };
 type Job = {
   if?: string;
+  'runs-on'?: string;
   env?: Record<string, unknown>;
   permissions?: Record<string, string>;
   environment?: string;
@@ -69,6 +70,11 @@ it('gives the workflow no default permissions', () => {
 it('runs the agent with a read-only token, no id-token, and the main-only environment', () => {
   expect(fix.permissions).toEqual({ contents: 'read', issues: 'read', 'pull-requests': 'read' });
   expect(fix.environment).toBe('agent');
+});
+
+// The lock step that removes sudo is proven on one image; ubuntu-latest can move under it.
+it('runs the agent on the image its lock step is proven on', () => {
+  expect(fix['runs-on']).toBe('ubuntu-24.04');
 });
 
 it('starts on a label only when Leo adds it', () => {
