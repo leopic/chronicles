@@ -388,9 +388,10 @@ jobs:
     # Soundcheck reads, labels and comments on the issue.
     environment: agent-publish
     permissions: {}
-    # The PR, for the review; empty when nothing was published.
+    # The PR and the commit pushed to it, for the review; empty when nothing was published.
     outputs:
       pr: ${{ steps.publish.outputs.pr }}
+      sha: ${{ steps.publish.outputs.sha }}
     env:
       ISSUE: ${{ inputs.issue_number || github.event.issue.number }}
       BRANCH: agent/issue-${{ inputs.issue_number || github.event.issue.number }}
@@ -501,6 +502,7 @@ jobs:
               > "$RUNNER_TEMP/round2.md"
             gh issue comment "$pr" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/round2.md"
             echo "pr=$pr" >> "$GITHUB_OUTPUT"
+            echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           if [ -z "$pr" ]; then
@@ -516,13 +518,14 @@ jobs:
           gh issue edit "$ISSUE" -R "$GITHUB_REPOSITORY" --add-label agent:pr-open
           gh issue comment "$ISSUE" -R "$GITHUB_REPOSITORY" --body "🎸 The Roadie patched it up in #$pr. A second pair of ears reviews it next, then it waits for the human's final check before showtime."
           echo "pr=$pr" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   # A second model tries to break the fix. It reads the PR's code and diff and runs nothing:
   # no shell, only file reads and its own review file. Its key is its own, in its own main-only
   # environment, from a workspace with a spend limit: a leak there reaches nothing else.
   review:
     needs: publish
-    if: needs.publish.outputs.pr != ''
+    if: needs.publish.outputs.pr != '' && needs.publish.outputs.sha != ''
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: review
@@ -536,7 +539,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          ref: agent/issue-${{ inputs.issue_number || github.event.issue.number }}
+          # The commit publish pushed, not the branch: what is reviewed is what was published.
+          ref: ${{ needs.publish.outputs.sha }}
           fetch-depth: 0
 
       # What the reviewer reads, as files: the issue, the fix against main (no diff drivers, so

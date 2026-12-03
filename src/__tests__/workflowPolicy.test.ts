@@ -334,6 +334,17 @@ describe('the review round', () => {
     expect(review.permissions).toEqual({ contents: 'read', issues: 'read' });
   });
 
+  // A branch can move between the push and the review; the commit can't.
+  it('reviews the commit publish pushed', () => {
+    const publish = workflow.jobs.publish as Job & { outputs?: Record<string, string> };
+    expect(publish.outputs?.sha).toBe('${{ steps.publish.outputs.sha }}');
+    const run = publish.steps.find((s) => s.id === 'publish')?.run ?? '';
+    expect(run.match(/echo "sha=\$\(git rev-parse HEAD\)" >> "\$GITHUB_OUTPUT"/g)).toHaveLength(2);
+    expect(review.if).toBe("needs.publish.outputs.pr != '' && needs.publish.outputs.sha != ''");
+    const checkout = review.steps.find((s) => s.uses?.startsWith('actions/checkout@'));
+    expect(checkout?.with?.ref).toBe('${{ needs.publish.outputs.sha }}');
+  });
+
   // No shell: nothing from the PR runs next to the key.
   it('lets the reviewer only read files and write its review', () => {
     const args = String(reviewer?.with?.claude_args);
