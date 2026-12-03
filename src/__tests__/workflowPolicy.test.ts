@@ -464,31 +464,113 @@ it.each([
 });
 
 // GitHub leaves the issue open when the App merges an agent PR, so this workflow closes it.
-// It runs no PR code; the branch name is the only input, and only a number passes.
+// It runs no PR code; the branch name, from GitHub's own PR record, is the only input, and only a
+// number passes.
 describe('agent-close-issue.yml', () => {
   const closeWorkflow = read('agent-close-issue.yml');
   const close = closeWorkflow.jobs.close;
+  const find = closeWorkflow.jobs.find;
+  const findStep = find.steps[0];
   const step = close.steps.find((s) => s.run) as Step;
 
-  it('runs on merged agent PRs from this repo by the App, with only issue writes', () => {
-    // pull_request_target runs on main, which the triage environment needs; safe only because
-    // the job checks out and runs nothing from the PR (next test).
-    expect(closeWorkflow.on).toEqual({
-      pull_request_target: { types: ['closed'], branches: ['main'] },
-    });
+  it('runs on pushes to main and closes only for the agent PR found, with only issue writes', () => {
+    // A push to main runs on main, which the triage environment needs. GitHub blocks
+    // pull_request_target in public repos by default (a startup failure on every PR).
+    expect(closeWorkflow.on).toEqual({ push: { branches: ['main'] } });
     expect(closeWorkflow.permissions).toEqual({});
+    expect(find.permissions).toEqual({ contents: 'read', 'pull-requests': 'read' });
+    expect(find.environment).toBeUndefined();
+    expect(close.needs).toBe('find');
+    expect(close.if).toBe("needs.find.outputs.head_ref != ''");
     expect(close.permissions).toEqual({});
     expect(close.environment).toBe('triage');
     expectSoundcheck(close);
-    // Exact, so a flipped `&&` or a negated clause fails here.
-    expect((close.if ?? '').replace(/\s+/g, ' ').trim()).toBe(
-      [
-        'github.event.pull_request.merged == true',
-        'github.event.pull_request.head.repo.full_name == github.repository',
-        "github.event.pull_request.user.login == 'chronicles-roadie[bot]'",
-        "startsWith(github.event.pull_request.head.ref, 'agent/issue-')",
-      ].join(' && '),
+    expect(close.steps.find((s) => s.run)?.env).toMatchObject({
+      HEAD_REF: '${{ needs.find.outputs.head_ref }}',
+      PR: '${{ needs.find.outputs.pr }}',
+    });
+  });
+
+  // Runs the find step with a fake gh that prints the commit's PRs (one list per call, the last
+  // one again after that) and a sleep that doesn't wait; returns what it wrote to GITHUB_OUTPUT
+  // and how many times it asked.
+  function findPr(...answers: unknown[][]) {
+    const dir = mkdtempSync(join(tmpdir(), 'find-pr-'));
+    const output = join(dir, 'output');
+    const calls = join(dir, 'calls');
+    writeFileSync(output, '');
+    writeFileSync(calls, '');
+    answers.forEach((pulls, i) =>
+      writeFileSync(join(dir, `pulls-${i}.json`), JSON.stringify(pulls)),
     );
+    // Only the commit's PRs: any other call fails.
+    writeFileSync(
+      join(dir, 'gh'),
+      `#!/usr/bin/env bash
+[ "$*" = "api repos/leopic/my-setlisfm/commits/abc123/pulls" ] || exit 1
+n=$(wc -l < "${calls}"); echo >> "${calls}"
+i=$(( n < ${answers.length - 1} ? n : ${answers.length - 1} ))
+cat "${dir}/pulls-$i.json"
+`,
+      { mode: 0o755 },
+    );
+    writeFileSync(join(dir, 'sleep'), '#!/usr/bin/env bash\n', { mode: 0o755 });
+    const result = spawnSync('bash', ['-c', findStep.run ?? ''], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        SHA: 'abc123',
+        GITHUB_REPOSITORY: 'leopic/my-setlisfm',
+        GITHUB_OUTPUT: output,
+      },
+    });
+    const written = readFileSync(output, 'utf8');
+    const asked = readFileSync(calls, 'utf8').length;
+    rmSync(dir, { recursive: true, force: true });
+    expect(result.status).toBe(0);
+    return { written, asked };
+  }
+
+  const agentPr = {
+    number: 278,
+    merged_at: '2026-12-02T21:41:00Z',
+    user: { login: 'chronicles-roadie[bot]' },
+    head: { ref: 'agent/issue-277', repo: { full_name: 'leopic/my-setlisfm' } },
+  };
+
+  it("finds Roadie's merged agent PR for the commit", () => {
+    expect(findPr([agentPr])).toEqual({ written: 'head_ref=agent/issue-277\npr=278\n', asked: 1 });
+  });
+
+  it('asks again while GitHub has not linked the commit to its PR yet', () => {
+    expect(findPr([], [], [agentPr])).toEqual({
+      written: 'head_ref=agent/issue-277\npr=278\n',
+      asked: 3,
+    });
+  });
+
+  it("picks Roadie's PR when the commit is in a human PR too", () => {
+    const human = { ...agentPr, number: 280, user: { login: 'leopic' } };
+    expect(findPr([human, agentPr]).written).toBe('head_ref=agent/issue-277\npr=278\n');
+  });
+
+  it.each([
+    ['no PR (a direct push)', []],
+    ['a PR by someone else', [{ ...agentPr, user: { login: 'leopic' } }]],
+    ['a PR from a fork', [{ ...agentPr, head: { ...agentPr.head, repo: { full_name: 'x/y' } } }]],
+    ['a PR that is not merged', [{ ...agentPr, merged_at: null }]],
+    ['another branch', [{ ...agentPr, head: { ...agentPr.head, ref: 'fix/widget' } }]],
+    [
+      'a branch that only starts like one',
+      [{ ...agentPr, head: { ...agentPr.head, ref: 'agent/issue-1x' } }],
+    ],
+  ])('finds nothing for %s, so the close job is skipped', (_, pulls) => {
+    expect(findPr(pulls).written).toBe('');
+  });
+
+  it('gives up after five tries when no PR shows up', () => {
+    expect(findPr([])).toEqual({ written: '', asked: 5 });
   });
 
   it('checks out nothing and keeps expressions out of the script', () => {
