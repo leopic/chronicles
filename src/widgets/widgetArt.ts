@@ -3,7 +3,7 @@ import { Observe } from 'expo-observe';
 import { widgetsDirectory } from 'expo-widgets';
 import { dbOperations } from '@/database/operations';
 import { storeArtistPhotoColor } from '@/services/artistColorService';
-import { getArtistImageUri } from '@/services/artistImageService';
+import { forgetArtistImageUri, getArtistImageUri } from '@/services/artistImageService';
 import { deezerPhotoUrl } from '@/utils/deezerPhoto';
 import { isPlaceholderPhoto } from '@/utils/photoColor';
 
@@ -30,7 +30,11 @@ function photoFileName(mbid: string, imageUrl: string) {
  * The artist's photo, saved where the widget can read it (the widget runtime can't download),
  * and its color. Best effort: no photo, a placeholder, no network or no color give empty strings.
  */
-export async function widgetArtistArt(mbid: string): Promise<WidgetArtistArt> {
+export function widgetArtistArt(mbid: string): Promise<WidgetArtistArt> {
+  return artistArt(mbid, true);
+}
+
+async function artistArt(mbid: string, searchAgain: boolean): Promise<WidgetArtistArt> {
   // The step that failed, for the report: the photo is best effort, so a failure is silent here.
   let step = 'lookup';
   try {
@@ -51,15 +55,26 @@ export async function widgetArtistArt(mbid: string): Promise<WidgetArtistArt> {
       // that can't be read goes too, or it would "exist" from then on.
       step = 'check';
       let keep = false;
+      let placeholder = false;
       let problem = `placeholder: ${imageUrl}`;
       try {
-        keep = !isPlaceholderPhoto(new Uint8Array(await file.arrayBuffer()));
+        placeholder = isPlaceholderPhoto(new Uint8Array(await file.arrayBuffer()));
+        keep = !placeholder;
       } catch (error) {
         // Not a readable JPEG: deleted below.
         problem = `unreadable: ${message(error)}`;
       }
       if (!keep) {
         file.delete();
+        // A grey image: the link may be dead (Deezer removed the photo). Forget it and search
+        // Deezer again, once. When the photo was fine and Deezer only sent grey this once, the
+        // search finds the same link.
+        if (searchAgain && placeholder) {
+          await forgetArtistImageUri(mbid).catch(() => {});
+          const retried = await artistArt(mbid, false);
+          // The report says it was a retry: a dead link, or Deezer's grey image this once.
+          return retried.problem ? { ...retried, problem: `retried, ${retried.problem}` } : retried;
+        }
         return { photo: '', color, problem };
       }
     }

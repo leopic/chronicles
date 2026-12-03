@@ -44,6 +44,17 @@ it('forgets the color when the artist gets a new photo', async () => {
   expect(colorOf('a')).toBeNull();
 });
 
+it("forgets one artist's photo and color, so the next lookup searches again", async () => {
+  getTestDatabase().exec(`INSERT OR REPLACE INTO artists (mbid, name, imageUrl, imageColor)
+    VALUES ('b', 'Other', '${PHOTO}', '#c83232')`);
+  await dbOperations.clearArtistImageUrl('a');
+
+  expect((await dbOperations.getArtistByMbid('a'))?.imageUrl).toBeNull();
+  expect(colorOf('a')).toBeNull();
+  // Only that artist.
+  expect(colorOf('b')).toBe('#c83232');
+});
+
 it('forgets every color when the photos are cleared', async () => {
   await dbOperations.clearAllArtistImages();
 

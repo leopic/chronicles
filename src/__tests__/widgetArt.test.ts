@@ -1,6 +1,7 @@
 const mockFiles = new Map<string, boolean>(); // uri → exists
 const mockDownloads: string[] = [];
 const mockDeleted: string[] = [];
+const mockSources = new Map<string, string>(); // uri → the URL it was downloaded from
 
 jest.mock('expo-file-system', () => {
   class File {
@@ -18,12 +19,14 @@ jest.mock('expo-file-system', () => {
       mockDeleted.push(this.uri);
       mockFiles.delete(this.uri);
     }
+    // The placeholder check below reads this: the URL it came from.
     async arrayBuffer() {
-      return new TextEncoder().encode(this.uri).buffer;
+      return new TextEncoder().encode(mockSources.get(this.uri) ?? this.uri).buffer;
     }
     static downloadFileAsync = jest.fn(async (url: string, file: File) => {
       mockDownloads.push(url);
       mockFiles.set(file.uri, true);
+      mockSources.set(file.uri, url);
       return file;
     });
   }
@@ -48,8 +51,9 @@ jest.mock('@/services/artistImageService', () => ({
       ? null
       : `https://cdn-images.dzcdn.net/images/artist/${mbid}/250x250-000000-80-0-0.jpg`,
   ),
+  forgetArtistImageUri: jest.fn(async () => {}),
 }));
-// The placeholder check reads the file's bytes: here, its URI.
+// The placeholder check reads the file's bytes: here, the URL it came from.
 jest.mock('@/utils/photoColor', () => ({
   isPlaceholderPhoto: (bytes: Uint8Array) => {
     const uri = new TextDecoder().decode(bytes);
@@ -63,6 +67,7 @@ jest.mock('@/database/operations', () => ({
 }));
 
 import { File } from 'expo-file-system';
+import { forgetArtistImageUri, getArtistImageUri } from '@/services/artistImageService';
 import { Observe } from 'expo-observe';
 import { pruneWidgetPhotos, reportWidgetPhotos, widgetArtistArt } from '@/widgets/widgetArt';
 
@@ -70,7 +75,9 @@ beforeEach(() => {
   mockFiles.clear();
   mockDownloads.length = 0;
   mockDeleted.length = 0;
+  mockSources.clear();
   jest.mocked(Observe.logEvent).mockClear();
+  jest.mocked(forgetArtistImageUri).mockClear();
 });
 
 it('saves the photo where the widget reads it, at the widget size, once', async () => {
@@ -100,15 +107,32 @@ it('gives no photo for an artist without one, or when the download fails', async
 });
 
 it('gives no photo for a placeholder, and tries again next time', async () => {
+  // Each call: the saved link, then the search again, both grey.
   expect(await widgetArtistArt('blank')).toEqual({
     photo: '',
     color: '#cc3300',
     problem:
-      'placeholder: https://cdn-images.dzcdn.net/images/artist/blank/250x250-000000-80-0-0.jpg',
+      'retried, placeholder: https://cdn-images.dzcdn.net/images/artist/blank/250x250-000000-80-0-0.jpg',
   });
-  expect(mockDeleted).toHaveLength(1);
+  expect(mockDeleted).toHaveLength(2);
   await widgetArtistArt('blank');
-  expect(mockDownloads).toHaveLength(2);
+  expect(mockDownloads).toHaveLength(4);
+});
+
+// Deezer removed the photo: the saved link now gives the grey image, a new search the new photo.
+it('forgets a dead photo link and saves the photo a new search finds', async () => {
+  jest
+    .mocked(getArtistImageUri)
+    .mockResolvedValueOnce(
+      'https://cdn-images.dzcdn.net/images/artist/blank/250x250-000000-80-0-0.jpg',
+    );
+  const art = await widgetArtistArt('abc');
+  expect(forgetArtistImageUri).toHaveBeenCalledWith('abc');
+  expect(art.photo).toMatch(/^file:\/\/\/group\/ExpoWidgets\/artist-abc-\w+\.jpg$/);
+  expect(mockDownloads).toEqual([
+    'https://cdn-images.dzcdn.net/images/artist/blank/500x500-000000-80-0-0.jpg',
+    'https://cdn-images.dzcdn.net/images/artist/abc/500x500-000000-80-0-0.jpg',
+  ]);
 });
 
 it("deletes a file it can't read, so the next update downloads it again", async () => {
@@ -117,6 +141,8 @@ it("deletes a file it can't read, so the next update downloads it again", async 
     color: '#cc3300',
     problem: 'unreadable: not a JPEG',
   });
+  // Not a grey image: the link stays.
+  expect(forgetArtistImageUri).not.toHaveBeenCalled();
   expect(mockDeleted).toHaveLength(1);
   await widgetArtistArt('broken');
   expect(mockDownloads).toHaveLength(2);
@@ -181,7 +207,7 @@ describe('the report to Observe', () => {
     expect(Observe.logEvent).toHaveBeenCalledWith('widget.photos', {
       body: [
         'abc download: offline',
-        'blank placeholder: https://cdn-images.dzcdn.net/images/artist/blank/250x250-000000-80-0-0.jpg',
+        'blank retried, placeholder: https://cdn-images.dzcdn.net/images/artist/blank/250x250-000000-80-0-0.jpg',
       ].join('\n'),
       attributes: { artists: 3, missing: 2 },
     });
