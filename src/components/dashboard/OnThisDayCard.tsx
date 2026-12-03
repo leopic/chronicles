@@ -10,6 +10,7 @@ import { Space } from '@/utils/spacing';
 import { Corner } from '@/utils/radius';
 import { useArtistTint } from '@/utils/useArtistTint';
 import { Chevron } from '@/components/ui';
+import { aroundThisDate } from '@/utils/aroundThisDate';
 
 type Props = {
   onThisDay: OnThisDayMatch;
@@ -73,7 +74,11 @@ export default function OnThisDayCard({ onThisDay, position, style }: Props) {
       onPress={() => openConcert(onThisDay.setlistId)}
       accessibilityRole="button"
       accessibilityLabel={[
-        t('dashboard.onThisDayLabel', { count: onThisDay.yearsAgo, artist: onThisDay.artistName }),
+        t('dashboard.onThisDayLabel', {
+          count: onThisDay.yearsAgo,
+          artist: onThisDay.artistName,
+          context: aroundThisDate(onThisDay),
+        }),
         position && t('dashboard.onThisDayPosition', position),
       ]
         .filter(Boolean)
@@ -81,7 +86,10 @@ export default function OnThisDayCard({ onThisDay, position, style }: Props) {
       accessibilityHint={t('dashboard.opensConcertDetails')}
     >
       <Text style={styles.onThisDayLabel}>
-        {t('dashboard.onThisDay', { count: onThisDay.yearsAgo })}
+        {t('dashboard.onThisDay', {
+          count: onThisDay.yearsAgo,
+          context: aroundThisDate(onThisDay),
+        })}
       </Text>
       <View style={styles.onThisDayRow}>
         {onThisDay.artistMbid && (

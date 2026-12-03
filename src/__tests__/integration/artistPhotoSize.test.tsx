@@ -58,6 +58,7 @@ describe('artist photo sizes', () => {
           eventDate: '2025-05-10',
           venueName: 'Madison Square Garden',
           yearsAgo: 1,
+          exactDay: true,
           artistMbid: 'artist-2',
           artistImageUrl: '',
           venueId: null,

@@ -9,6 +9,7 @@ import type { OnThisDayConcert } from './types';
 import { useOpenConcert } from './useOpenConcert';
 import { Space } from '@/utils/spacing';
 import { Corner } from '@/utils/radius';
+import { aroundThisDate } from '@/utils/aroundThisDate';
 
 type Props = {
   concert: NonNullable<OnThisDayConcert>;
@@ -68,6 +69,7 @@ export default function CompactOnThisDayCard({ concert, variant }: Props) {
       accessibilityLabel={t(isAlso ? 'dashboard.alsoOnThisDayLabel' : 'dashboard.onThisDayLabel', {
         count: concert.yearsAgo,
         artist: concert.artistName,
+        context: aroundThisDate(concert),
       })}
     >
       {concert.artistMbid && (
@@ -81,8 +83,11 @@ export default function CompactOnThisDayCard({ concert, variant }: Props) {
       <View>
         <Text style={styles.label}>
           {isAlso
-            ? t('dashboard.alsoOnThisDay')
-            : t('dashboard.onThisDayShort', { count: concert.yearsAgo })}
+            ? t('dashboard.alsoOnThisDay', { context: aroundThisDate(concert) })
+            : t('dashboard.onThisDayShort', {
+                count: concert.yearsAgo,
+                context: aroundThisDate(concert),
+              })}
         </Text>
         <Text style={styles.name}>{concert.artistName}</Text>
         {isAlso ? (

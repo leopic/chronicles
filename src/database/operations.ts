@@ -906,6 +906,9 @@ export class DatabaseOperations {
       eventDate: string;
       venueName: string;
       yearsAgo: number;
+      // On today's date (after Feb 29 → Feb 28), not just near it: "On this day", not "Around
+      // this date".
+      exactDay: boolean;
       artistMbid: string | null;
       artistImageUrl: string | null;
       venueId: string | null;
@@ -965,6 +968,7 @@ export class DatabaseOperations {
         // Counted from the anniversary, not the concert: a Jan 2 concert seen on Dec 28 is
         // nearly a year further back than its year says.
         yearsAgo: currentYear - (result.anniversaryYear ?? currentYear),
+        exactDay: result.dayDiff === 0,
         artistMbid: result.artistMbid ?? null,
         artistImageUrl: result.artistImageUrl ?? null,
         venueId: result.venueId ?? null,
@@ -980,6 +984,7 @@ export class DatabaseOperations {
     eventDate: string;
     venueName: string;
     yearsAgo: number;
+    exactDay: boolean;
     artistMbid: string | null;
     artistImageUrl: string | null;
     venueId: string | null;
@@ -1022,6 +1027,7 @@ export class DatabaseOperations {
       eventDate: result.eventDate,
       venueName: result.venueName,
       yearsAgo: currentYear - eventYear,
+      exactDay: result.dayDiff === 0,
       artistMbid: result.artistMbid ?? null,
       artistImageUrl: result.artistImageUrl ?? null,
       venueId: result.venueId ?? null,

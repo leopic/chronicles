@@ -5,6 +5,7 @@ import { dbOperations } from '@/database/operations';
 import { artistTint } from '@/utils/artistTint';
 import { chronicleDark, chronicleLight } from '@/utils/colors';
 import { formatDate } from '@/utils/date';
+import { aroundThisDate } from '@/utils/aroundThisDate';
 import OnThisDayWidget, {
   type OnThisDayWidgetProps,
   type WidgetMatch,
@@ -83,7 +84,11 @@ export async function buildOnThisDayTimeline(
       color: '',
     };
     return {
-      heading: t('dashboard.onThisDay', { count: concert.yearsAgo }),
+      heading: t('dashboard.onThisDay', {
+        count: concert.yearsAgo,
+        context: aroundThisDate(concert),
+      }),
+      headingShort: t('dashboard.widgetHeading', { context: aroundThisDate(concert) }),
       yearsAgo: t('dashboard.yearsAgo', { count: concert.yearsAgo }),
       // The joins can come back empty; a null can't reach the widget.
       artistName: concert.artistName ?? '',
@@ -109,7 +114,6 @@ export async function buildOnThisDayTimeline(
         date,
         props: {
           ...first,
-          headingShort: t('dashboard.widgetHeading'),
           emptyTitle: t('dashboard.widgetEmpty'),
           nextLine: '',
           more: rest,
@@ -123,8 +127,9 @@ export async function buildOnThisDayTimeline(
     return {
       date,
       props: {
-        heading: t('dashboard.widgetHeading'),
-        headingShort: t('dashboard.widgetHeading'),
+        // No show within a week of the date.
+        heading: t('dashboard.widgetHeading', { context: 'around' }),
+        headingShort: t('dashboard.widgetHeading', { context: 'around' }),
         yearsAgo: '',
         artistName: '',
         venue: '',
