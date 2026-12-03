@@ -194,7 +194,7 @@ it('says "around this date" for a show a few days off', async () => {
 });
 
 it('says "around this date" in the iPad top bar too', async () => {
-  // A day after Radiohead's date: the best match is a day off.
+  // A day after Radiohead's date: the only match, a day off.
   jest.setSystemTime(new Date(2026, 2, 16));
   mockIsTablet = true;
   await launchApp();

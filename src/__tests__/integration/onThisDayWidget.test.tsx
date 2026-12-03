@@ -178,7 +178,7 @@ describe('the app', () => {
   });
 });
 
-// Several concerts around one day: the widget shows the best and its button steps through the
+// Several concerts around one day: the widget shows the most recent and its button steps through the
 // others, in the widget itself (iOS runs the press in the widget's runtime and keeps the props
 // it returns).
 describe('a day with several concerts', () => {
