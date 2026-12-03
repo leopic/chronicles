@@ -441,7 +441,7 @@ describe('the review round', () => {
     rmSync(dir, { recursive: true, force: true });
     expect(result.status).toBe(0);
     return {
-      calls: calls.map((c) => c.slice(0, 2).join(' ') + ' ' + c.slice(4).join(' ')),
+      calls: calls.map((c) => c.join(' ').replace(dir, '$RUNNER_TEMP')),
       out,
       body,
     };
@@ -452,8 +452,11 @@ describe('the review round', () => {
     expect(body).toMatch(/^<!-- agent-review -->\n/);
     expect(body).toContain('### Must fix');
     expect(body).not.toContain('VERDICT');
-    expect(calls[0]).toMatch(/^issue comment /);
-    expect(calls[1]).toContain('--add-label review:passed');
+    expect(calls).toEqual([
+      'api repos/leopic/my-setlisfm/issues/310/comments -F body=@$RUNNER_TEMP/review.md',
+      'api repos/leopic/my-setlisfm/issues/310/labels -f labels[]=review:passed',
+      'api -X DELETE repos/leopic/my-setlisfm/issues/310/labels/review:changes-requested',
+    ]);
     expect(out).toBe('');
   });
 
@@ -465,7 +468,9 @@ describe('the review round', () => {
 
   it('stops after round 2 and asks the human', () => {
     const { calls, out } = postReview('VERDICT: must-fix\n', 2);
-    expect(calls[1]).toContain('--add-label review:changes-requested');
+    expect(calls[1]).toBe(
+      'api repos/leopic/my-setlisfm/issues/310/labels -f labels[]=review:changes-requested',
+    );
     expect(out).toBe('');
   });
 
@@ -476,6 +481,16 @@ describe('the review round', () => {
       expect(postReview(`${first}\nrest\n`, 1).out).toBe('retry=true\n');
     },
   );
+
+  // Soundcheck may write issues only. On a PR, gh issue comment/edit use GraphQL, which needs PR
+  // rights ("Resource not accessible by integration"); the REST issue endpoints don't.
+  it('writes to the PR through the REST issue endpoints', () => {
+    const lines = [...report.steps, ...workflow.jobs.publish.steps]
+      .flatMap((s) => (s.run ?? '').split('\n'))
+      // Roadie's token has PR rights.
+      .filter((line) => !line.includes('GH_TOKEN="$APP_TOKEN"'));
+    expect(lines.filter((l) => /gh (issue|pr) (comment|edit) "\$(pr|PR)"/.test(l))).toEqual([]);
+  });
 
   // Soundcheck's round-2 comment holds the agent's text: a marker there must not pass as the review.
   it.each([

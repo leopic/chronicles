@@ -504,7 +504,8 @@ jobs:
             # The PR keeps its title and story; round 2's notes go in a comment.
             { echo "🔁 Round 2: Roadie worked through the review."; echo; tail -n +2 "$in/pr.md" | head -c 60000; } \
               > "$RUNNER_TEMP/round2.md"
-            gh issue comment "$pr" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/round2.md"
+            # REST: Soundcheck has issues: write only; gh's GraphQL call on a PR needs PR rights.
+            gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -F "body=@$RUNNER_TEMP/round2.md" >/dev/null
             echo "pr=$pr" >> "$GITHUB_OUTPUT"
             echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             exit 0
@@ -678,13 +679,16 @@ jobs:
             echo
             tail -n +2 "$review" | head -c 60000
           } > "$RUNNER_TEMP/review.md"
-          gh issue comment "$PR" -R "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/review.md"
+          # REST: Soundcheck has issues: write only; gh's GraphQL calls on a PR need PR rights.
+          api="repos/$GITHUB_REPOSITORY/issues/$PR"
+          gh api "$api/comments" -F "body=@$RUNNER_TEMP/review.md" >/dev/null
           if [ "$verdict" = ok ]; then
-            gh issue edit "$PR" -R "$GITHUB_REPOSITORY" --add-label review:passed --remove-label review:changes-requested || true
+            gh api "$api/labels" -f "labels[]=review:passed" >/dev/null
+            gh api -X DELETE "$api/labels/review:changes-requested" >/dev/null 2>&1 || true
           elif [ "$ROUND" = 1 ]; then
             echo "retry=true" >> "$GITHUB_OUTPUT"
           else
-            gh issue edit "$PR" -R "$GITHUB_REPOSITORY" --add-label review:changes-requested
+            gh api "$api/labels" -f "labels[]=review:changes-requested" >/dev/null
           fi
 
   # One more round, only after a Must fix in round 1. Its token can start workflows and
