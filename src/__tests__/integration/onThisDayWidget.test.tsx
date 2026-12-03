@@ -14,6 +14,9 @@ import {
   updateOnThisDayWidget,
   WIDGET_MATCHES_PER_DAY,
   PHOTO_BATCH,
+  ROTATE_DAYS,
+  ROTATE_HOURS,
+  rotateTimeline,
 } from '@/widgets/onThisDayTimeline';
 import { pruneWidgetPhotos, reportWidgetPhotos, widgetArtistArt } from '@/widgets/widgetArt';
 import { seedDatabase } from '../../../test/database';
@@ -237,6 +240,39 @@ describe('a day with several concerts', () => {
         'chronicles:///concert/w-strokes',
       ],
     ]);
+  });
+
+  // The widget moves on by itself: an entry every few hours on that day, from midnight.
+  it(`steps to the next concert every ${ROTATE_HOURS} hours`, async () => {
+    addTwoMatches();
+    const days = await buildOnThisDayTimeline(from, t);
+    const rotated = rotateTimeline(days);
+    // Mar 5 (day 4): Daft Punk (Mar 8, 2020) and The Strokes (Mar 9, 2019).
+    expect(days[4].props.position).toBe('1 of 2');
+    const day = rotated.filter(({ date }) => date.getMonth() === 2 && date.getDate() === 5);
+    // Local time, as the widget's clock: on a day the clocks change, 02:00 may be 03:00.
+    expect(day.map(({ date }) => date)).toEqual(
+      Array.from(
+        { length: 24 / ROTATE_HOURS },
+        (_, step) => new Date(2026, 2, 5, step * ROTATE_HOURS),
+      ),
+    );
+    expect(day.map(({ props }) => props.page)).toEqual([0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]);
+    // Only the first days move on: the timeline stays small. The others keep one entry, unchanged.
+    const rotating = days.slice(0, ROTATE_DAYS).filter(({ props }) => props.more.length > 0).length;
+    expect(rotating).toBeGreaterThan(0);
+    expect(days.slice(ROTATE_DAYS).some(({ props }) => props.more.length > 0)).toBe(true);
+    for (const entry of days.slice(ROTATE_DAYS)) expect(rotated).toContainEqual(entry);
+    expect(rotated).toHaveLength(days.length + rotating * (24 / ROTATE_HOURS - 1));
+  });
+
+  it('gives the widget the steps', async () => {
+    addTwoMatches();
+    updateTimeline.mockClear();
+    await updateOnThisDayWidget(t, from);
+    expect(updateTimeline.mock.lastCall?.[0]).toEqual(
+      rotateTimeline(await buildOnThisDayTimeline(from, t)),
+    );
   });
 
   it('has no position and nothing more on a day with one concert', async () => {
