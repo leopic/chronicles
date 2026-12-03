@@ -466,6 +466,53 @@ describe('the review round', () => {
     expect(result.stdout).toBe('<!-- agent-review -->\nthe real review\n');
   });
 
+  // Round 2 finds the open PR from the issue's branch, then the review on it.
+  function saveReview(openPr: string) {
+    const dir = mkdtempSync(join(tmpdir(), 'save-review-'));
+    mkdirSync(join(dir, 'agent-io'));
+    const page = JSON.stringify([
+      { user: { login: 'chronicles-soundcheck[bot]' }, body: '<!-- agent-review -->\nfix it' },
+    ]);
+    writeFileSync(join(dir, 'page.json'), page);
+    writeFileSync(
+      join(dir, 'gh'),
+      [
+        '#!/usr/bin/env bash',
+        'case "$*" in',
+        `  *"pulls?state=open&head=leopic:agent/issue-42 "*) echo "${openPr}" ;;`,
+        `  *"issues/310/comments"*) cat "${join(dir, 'page.json')}" ;;`,
+        '  *) echo "unexpected: $*" >&2; exit 1 ;;',
+        'esac',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    const step = fix.steps.find((s) => s.name === 'Save the review') as Step;
+    const result = spawnSync('bash', ['-c', step.run ?? ''], {
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        GITHUB_REPOSITORY: 'leopic/my-setlisfm',
+        GITHUB_REPOSITORY_OWNER: 'leopic',
+        ISSUE: '42',
+      },
+    });
+    const file = join(dir, 'agent-io', 'review.md');
+    const saved = existsSync(file) ? readFileSync(file, 'utf8') : '';
+    rmSync(dir, { recursive: true, force: true });
+    return { status: result.status, saved };
+  }
+
+  it("saves the review from the issue branch's open PR", () => {
+    expect(saveReview('310')).toEqual({ status: 0, saved: '<!-- agent-review -->\nfix it\n' });
+  });
+
+  it('fails round 2 when the PR is no longer open', () => {
+    expect(saveReview('').status).toBe(1);
+  });
+
   it("keeps the reviewer out of its own process's files", () => {
     expect(JSON.parse(String(reviewer?.with?.settings)).permissions.deny).toEqual([
       'Read(//proc/**)',
@@ -485,10 +532,12 @@ describe('the review round', () => {
       const dir = mkdtempSync(join(tmpdir(), 'scan-'));
       mkdirSync(join(dir, 'review-io'));
       writeFileSync(join(dir, 'review-io', 'review.md'), text);
+      // A git hook sets GIT_DIR, which can point at another checkout.
+      const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, ...env } = process.env;
       const result = spawnSync('bash', ['-c', run], {
         encoding: 'utf8',
         cwd: join(__dirname, '../..'),
-        env: { ...process.env, RUNNER_TEMP: dir, GITHUB_SHA: 'HEAD' },
+        env: { ...env, RUNNER_TEMP: dir, GITHUB_SHA: 'HEAD' },
       });
       rmSync(dir, { recursive: true, force: true });
       return result.status;
