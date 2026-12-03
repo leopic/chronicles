@@ -26,10 +26,9 @@ const step = job.steps.find((s) => s.name === 'Dispatch observe-intake.yml');
 const script = step?.run ?? '';
 const FP = '7c48cb4d849a3cb7d9132315fc00c185a3e9956ebee122f7048a2844a6408cf7';
 
-it('runs only for new error groups of the preview app on iOS', () => {
-  expect(workflow.on).toEqual({
-    observe: { new_error: { environments: ['preview'], platforms: ['ios'] } },
-  });
+it('runs only for new error groups of the preview app, on any platform', () => {
+  // An error can reach Observe with no platform: a `platforms` filter would drop it.
+  expect(workflow.on).toEqual({ observe: { new_error: { environments: ['preview'] } } });
   expect(Object.keys(workflow.jobs)).toEqual(['dispatch']);
   expect(job.environment).toBe('preview');
   expect(job.steps).toHaveLength(1);

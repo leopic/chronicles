@@ -222,7 +222,7 @@ it for an App's merge); its key (`TRIAGE_APP_PRIVATE_KEY`, `TRIAGE_APP_CLIENT_ID
 checks in `agent-fix.yml` and the close gate name these logins: renaming an App changes them.
 
 `.github/workflows/observe-intake.yml` is the other way in: dispatched with an EAS Observe error
-fingerprint (by `.eas/workflows/observe-new-error.yml` for each new preview iOS error group, with
+fingerprint (by `.eas/workflows/observe-new-error.yml` for each new preview error group, with
 the fine-grained token `GH_INTAKE_DISPATCH_TOKEN` in EAS `preview`, or by hand), it opens an issue from a fixed template (`.github/scripts/observe-issue.mjs`,
 label `source:observe`) and calls `agent-fix.yml` on it. Anyone can send errors to Observe, so
 it opens at most one issue per error group and starts at most 3 agent runs per UTC day
