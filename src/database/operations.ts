@@ -259,6 +259,13 @@ export class DatabaseOperations {
     ]);
   }
 
+  /** Forgets the artist's photo, so the next lookup searches for it again. */
+  async clearArtistImageUrl(mbid: string): Promise<void> {
+    await this.db.runAsync(`UPDATE artists SET imageUrl = NULL, imageColor = NULL WHERE mbid = ?`, [
+      mbid,
+    ]);
+  }
+
   async getArtistImageColor(mbid: string): Promise<string | null> {
     const row = await this.db.getFirstAsync<{ imageColor: string | null }>(
       `SELECT imageColor FROM artists WHERE mbid = ?`,

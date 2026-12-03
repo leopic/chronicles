@@ -4,11 +4,17 @@ const FETCH_TIMEOUT_MS = 5000;
 const BATCH_SIZE = 8;
 const IMAGE_SOURCE_VERSION = 'deezer-v1';
 
+// Deezer's photo path for an artist without a photo: the MD5 of an empty string. A removed photo
+// redirects there too, to the grey "no photo" image.
+const NO_PHOTO_HASH = 'd41d8cd98f00b204e9800998ecf8427e';
+
 /**
  * Fetches an artist thumbnail from the Deezer search API using the artist name.
- * Returns null if no match is found or the artist has no photo on Deezer.
+ * Returns null if no match is found or the artist has no photo on Deezer, and undefined when the
+ * search failed (no network, a timeout, an error status): then nothing is known, and nothing is
+ * saved, so a later lookup searches again.
  */
-async function fetchImageUrlFromDeezer(artistName: string): Promise<string | null> {
+async function fetchImageUrlFromDeezer(artistName: string): Promise<string | null | undefined> {
   const query = encodeURIComponent(artistName.trim());
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
@@ -17,17 +23,17 @@ async function fetchImageUrlFromDeezer(artistName: string): Promise<string | nul
       signal: controller.signal,
     });
     clearTimeout(timer);
-    if (!resp.ok) return null;
+    if (!resp.ok) return undefined;
     const data = await resp.json();
     const artist = data?.data?.[0];
     if (!artist) return null;
     // picture_medium is 250×250 — plenty for our circular avatars
     const url: string | undefined = artist.picture_medium;
-    if (!url || url.includes('default')) return null;
+    if (!url || url.includes('default') || url.includes(NO_PHOTO_HASH)) return null;
     return url;
   } catch {
     clearTimeout(timer);
-    return null;
+    return undefined;
   }
 }
 
@@ -60,8 +66,17 @@ async function lookUpArtistImageUri(mbid: string): Promise<string | null> {
   if (!name) return null;
 
   const url = await fetchImageUrlFromDeezer(name);
+  if (url === undefined) return null;
   await dbOperations.updateArtistImageUrl(mbid, url ?? '');
   return url;
+}
+
+/**
+ * Forgets a photo link that now gives Deezer's grey "no photo" image (Deezer removed the photo),
+ * so the next lookup searches again and finds the artist's current photo, if any.
+ */
+export function forgetArtistImageUri(mbid: string): Promise<void> {
+  return dbOperations.clearArtistImageUrl(mbid);
 }
 
 /**
@@ -78,7 +93,7 @@ export async function fetchAndStoreArtistImages(
     await Promise.all(
       batch.map(async ({ mbid, name }) => {
         const url = await fetchImageUrlFromDeezer(name);
-        await dbOperations.updateArtistImageUrl(mbid, url ?? '');
+        if (url !== undefined) await dbOperations.updateArtistImageUrl(mbid, url ?? '');
         done++;
       }),
     );
