@@ -37,6 +37,20 @@ export const TIMELINE_DAYS = 30;
 /** The most shows one day of the widget steps through: each new artist is a photo to save. */
 export const WIDGET_MATCHES_PER_DAY = 5;
 
+/**
+ * How often the widget moves on to a day's next concert by itself, in hours. Each step is a
+ * timeline entry, made in advance, so iOS switches them with the app closed.
+ */
+export const ROTATE_HOURS = 2;
+const STEPS_PER_DAY = Math.floor(24 / ROTATE_HOURS);
+
+/**
+ * How many days, from the first, move on by themselves. Each step is a full copy of the day
+ * (~2.6 KB), and iOS reads and rewrites the whole timeline on each button press: 30 days of steps
+ * come near 1 MB. Later days keep one entry; the app gives new days each time it opens.
+ */
+export const ROTATE_DAYS = 7;
+
 /** How many artist photos the widget looks up at once. */
 export const PHOTO_BATCH = 8;
 
@@ -45,7 +59,8 @@ const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(),
 /**
  * One widget entry per day from `from`'s midnight on: that day's "On this day" concerts, as the
  * Dashboard lists them, most recent first. The widget shows the first and steps to the others with
- * its button. A day without one names the next day in the timeline that has one.
+ * its button, and by itself (see rotateTimeline). A day without one names the next day in the
+ * timeline that has one.
  */
 export async function buildOnThisDayTimeline(
   from: Date,
@@ -163,6 +178,25 @@ export async function buildOnThisDayTimeline(
   });
 }
 
+/**
+ * A day with several concerts, in the first ROTATE_DAYS, gets an entry every ROTATE_HOURS, each a
+ * step on, from the most recent at midnight. The button still steps on in between; the next entry goes on from its own
+ * page.
+ */
+export function rotateTimeline(
+  timeline: WidgetTimelineEntry<OnThisDayWidgetProps>[],
+): WidgetTimelineEntry<OnThisDayWidgetProps>[] {
+  return timeline.flatMap((entry, day) => {
+    const total = 1 + entry.props.more.length;
+    if (total === 1 || day >= ROTATE_DAYS) return [entry];
+    const { date } = entry;
+    return Array.from({ length: STEPS_PER_DAY }, (_, step) => ({
+      date: new Date(date.getFullYear(), date.getMonth(), date.getDate(), step * ROTATE_HOURS),
+      props: { ...entry.props, page: step % total },
+    }));
+  });
+}
+
 // One update at a time: two at once (start and a sync) would download the same photo twice and
 // could delete what the other just saved. The last one asked for runs last, so its days win.
 let updating: Promise<void> = Promise.resolve();
@@ -172,7 +206,7 @@ export function updateOnThisDayWidget(t: TFunction, now = new Date()): Promise<v
   if (Platform.OS !== 'ios') return Promise.resolve();
   updating = updating.then(async () => {
     try {
-      OnThisDayWidget.updateTimeline(await buildOnThisDayTimeline(now, t));
+      OnThisDayWidget.updateTimeline(rotateTimeline(await buildOnThisDayTimeline(now, t)));
     } catch (error) {
       console.warn('Failed to update the On this day widget:', error);
     }
