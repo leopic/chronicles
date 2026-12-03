@@ -33,8 +33,14 @@ export type WidgetPalette = {
 
 /** One concert the widget can show; a day can have several (see `more`). */
 export type WidgetMatch = {
-  /** "ON THIS DAY · 3 YEARS AGO", or "ON THIS DAY" on a day without a concert. */
+  /**
+   * "ON THIS DAY · 3 YEARS AGO" for a concert on the date, "AROUND THIS DATE · 3 YEARS AGO" for
+   * one a few days off, "AROUND THIS DATE" on a day without a concert.
+   */
   heading: string;
+  /** "ON THIS DAY" or "AROUND THIS DATE", for the small widget, which says how long ago under
+   * the artist. */
+  headingShort: string;
   /** "3 years ago"; empty on a day without a concert. */
   yearsAgo: string;
   /** The concert's artist; empty on a day without one. */
@@ -63,9 +69,7 @@ export type WidgetMatch = {
  * is an empty string.
  */
 export type OnThisDayWidgetProps = WidgetMatch & {
-  /** "ON THIS DAY", for the small widget, which says how long ago under the artist. */
-  headingShort: string;
-  /** "No concert on this day", for a day without one. */
+  /** "No concert around this date", for a day without one. */
   emptyTitle: string;
   /** "Next: Dec 14 · Radiohead", the next day in the timeline that has a concert. */
   nextLine: string;
@@ -128,6 +132,8 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
   const page = Math.min(props.page ?? 0, total - 1);
   const shown: WidgetMatch = page > 0 ? more[page - 1] : props;
   const palette = environment.colorScheme === 'dark' ? shown.dark : shown.light;
+  // Days saved before each concert had its own short heading keep it once, flat.
+  const headingShort = shown.headingShort || props.headingShort;
   const small = environment.widgetFamily === 'systemSmall';
   // The widget has no content margins (see app.config.js), so the photo reaches its edges.
   const inset = 16;
@@ -181,12 +187,13 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
       modifiers={[
         font({ size: 11, weight: 'bold' }),
         foregroundStyle(palette.accent),
-        lineLimit(1),
-        // The medium widget's text has half the width next to the photo: shrink a little first.
+        // The medium widget's text has half the width next to the photo: shrink a little first,
+        // then wrap ("AROUND THIS DATE · 5 YEARS AGO" doesn't fit one line there).
+        lineLimit(small ? 1 : 2),
         minimumScaleFactor(0.8),
       ]}
     >
-      {small ? props.headingShort : shown.heading}
+      {small ? headingShort : shown.heading}
     </Text>
   );
   const artist = (
@@ -252,7 +259,7 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
               clipShape('capsule'),
             ]}
           >
-            {props.headingShort}
+            {headingShort}
           </Text>
           <Spacer />
           {artist}

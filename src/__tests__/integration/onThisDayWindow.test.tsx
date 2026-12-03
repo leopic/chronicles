@@ -37,6 +37,8 @@ it('finds a January concert in late December', async () => {
   expect(await onThisDay(new Date(2026, 11, 28))).toMatchObject({
     setlistId: 'jan-2',
     yearsAgo: 2,
+    // Five days off: "around this date".
+    exactDay: false,
   });
 });
 
@@ -56,7 +58,11 @@ it('skips a concert from a few days ago across New Year', async () => {
 it('matches Feb 29 with Feb 28 in a year without one', async () => {
   addShow('feb-28', '28-02-2019');
   addShow('mar-1', '01-03-2019');
-  expect(await onThisDay(new Date(2032, 1, 29))).toMatchObject({ setlistId: 'feb-28' });
+  expect(await onThisDay(new Date(2032, 1, 29))).toMatchObject({
+    setlistId: 'feb-28',
+    // Feb 29 is Feb 28 in 2019: "on this day".
+    exactDay: true,
+  });
 });
 
 it('matches Feb 29 with Feb 28 on the tablet year panel too', async () => {
@@ -68,5 +74,30 @@ it('matches Feb 29 with Feb 28 on the tablet year panel too', async () => {
   });
   expect(await dbOperations.getOnThisDayConcertForYear('2019')).toMatchObject({
     setlistId: 'feb-28',
+    exactDay: true,
+  });
+});
+
+it('says whether a show is on the date or near it', async () => {
+  addShow('on-the-day', '10-06-2021');
+  expect(await onThisDay(new Date(2026, 5, 10))).toMatchObject({
+    setlistId: 'on-the-day',
+    exactDay: true,
+  });
+  expect(await onThisDay(new Date(2026, 5, 12))).toMatchObject({
+    setlistId: 'on-the-day',
+    exactDay: false,
+  });
+});
+
+it('says whether a show is on the date on the tablet year panel too', async () => {
+  addShow('near-the-day', '12-06-2021');
+  jest.useFakeTimers({
+    now: new Date(2026, 5, 10),
+    doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval', 'queueMicrotask'],
+  });
+  expect(await dbOperations.getOnThisDayConcertForYear('2021')).toMatchObject({
+    setlistId: 'near-the-day',
+    exactDay: false,
   });
 });

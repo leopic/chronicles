@@ -101,8 +101,8 @@ it('pages through every match on a phone', async () => {
   for (const label of [
     'On this day 2 years ago: Radiohead, 1 of 4',
     'On this day 6 years ago: Daft Punk, 2 of 4',
-    'On this day 4 years ago: The Strokes, 3 of 4',
-    'On this day 2 years ago: Arctic Monkeys, 4 of 4',
+    'Around this date 4 years ago: The Strokes, 3 of 4',
+    'Around this date 2 years ago: Arctic Monkeys, 4 of 4',
   ])
     expect(await screen.findByLabelText(label)).toBeOnTheScreen();
   // A swipe stops on a whole page.
@@ -179,4 +179,35 @@ it('lists a match in the iPad highlights rather than as "also on this day"', asy
   const daftPunk = `Daft Punk, O2 Arena · ${formatDate('15-03-2020')}`;
   await waitFor(() => expect(screen.getAllByLabelText(daftPunk)).toHaveLength(2));
   expect(screen.queryByLabelText('Also on this day 6 years ago: Daft Punk')).toBeNull();
+});
+
+// A show on today's date says "on this day"; one a few days off says "around this date".
+it('says "around this date" for a show a few days off', async () => {
+  addThreeMatches();
+  await launchApp();
+  // Radiohead is on the date; The Strokes are a day off.
+  expect(await screen.findByText('ON THIS DAY · 2 YEARS AGO')).toBeOnTheScreen();
+  expect(screen.getByText('AROUND THIS DATE · 4 YEARS AGO')).toBeOnTheScreen();
+});
+
+it('says "around this date" in the iPad top bar too', async () => {
+  // A day after Radiohead's date: the best match is a day off.
+  jest.setSystemTime(new Date(2026, 2, 16));
+  mockIsTablet = true;
+  await launchApp();
+  expect(await screen.findByLabelText('Around this date 2 years ago: Radiohead')).toBeOnTheScreen();
+  expect(screen.getByText('AROUND THIS DATE · 2 YRS AGO')).toBeOnTheScreen();
+});
+
+// The year panel also finds this year's shows, which the card leaves out (they are not in a past
+// year): one two days ago shows as "also around this date".
+it('says "also around this date" on the iPad year panel for a show a few days off', async () => {
+  addShow('otd-this-year', 'artist-2', 'venue-2', '13-03-2026');
+  mockIsTablet = true;
+  await launchApp();
+  await fireEvent.press(await screen.findByLabelText('2026, 1 show'));
+  expect(
+    await screen.findByLabelText('Also around this date 0 years ago: The Strokes'),
+  ).toBeOnTheScreen();
+  expect(screen.getByText('ALSO AROUND THIS DATE')).toBeOnTheScreen();
 });

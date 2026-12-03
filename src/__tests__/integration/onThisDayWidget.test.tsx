@@ -40,8 +40,9 @@ describe('the widget timeline', () => {
   it("shows the day's concert and opens it", async () => {
     const timeline = await buildOnThisDayTimeline(from, t);
     expect(timeline[7].props).toMatchObject({
-      heading: 'ON THIS DAY · 2 YEARS AGO',
-      headingShort: 'ON THIS DAY',
+      // A week before the date: around it, not on it.
+      heading: 'AROUND THIS DATE · 2 YEARS AGO',
+      headingShort: 'AROUND THIS DATE',
       yearsAgo: '2 years ago',
       artistName: 'Radiohead',
       venue: 'Madison Square Garden',
@@ -52,17 +53,27 @@ describe('the widget timeline', () => {
     // A week on, the closer concert wins.
     expect(timeline[21].props).toMatchObject({
       artistName: 'Arctic Monkeys',
-      heading: 'ON THIS DAY · 1 YEAR AGO',
+      heading: 'AROUND THIS DATE · 1 YEAR AGO',
       url: 'chronicles:///concert/set-7',
+    });
+  });
+
+  it('says "on this day" on the date itself', async () => {
+    // Mar 15 (day 14) is Radiohead's date.
+    const timeline = await buildOnThisDayTimeline(from, t);
+    expect(timeline[14].props).toMatchObject({
+      artistName: 'Radiohead',
+      heading: 'ON THIS DAY · 2 YEARS AGO',
+      headingShort: 'ON THIS DAY',
     });
   });
 
   it('names the next concert on a day without one', async () => {
     const timeline = await buildOnThisDayTimeline(from, t);
     expect(timeline[0].props).toMatchObject({
-      heading: 'ON THIS DAY',
+      heading: 'AROUND THIS DATE',
       artistName: '',
-      emptyTitle: 'No concert on this day',
+      emptyTitle: 'No concert around this date',
       nextLine: 'Next: Mar 8 · Radiohead',
       url: 'chronicles:///',
     });
@@ -202,8 +213,13 @@ describe('a day with several concerts', () => {
       nextLabel: 'Next show around this date',
     });
     expect(props.more.map((m) => [m.artistName, m.position, m.heading, m.url])).toEqual([
-      ['The Strokes', '2 of 3', 'ON THIS DAY · 7 YEARS AGO', 'chronicles:///concert/w-strokes'],
-      ['Radiohead', '3 of 3', 'ON THIS DAY · 2 YEARS AGO', 'chronicles:///concert/set-1'],
+      [
+        'The Strokes',
+        '2 of 3',
+        'AROUND THIS DATE · 7 YEARS AGO',
+        'chronicles:///concert/w-strokes',
+      ],
+      ['Radiohead', '3 of 3', 'AROUND THIS DATE · 2 YEARS AGO', 'chronicles:///concert/set-1'],
     ]);
   });
 
@@ -375,6 +391,22 @@ describe('a day with several concerts', () => {
 
   // The app gives the widget new days and the new layout on the same start; until then the
   // widget can hold days saved before the button existed.
+  it.each([false, true])(
+    'keeps the short heading on a day saved before each concert had its own (photo: %s)',
+    async (photo) => {
+      addTwoMatches();
+      const day = (await buildOnThisDayTimeline(from, t))[7].props;
+      const props = photo ? withPhoto(day) : day;
+      const older = {
+        ...props,
+        more: props.more.map((m) => ({ ...m, headingShort: undefined as unknown as string })),
+        page: 1,
+      };
+      const tree = onThisDayLayout(older, environment('systemSmall'));
+      expect(texts(tree)).toEqual(expect.arrayContaining(['The Strokes', props.headingShort]));
+    },
+  );
+
   it('shows a day saved before the button existed', async () => {
     const { props } = (await buildOnThisDayTimeline(from, t))[7];
     const { more, page, position, nextLabel, ...older } = props;

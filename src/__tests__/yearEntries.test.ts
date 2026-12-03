@@ -35,6 +35,7 @@ it('lists a year end that is a landmark once, as the landmark', () => {
 const match = (setlistId: string, eventDate: string): OnThisDayMatch => ({
   ...show(setlistId, eventDate),
   yearsAgo: 13,
+  exactDay: true,
   venueName: 'Hall',
 });
 
