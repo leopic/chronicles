@@ -13,7 +13,7 @@ import type {
   DashboardStats,
   Milestone,
   MonthCounts,
-  OnThisDayConcert,
+  OnThisDayMatch,
   YearEnds,
   YearSummary,
 } from './types';
@@ -24,7 +24,7 @@ type SectionProps = {
   // Position in the newest-first list; the first year gets the active dot.
   yearIndex: number;
   isPastYear: boolean;
-  onThisDay: OnThisDayConcert;
+  onThisDay: OnThisDayMatch[];
   summary: YearSummary | undefined;
   monthly: MonthCounts | undefined;
   yearMilestones: Milestone[];
@@ -121,7 +121,7 @@ function YearSection({
 }
 
 type Props = {
-  onThisDay: OnThisDayConcert;
+  onThisDay: OnThisDayMatch[];
   yearsSorted: DashboardStats['concertsByYear'];
   summaryByYear: Record<string, YearSummary>;
   monthlyByYear: Record<string, MonthCounts>;

@@ -6,7 +6,7 @@ import { toOrdinal } from '@/utils/ordinal';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import { useOpenConcert } from './useOpenConcert';
-import type { ConcertEntry, DashboardStats, Milestone, OnThisDayConcert } from './types';
+import type { ConcertEntry, DashboardStats, Milestone, OnThisDayMatch } from './types';
 import { Space } from '@/utils/spacing';
 import { Corner } from '@/utils/radius';
 import { Chevron } from '@/components/ui';
@@ -138,10 +138,10 @@ function DetailMilestoneEntry({
 
 type Props = {
   stats: DashboardStats;
-  onThisDay: OnThisDayConcert;
+  // The year's shows around this date.
+  onThisDay: OnThisDayMatch[];
   isLast: boolean;
   isFirst: boolean;
-  isOnThisDay: boolean;
   milestones: Milestone[];
   styles: DetailStyles;
 };
@@ -152,7 +152,6 @@ export default function DetailHighlights({
   onThisDay,
   isLast,
   isFirst,
-  isOnThisDay,
   milestones,
   styles,
 }: Props) {
@@ -173,14 +172,15 @@ export default function DetailHighlights({
         <DetailMilestoneEntry key={m.number} milestone={m} styles={styles} />
       ))}
 
-      {isOnThisDay && onThisDay && (
+      {onThisDay.map((concert) => (
         <DetailConcertEntry
-          concert={onThisDay}
+          key={concert.setlistId}
+          concert={concert}
           // The venue can be missing (left join), so it is left out, not printed as "null".
-          meta={[onThisDay.venueName, formatDate(onThisDay.eventDate)].filter(Boolean).join(' · ')}
+          meta={[concert.venueName, formatDate(concert.eventDate)].filter(Boolean).join(' · ')}
           styles={styles}
         />
-      )}
+      ))}
 
       {isFirst && stats.firstConcert && (
         <DetailConcertEntry

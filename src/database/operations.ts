@@ -890,21 +890,30 @@ export class DatabaseOperations {
     return rows as { year: string; month: number; count: number }[];
   }
 
-  // Find a past concert that happened around this date in a previous year. `on` is today by
-  // default; the home screen widget asks for the days ahead.
-  async getOnThisDayConcert(on: Date = new Date()): Promise<{
-    setlistId: string;
-    artistName: string;
-    eventDate: string;
-    venueName: string;
-    yearsAgo: number;
-    artistMbid: string | null;
-    artistImageUrl: string | null;
-    venueId: string | null;
-    // Only the widget reads these (the Dashboard's year-scoped query has none).
-    cityName?: string | null;
-    tourName?: string | null;
-  } | null> {
+  // Find a past concert that happened around this date in a previous year: the best of
+  // getOnThisDayConcerts. `on` is today by default; the home screen widget asks for the days ahead.
+  async getOnThisDayConcert(on: Date = new Date()) {
+    const matches = await this.getOnThisDayConcerts(on);
+    return matches.length > 0 ? matches[0] : null;
+  }
+
+  // Every past concert around this date in a previous year, best first: nearest day, then most
+  // recent year.
+  async getOnThisDayConcerts(on: Date = new Date()): Promise<
+    {
+      setlistId: string;
+      artistName: string;
+      eventDate: string;
+      venueName: string;
+      yearsAgo: number;
+      artistMbid: string | null;
+      artistImageUrl: string | null;
+      venueId: string | null;
+      // Only the widget reads these (the Dashboard's year-scoped query has none).
+      cityName?: string | null;
+      tourName?: string | null;
+    }[]
+  > {
     const now = on;
     const currentYear = now.getFullYear();
     // DD-MM format for the current date
@@ -917,9 +926,9 @@ export class DatabaseOperations {
     // 2. Build a reference date with today's month/day in the concert's year, the year before
     //    and the year after, so the window wraps over New Year (Dec 28 finds a Jan 2 concert)
     // 3. Compute the absolute day difference; at most one of the three is within the window
-    // 4. Keep anniversaries before this year, pick the smallest diff, then most recent year
+    // 4. Keep anniversaries before this year, sort by the smallest diff, then most recent year
     const ANNIVERSARY_YEAR = 'CAST(substr(sl.eventDate, 7, 4) AS INTEGER) + offsets.yearOffset';
-    const result = (await this.db.getFirstAsync(
+    const rows = (await this.db.getAllAsync(
       `
       SELECT setlistId, artistName, eventDate, venueName, dayDiff, anniversaryYear, artistMbid, artistImageUrl, venueId, cityName, tourName FROM (
         SELECT
@@ -941,28 +950,27 @@ export class DatabaseOperations {
         LEFT JOIN cities c ON v.cityId = c.id
       )
       WHERE dayDiff <= 7 AND anniversaryYear < ?3
-      ORDER BY dayDiff ASC, anniversaryYear DESC
-      LIMIT 1
+      ORDER BY dayDiff ASC, anniversaryYear DESC, setlistId
       `,
       [mm, dd, currentYear],
-    )) as OnThisDayRow | null;
+    )) as OnThisDayRow[];
 
-    if (!result?.eventDate) return null;
-
-    return {
-      setlistId: result.setlistId,
-      artistName: result.artistName,
-      eventDate: result.eventDate,
-      venueName: result.venueName,
-      // Counted from the anniversary, not the concert: a Jan 2 concert seen on Dec 28 is
-      // nearly a year further back than its year says.
-      yearsAgo: currentYear - (result.anniversaryYear ?? currentYear),
-      artistMbid: result.artistMbid ?? null,
-      artistImageUrl: result.artistImageUrl ?? null,
-      venueId: result.venueId ?? null,
-      cityName: result.cityName ?? null,
-      tourName: result.tourName ?? null,
-    };
+    return rows
+      .filter((row) => row.eventDate)
+      .map((result) => ({
+        setlistId: result.setlistId,
+        artistName: result.artistName,
+        eventDate: result.eventDate,
+        venueName: result.venueName,
+        // Counted from the anniversary, not the concert: a Jan 2 concert seen on Dec 28 is
+        // nearly a year further back than its year says.
+        yearsAgo: currentYear - (result.anniversaryYear ?? currentYear),
+        artistMbid: result.artistMbid ?? null,
+        artistImageUrl: result.artistImageUrl ?? null,
+        venueId: result.venueId ?? null,
+        cityName: result.cityName ?? null,
+        tourName: result.tourName ?? null,
+      }));
   }
 
   // Same as getOnThisDayConcert but scoped to a specific year (for tablet panel OTD).

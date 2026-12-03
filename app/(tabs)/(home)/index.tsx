@@ -10,7 +10,7 @@ import { useSyncContext } from '@/contexts/SyncContext';
 import DashboardSkeleton from '@/components/skeletons/DashboardSkeleton';
 import { TabScrollView, EmptyState } from '@/components/ui';
 import { useTabletLayout } from '@/utils/tablet';
-import OnThisDayCard from '@/components/dashboard/OnThisDayCard';
+import OnThisDayPager from '@/components/dashboard/OnThisDayPager';
 import PhoneTopBar, { DashboardSummary } from '@/components/dashboard/PhoneTopBar';
 import DashboardToolbar from '@/components/dashboard/DashboardToolbar';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
@@ -29,6 +29,7 @@ import type {
   InsightStats,
   MonthlyRow,
   OnThisDayConcert,
+  OnThisDayMatch,
   YearConcerts,
   YearEnds,
   YearSummary,
@@ -83,7 +84,7 @@ export default function DashboardScreen() {
   const [yearSummaries, setYearSummaries] = useState<YearSummary[]>([]);
   const [insightStats, setInsightStats] = useState<InsightStats | null>(null);
   const [yearEndsByYear, setYearEndsByYear] = useState<Record<string, YearEnds>>({});
-  const [onThisDay, setOnThisDay] = useState<OnThisDayConcert>(null);
+  const [onThisDay, setOnThisDay] = useState<OnThisDayMatch[]>([]);
   const [panelOnThisDay, setPanelOnThisDay] = useState<OnThisDayConcert>(null);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [loading, setLoading] = useState(true);
@@ -100,7 +101,7 @@ export default function DashboardScreen() {
         await Promise.all([
           dbOperations.getDashboardStats(),
           dbOperations.getLastFetchedAt(),
-          dbOperations.getOnThisDayConcert(),
+          dbOperations.getOnThisDayConcerts(),
           dbOperations.getConcertsByYearMonth(),
           dbOperations.getYearSummaries(),
           dbOperations.getInsightStats(),
@@ -270,7 +271,11 @@ export default function DashboardScreen() {
         <>
           {noLargeTitle}
           {/* Two-section top bar */}
-          <TabletTopBar totals={totals} onThisDay={showOnThisDayCard ? onThisDay : null} />
+          {/* The iPad's top bar has room for one card: the best match. */}
+          <TabletTopBar
+            totals={totals}
+            onThisDay={showOnThisDayCard ? (onThisDay[0] ?? null) : null}
+          />
           {/* Two-column body */}
           <View style={styles.tabletBody}>
             {/* Left: year grid */}
@@ -305,7 +310,7 @@ export default function DashboardScreen() {
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
           >
             <DashboardSummary totals={totals} lastSyncedAt={lastSyncedAt} style={styles.summary} />
-            {onThisDay && showOnThisDayCard && <OnThisDayCard onThisDay={onThisDay} />}
+            {onThisDay.length > 0 && showOnThisDayCard && <OnThisDayPager concerts={onThisDay} />}
             <YearTimeline
               onThisDay={onThisDay}
               yearsSorted={yearsSorted}

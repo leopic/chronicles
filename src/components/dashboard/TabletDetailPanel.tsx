@@ -15,6 +15,7 @@ import type {
   Milestone,
   MonthCounts,
   OnThisDayConcert,
+  OnThisDayMatch,
   YearConcerts,
   YearSummary,
 } from './types';
@@ -24,7 +25,7 @@ import { Corner } from '@/utils/radius';
 type Props = {
   yearStr: string;
   stats: DashboardStats;
-  onThisDay: OnThisDayConcert;
+  onThisDay: OnThisDayMatch[];
   panelOnThisDay: OnThisDayConcert;
   yearConcerts: YearConcerts;
   summary: YearSummary | undefined;
@@ -91,16 +92,18 @@ export default function TabletDetailPanel({
     spokenLabel: t(`months.long.${MONTH_KEYS[i]}`),
     value: monthly?.[i + 1] ?? 0,
   }));
-  const { isLast, isFirst, isOnThisDay, milestones } = getYearHighlights(
+  const { isLast, isFirst, onThisDayInYear, milestones } = getYearHighlights(
     yearStr,
     stats,
     onThisDay,
     yearMilestones,
   );
 
-  // Show "Also On This Day" only if it's a different concert from the header OTD
+  // Show "Also On This Day" only for a concert that neither the header nor the highlights show
   const showAlsoOnThisDay =
-    panelOnThisDay !== null && panelOnThisDay.setlistId !== onThisDay?.setlistId;
+    panelOnThisDay !== null &&
+    panelOnThisDay.setlistId !== onThisDay[0]?.setlistId &&
+    !onThisDayInYear.some((c) => c.setlistId === panelOnThisDay.setlistId);
 
   // ── Tablet: detail panel ───────────────────────────────────────────────────
 
@@ -125,13 +128,12 @@ export default function TabletDetailPanel({
         </View>
 
         {/* Concert highlights */}
-        {(isLast || isOnThisDay || isFirst || milestones.length > 0) && (
+        {(isLast || onThisDayInYear.length > 0 || isFirst || milestones.length > 0) && (
           <DetailHighlights
             stats={stats}
-            onThisDay={onThisDay}
+            onThisDay={onThisDayInYear}
             isLast={isLast}
             isFirst={isFirst}
-            isOnThisDay={isOnThisDay}
             milestones={milestones}
             styles={detailStyles}
           />
