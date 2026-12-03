@@ -1,18 +1,25 @@
-import { View, Text, Pressable, StyleSheet } from 'react-native';
+import { View, Text, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import ArtistImage from '@/components/ArtistImage';
 import { formatDate } from '@/utils/date';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
-import type { OnThisDayConcert } from './types';
+import type { OnThisDayMatch } from './types';
 import { useOpenConcert } from './useOpenConcert';
 import { Space } from '@/utils/spacing';
 import { Corner } from '@/utils/radius';
 import { useArtistTint } from '@/utils/useArtistTint';
 import { Chevron } from '@/components/ui';
 
+type Props = {
+  onThisDay: OnThisDayMatch;
+  // Its place among several matches, read out by VoiceOver ("2 of 3").
+  position?: { index: number; total: number };
+  style?: StyleProp<ViewStyle>;
+};
+
 // "On this day" card at the top of the phone layout.
-export default function OnThisDayCard({ onThisDay }: { onThisDay: NonNullable<OnThisDayConcert> }) {
+export default function OnThisDayCard({ onThisDay, position, style }: Props) {
   const colors = useChronicleColors();
   const { t } = useTranslation();
   const openConcert = useOpenConcert();
@@ -62,13 +69,15 @@ export default function OnThisDayCard({ onThisDay }: { onThisDay: NonNullable<On
   });
   return (
     <Pressable
-      style={({ pressed }) => [styles.onThisDayCard, { opacity: pressed ? 0.7 : 1 }]}
+      style={({ pressed }) => [styles.onThisDayCard, style, { opacity: pressed ? 0.7 : 1 }]}
       onPress={() => openConcert(onThisDay.setlistId)}
       accessibilityRole="button"
-      accessibilityLabel={t('dashboard.onThisDayLabel', {
-        count: onThisDay.yearsAgo,
-        artist: onThisDay.artistName,
-      })}
+      accessibilityLabel={[
+        t('dashboard.onThisDayLabel', { count: onThisDay.yearsAgo, artist: onThisDay.artistName }),
+        position && t('dashboard.onThisDayPosition', position),
+      ]
+        .filter(Boolean)
+        .join(', ')}
       accessibilityHint={t('dashboard.opensConcertDetails')}
     >
       <Text style={styles.onThisDayLabel}>

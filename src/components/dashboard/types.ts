@@ -2,6 +2,8 @@ import type { dbOperations } from '@/database/operations';
 
 export type DashboardStats = Awaited<ReturnType<typeof dbOperations.getDashboardStats>>;
 export type OnThisDayConcert = Awaited<ReturnType<typeof dbOperations.getOnThisDayConcert>>;
+// One of the shows around this date (the Dashboard shows them all).
+export type OnThisDayMatch = NonNullable<OnThisDayConcert>;
 export type InsightStats = Awaited<ReturnType<typeof dbOperations.getInsightStats>>;
 export type YearConcerts = Awaited<ReturnType<typeof dbOperations.getSetlistsByYear>>;
 export type Milestone = InsightStats['milestones'][number];

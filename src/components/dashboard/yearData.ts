@@ -3,7 +3,7 @@ import type {
   Milestone,
   MonthCounts,
   MonthlyRow,
-  OnThisDayConcert,
+  OnThisDayMatch,
   YearEnds,
   YearSummary,
 } from './types';
@@ -38,36 +38,36 @@ export const groupMilestonesByYear = (milestones: Milestone[]) =>
 export function getYearHighlights(
   yearStr: string,
   stats: DashboardStats,
-  onThisDay: OnThisDayConcert,
+  onThisDay: OnThisDayMatch[],
   yearMilestones: Milestone[],
 ) {
   const isLast = stats.lastConcert ? yearOf(stats.lastConcert.eventDate) === yearStr : false;
   const isFirst = stats.firstConcert ? yearOf(stats.firstConcert.eventDate) === yearStr : false;
-  const isOnThisDay = onThisDay ? yearOf(onThisDay.eventDate) === yearStr : false;
+  const onThisDayInYear = onThisDay.filter((c) => yearOf(c.eventDate) === yearStr);
   const alreadyShownIds = new Set([
     isLast ? stats.lastConcert?.setlistId : undefined,
     isFirst ? stats.firstConcert?.setlistId : undefined,
-    isOnThisDay ? onThisDay?.setlistId : undefined,
+    ...onThisDayInYear.map((c) => c.setlistId),
   ]);
   const milestones = yearMilestones.filter((m) => !alreadyShownIds.has(m.setlistId));
-  return { isLast, isFirst, isOnThisDay, milestones };
+  return { isLast, isFirst, onThisDayInYear, milestones };
 }
 
 export type YearEntry =
   | { kind: 'milestone'; milestone: Milestone }
-  | { kind: 'onThisDay'; concert: NonNullable<OnThisDayConcert> }
+  | { kind: 'onThisDay'; concert: OnThisDayMatch }
   | { kind: 'yearLast' | 'yearFirst'; concert: YearEnds['first'] };
 
 // Dates are DD-MM-YYYY; YYYYMMDD sorts.
 const sortKey = (eventDate: string) => eventDate.split('-').reverse().join('');
 
 // The phone timeline's entries for a year, newest first: its last and first show, every
-// all-time landmark (1st, 50th, 100th… show) and the "on this day" show in it. A show is
+// all-time landmark (1st, 50th, 100th… show) and the "on this day" shows in it. A show is
 // listed once: "on this day" beats a landmark, and a landmark beats a year end.
 export function getYearEntries(
   yearStr: string,
   ends: YearEnds | undefined,
-  onThisDay: OnThisDayConcert,
+  onThisDay: OnThisDayMatch[],
   yearMilestones: Milestone[],
 ): YearEntry[] {
   const entries: YearEntry[] = [];
@@ -77,8 +77,9 @@ export function getYearEntries(
     shown.add(setlistId);
     entries.push(entry);
   };
-  if (onThisDay && yearOf(onThisDay.eventDate) === yearStr) {
-    add(onThisDay.setlistId, { kind: 'onThisDay', concert: onThisDay });
+  for (const concert of onThisDay) {
+    if (yearOf(concert.eventDate) === yearStr)
+      add(concert.setlistId, { kind: 'onThisDay', concert });
   }
   for (const milestone of yearMilestones)
     add(milestone.setlistId, { kind: 'milestone', milestone });
