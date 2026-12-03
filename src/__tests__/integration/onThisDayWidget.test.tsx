@@ -1,17 +1,23 @@
-import { Platform } from 'react-native';
+import { Platform, PlatformColor } from 'react-native';
 import { router } from 'expo-router';
 import { act, waitFor } from 'expo-router/testing-library';
 import i18n from '@/i18n';
 import { artistTint } from '@/utils/artistTint';
 import { chronicleDark, chronicleLight } from '@/utils/colors';
-import OnThisDayWidget from '@/widgets/OnThisDayWidget';
+import type { WidgetEnvironment } from 'expo-widgets';
+import * as SwiftUI from '@expo/ui/swift-ui';
+import * as modifiers from '@expo/ui/swift-ui/modifiers';
+import OnThisDayWidget, { type OnThisDayWidgetProps } from '@/widgets/OnThisDayWidget';
 import {
   buildOnThisDayTimeline,
   TIMELINE_DAYS,
   updateOnThisDayWidget,
+  WIDGET_MATCHES_PER_DAY,
+  PHOTO_BATCH,
 } from '@/widgets/onThisDayTimeline';
 import { pruneWidgetPhotos, widgetArtistArt } from '@/widgets/widgetArt';
 import { seedDatabase } from '../../../test/database';
+import { getTestDatabase } from '../../../test/expoSqliteNode';
 import { findScreen, launchApp } from '../../../test/screen';
 
 beforeAll(seedDatabase);
@@ -158,5 +164,223 @@ describe('the app', () => {
     await act(async () => router.navigate('/concert/set-1'));
     const setlist = await findScreen('setlist-screen');
     expect(setlist.getByText('In Rainbows Tour')).toBeOnTheScreen();
+  });
+});
+
+// Several concerts around one day: the widget shows the best and its button steps through the
+// others, in the widget itself (iOS runs the press in the widget's runtime and keeps the props
+// it returns).
+describe('a day with several concerts', () => {
+  const from = new Date(2026, 2, 1, 9, 30);
+  const added: string[] = [];
+  const addShow = (id: string, artistMbid: string, eventDate: string) => {
+    added.push(id);
+    getTestDatabase().exec(
+      `INSERT INTO setlists (id, artistMbid, venueId, eventDate, url)
+       VALUES ('${id}', '${artistMbid}', 'venue-3', '${eventDate}', 'https://example.com/${id}')`,
+    );
+  };
+  afterEach(() => {
+    for (const id of added.splice(0))
+      getTestDatabase().exec(`DELETE FROM setlists WHERE id = '${id}'`);
+  });
+
+  // Mar 8, 2026 (day 7): Daft Punk on Mar 8, 2020, The Strokes on Mar 9, 2019, Radiohead (set-1).
+  const addTwoMatches = () => {
+    addShow('w-daft-punk', 'artist-3', '08-03-2020');
+    addShow('w-strokes', 'artist-2', '09-03-2019');
+  };
+
+  it('shows the best and keeps the others, in the Dashboard order', async () => {
+    addTwoMatches();
+    const { props } = (await buildOnThisDayTimeline(from, t))[7];
+    expect(props).toMatchObject({
+      artistName: 'Daft Punk',
+      position: '1 of 3',
+      page: 0,
+      url: 'chronicles:///concert/w-daft-punk',
+      nextLabel: 'Next show around this date',
+    });
+    expect(props.more.map((m) => [m.artistName, m.position, m.heading, m.url])).toEqual([
+      ['The Strokes', '2 of 3', 'ON THIS DAY · 7 YEARS AGO', 'chronicles:///concert/w-strokes'],
+      ['Radiohead', '3 of 3', 'ON THIS DAY · 2 YEARS AGO', 'chronicles:///concert/set-1'],
+    ]);
+  });
+
+  it('has no position and nothing more on a day with one concert', async () => {
+    const { props } = (await buildOnThisDayTimeline(from, t))[7];
+    expect(props).toMatchObject({ artistName: 'Radiohead', position: '', more: [] });
+  });
+
+  it(`keeps at most ${WIDGET_MATCHES_PER_DAY} concerts a day`, async () => {
+    for (let year = 2010; year < 2016; year++) addShow(`w-${year}`, 'artist-5', `08-03-${year}`);
+    const { props } = (await buildOnThisDayTimeline(from, t))[7];
+    expect(props.more).toHaveLength(WIDGET_MATCHES_PER_DAY - 1);
+    expect(props.position).toBe(`1 of ${WIDGET_MATCHES_PER_DAY}`);
+  });
+
+  // The layout as the widget runtime runs it: its source, with @expo/ui and a JSX factory
+  // that builds plain elements (expo-widgets' bundle/index.ts does the same).
+  type Node = { type?: unknown; props?: Record<string, unknown> };
+  const element = (type: unknown, { key, ...props }: Record<string, unknown>) => ({
+    type,
+    key,
+    props,
+  });
+  const scope = Object.fromEntries(
+    Object.entries({
+      ...SwiftUI,
+      ...modifiers,
+      PlatformColor,
+      _jsx: element,
+      _jsxs: element,
+    }).filter(([name]) => /^[A-Za-z_$][\w$]*$/.test(name)),
+  );
+  const source = (OnThisDayWidget as unknown as { layout: string }).layout;
+  // Runs the widget's source, as its runtime does.
+  const onThisDayLayout = new Function(...Object.keys(scope), `return (${source});`)(
+    ...Object.values(scope),
+  ) as (props: OnThisDayWidgetProps, environment: WidgetEnvironment) => unknown;
+  // Every element in the layout's tree, without rendering it (as the widget runtime walks it).
+  const elements = (node: unknown): Node[] => {
+    if (Array.isArray(node)) return node.flatMap(elements);
+    if (!node || typeof node !== 'object' || !('props' in node)) return [];
+    const element = node as Node;
+    return [element, ...elements(element.props?.children)];
+  };
+  const texts = (tree: unknown) =>
+    elements(tree)
+      .map((e) => e.props?.children)
+      .filter((c): c is string => typeof c === 'string');
+  const environment = (widgetFamily: string) =>
+    ({ widgetFamily, colorScheme: 'light' }) as unknown as WidgetEnvironment;
+  const press = (tree: unknown) => {
+    const button = elements(tree).find((e) => e.props?.target === 'next-match');
+    return (button?.props?.onPress as () => unknown)();
+  };
+
+  // Each size has a layout with the artist's photo and one without.
+  const withPhoto = (props: OnThisDayWidgetProps): OnThisDayWidgetProps => ({
+    ...props,
+    photo: 'file:///widgets/a.jpg',
+    more: props.more.map((m) => ({ ...m, photo: 'file:///widgets/b.jpg' })),
+  });
+
+  it.each([
+    ['systemSmall', false],
+    ['systemMedium', false],
+    ['systemSmall', true],
+    ['systemMedium', true],
+  ])('steps to the next concert and back to the first (%s, photo: %s)', async (family, photo) => {
+    addTwoMatches();
+    const day = (await buildOnThisDayTimeline(from, t))[7].props;
+    const props = photo ? withPhoto(day) : day;
+    const first = onThisDayLayout(props, environment(family as string));
+    expect(texts(first)).toEqual(expect.arrayContaining(['Daft Punk', '1 of 3']));
+    expect(press(first)).toEqual({ page: 1 });
+
+    const second = onThisDayLayout({ ...props, page: 1 }, environment(family as string));
+    expect(texts(second)).toEqual(expect.arrayContaining(['The Strokes', '2 of 3']));
+    expect(texts(second)).not.toContain('Daft Punk');
+    // A tap anywhere else opens the concert on show.
+    expect(JSON.stringify(second)).toContain('chronicles:///concert/w-strokes');
+    expect(JSON.stringify(second)).not.toContain('chronicles:///concert/w-daft-punk');
+    if (photo) expect(JSON.stringify(second)).toContain('file:///widgets/b.jpg');
+
+    const last = onThisDayLayout({ ...props, page: 2 }, environment(family as string));
+    expect(press(last)).toEqual({ page: 0 });
+  });
+
+  it('takes the colors of the concert on show, light and dark', async () => {
+    addTwoMatches();
+    const day = (await buildOnThisDayTimeline(from, t))[7].props;
+    const tinted = (background: string) => ({ ...day.light, background });
+    const props = {
+      ...day,
+      light: tinted('#aaaaaa'),
+      dark: tinted('#bbbbbb'),
+      more: day.more.map((m, i) => ({
+        ...m,
+        light: tinted(`#11111${i}`),
+        dark: tinted(`#22222${i}`),
+      })),
+      page: 1,
+    };
+    for (const [scheme, color] of [
+      ['light', '#111110'],
+      ['dark', '#222220'],
+    ]) {
+      const tree = JSON.stringify(
+        onThisDayLayout(props, { widgetFamily: 'systemMedium', colorScheme: scheme } as never),
+      );
+      expect(tree).toContain(color);
+      expect(tree).not.toContain(scheme === 'light' ? '#aaaaaa' : '#bbbbbb');
+    }
+  });
+
+  it('shows the last concert when the stored page is past the end', async () => {
+    addTwoMatches();
+    const { props } = (await buildOnThisDayTimeline(from, t))[7];
+    const tree = onThisDayLayout({ ...props, page: 9 }, environment('systemMedium'));
+    expect(texts(tree)).toEqual(expect.arrayContaining(['Radiohead', '3 of 3']));
+    expect(press(tree)).toEqual({ page: 0 });
+  });
+
+  it('tells VoiceOver what the button does and where it is', async () => {
+    addTwoMatches();
+    const { props } = (await buildOnThisDayTimeline(from, t))[7];
+    const tree = JSON.stringify(onThisDayLayout(props, environment('systemSmall')));
+    expect(tree).toContain('Next show around this date, 1 of 3');
+  });
+
+  it(`looks up at most ${PHOTO_BATCH} photos at once`, async () => {
+    const art = widgetArtistArt as jest.Mock;
+    // Ten artists, one a day from Mar 8 to Mar 17, 2019.
+    for (let i = 0; i < 10; i++) {
+      getTestDatabase().exec(
+        `INSERT OR REPLACE INTO artists (mbid, name, url) VALUES ('wa-${i}', 'Band ${i}', 'https://example.com/wa-${i}')`,
+      );
+      addShow(`wa-show-${i}`, `wa-${i}`, `${String(8 + i).padStart(2, '0')}-03-2019`);
+    }
+    let running = 0;
+    let most = 0;
+    art.mockImplementation(async () => {
+      running++;
+      most = Math.max(most, running);
+      // One step later: a batch starts all its lookups before any ends.
+      await Promise.resolve();
+      running--;
+      return { photo: '', color: '' };
+    });
+    try {
+      art.mockClear();
+      await buildOnThisDayTimeline(from, t);
+      // Every artist still gets its photo, a batch at a time.
+      const asked = art.mock.calls.map(([mbid]) => mbid);
+      for (let i = 0; i < 10; i++) expect(asked).toContain(`wa-${i}`);
+      expect(most).toBe(PHOTO_BATCH);
+    } finally {
+      art.mockReset().mockResolvedValue({ photo: '', color: '' });
+      // The shows first: they point at the artists.
+      getTestDatabase().exec(`DELETE FROM setlists WHERE id LIKE 'wa-show-%'`);
+      getTestDatabase().exec(`DELETE FROM artists WHERE mbid LIKE 'wa-%'`);
+    }
+  });
+
+  it('has no button on a day with one concert', async () => {
+    const { props } = (await buildOnThisDayTimeline(from, t))[7];
+    const tree = onThisDayLayout(props, environment('systemMedium'));
+    expect(elements(tree).some((e) => e.props?.target === 'next-match')).toBe(false);
+  });
+
+  // The app gives the widget new days and the new layout on the same start; until then the
+  // widget can hold days saved before the button existed.
+  it('shows a day saved before the button existed', async () => {
+    const { props } = (await buildOnThisDayTimeline(from, t))[7];
+    const { more, page, position, nextLabel, ...older } = props;
+    void [more, page, position, nextLabel];
+    const tree = onThisDayLayout(older as typeof props, environment('systemMedium'));
+    expect(texts(tree)).toContain('Radiohead');
+    expect(elements(tree).some((e) => e.props?.target === 'next-match')).toBe(false);
   });
 });

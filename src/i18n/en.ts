@@ -95,6 +95,8 @@ export default {
     widgetHeading: 'ON THIS DAY',
     widgetEmpty: 'No concert on this day',
     widgetNext: 'Next: {{date}} · {{artist}}',
+    // VoiceOver: the widget's button that shows the next show around this date.
+    widgetNextMatch: 'Next show around this date',
     alsoOnThisDayLabel_one: 'Also on this day {{count}} year ago: {{artist}}',
     alsoOnThisDayLabel_other: 'Also on this day {{count}} years ago: {{artist}}',
     countryLabel_one: 'country',

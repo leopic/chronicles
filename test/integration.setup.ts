@@ -23,10 +23,12 @@ jest.mock('../node_modules/expo-app-metrics/build/module', () =>
 jest.mock('expo-dev-client', () => ({ registerDevMenuItems: jest.fn() }));
 
 // The home screen widget lives in its own iOS extension; Jest has no native side for it. Each
-// widget records the timeline the app gives it, so tests can read it.
+// widget records the timeline the app gives it, so tests can read it, and keeps its layout: the
+// source the widget runtime runs (the 'widget' directive turns the function into a string).
 jest.mock('expo-widgets', () => ({
-  createWidget: (name: string) => ({
+  createWidget: (name: string, layout: string) => ({
     name,
+    layout,
     updateTimeline: jest.fn(),
     updateSnapshot: jest.fn(),
     reload: jest.fn(),

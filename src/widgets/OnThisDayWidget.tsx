@@ -1,7 +1,9 @@
-import { HStack, Image, Rectangle, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
+import { Button, HStack, Image, Rectangle, Spacer, Text, VStack, ZStack } from '@expo/ui/swift-ui';
 import {
+  accessibilityLabel,
   aspectRatio,
   background,
+  buttonStyle,
   clipShape,
   clipped,
   containerBackground,
@@ -10,6 +12,7 @@ import {
   frame,
   lineLimit,
   minimumScaleFactor,
+  monospacedDigit,
   padding,
   resizable,
   widgetURL,
@@ -28,16 +31,10 @@ export type WidgetPalette = {
   muted: string;
 };
 
-/**
- * One day of the home screen widget. The app builds these (strings already translated, colors
- * from the palette): the widget runs in its own runtime and can't read the database or i18n.
- * Only strings: a null can't cross into the native side, so "none" is an empty string.
- */
-export type OnThisDayWidgetProps = {
+/** One concert the widget can show; a day can have several (see `more`). */
+export type WidgetMatch = {
   /** "ON THIS DAY · 3 YEARS AGO", or "ON THIS DAY" on a day without a concert. */
   heading: string;
-  /** "ON THIS DAY", for the small widget, which says how long ago under the artist. */
-  headingShort: string;
   /** "3 years ago"; empty on a day without a concert. */
   yearsAgo: string;
   /** The concert's artist; empty on a day without one. */
@@ -50,14 +47,34 @@ export type OnThisDayWidgetProps = {
   tour: string;
   /** The artist's photo in the shared widgets folder (a file URI), or empty. */
   photo: string;
-  /** "No concert on this day", for a day without one. */
-  emptyTitle: string;
-  /** "Next: Dec 14 · Radiohead", the next day in the timeline that has a concert. */
-  nextLine: string;
+  /** "2 of 3" when the day has several concerts, else empty. */
+  position: string;
   /** Opens the concert in the app (or the app on a day without one). */
   url: string;
   light: WidgetPalette;
   dark: WidgetPalette;
+};
+
+/**
+ * One day of the home screen widget: its best concert, flat, and the others in `more`. The app
+ * builds these (strings already translated, colors from the palette): the widget runs in its
+ * own runtime and can't read the database or i18n.
+ * Only strings, numbers and lists of them: a null can't cross into the native side, so "none"
+ * is an empty string.
+ */
+export type OnThisDayWidgetProps = WidgetMatch & {
+  /** "ON THIS DAY", for the small widget, which says how long ago under the artist. */
+  headingShort: string;
+  /** "No concert on this day", for a day without one. */
+  emptyTitle: string;
+  /** "Next: Dec 14 · Radiohead", the next day in the timeline that has a concert. */
+  nextLine: string;
+  /** The day's other concerts, in the Dashboard's order. */
+  more: WidgetMatch[];
+  /** Which concert shows: 0 is the flat one, n is `more[n - 1]`. The button moves it on. */
+  page: number;
+  /** VoiceOver's name for the button. */
+  nextLabel: string;
 };
 
 // The concert you saw around this day in an earlier year, as on the Dashboard card: the heading
@@ -104,15 +121,61 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
     );
   }
   /* eslint-enable i18next/no-literal-string */
-  const palette = environment.colorScheme === 'dark' ? props.dark : props.light;
+  // The concert on show: the best one, or the one the button stepped to. A day saved before
+  // the button existed has no `more`.
+  const more = props.more ?? [];
+  const total = 1 + more.length;
+  const page = Math.min(props.page ?? 0, total - 1);
+  const shown: WidgetMatch = page > 0 ? more[page - 1] : props;
+  const palette = environment.colorScheme === 'dark' ? shown.dark : shown.light;
   const small = environment.widgetFamily === 'systemSmall';
   // The widget has no content margins (see app.config.js), so the photo reaches its edges.
   const inset = 16;
   // As large as the widget lets it be (SwiftUI's .infinity can't cross from JS).
   const fill = frame({ maxWidth: 1000, maxHeight: 1000 });
   const photo = (
-    <Image uiImage={props.photo} modifiers={[resizable(), aspectRatio({ contentMode: 'fill' })]} />
+    <Image uiImage={shown.photo} modifiers={[resizable(), aspectRatio({ contentMode: 'fill' })]} />
   );
+  // "2 of 3 ›": shows the day's next concert, in the widget (iOS 17 runs the press here and
+  // keeps the returned props). After the last, the first again. A tap anywhere else opens the
+  // concert on show.
+  const nextButton =
+    total > 1 ? (
+      <Button
+        target="next-match"
+        onPress={() => ({ page: (page + 1) % total })}
+        modifiers={[
+          buttonStyle('plain'),
+          // The label replaces the visible text, so it says the position too.
+          accessibilityLabel(`${props.nextLabel}, ${shown.position}`),
+        ]}
+      >
+        <HStack
+          spacing={3}
+          modifiers={[
+            padding({ horizontal: 7, vertical: 3 }),
+            background(palette.background),
+            clipShape('capsule'),
+          ]}
+        >
+          <Text
+            modifiers={[
+              font({ size: 10, weight: 'bold' }),
+              foregroundStyle(palette.text),
+              monospacedDigit(),
+            ]}
+          >
+            {shown.position}
+          </Text>
+          {/* Sized like its text: the widget runtime can't import IconSize. */}
+          <Image
+            systemName="chevron.right"
+            color={palette.accent}
+            modifiers={[font({ size: 9, weight: 'bold' })]}
+          />
+        </HStack>
+      </Button>
+    ) : null;
   const heading = (
     <Text
       modifiers={[
@@ -123,7 +186,7 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
         minimumScaleFactor(0.8),
       ]}
     >
-      {small ? props.headingShort : props.heading}
+      {small ? props.headingShort : shown.heading}
     </Text>
   );
   const artist = (
@@ -134,7 +197,7 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
         lineLimit(2),
       ]}
     >
-      {props.artistName}
+      {shown.artistName}
     </Text>
   );
   const line = (text: string, color: string, strong = false, lines = 1) => (
@@ -150,13 +213,22 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
     </Text>
   );
 
+  // Small: the top has no room next to the heading, so the button sits next to how long ago.
+  const yearsAgoRow = (
+    <HStack spacing={4}>
+      {line(shown.yearsAgo, palette.muted, true)}
+      <Spacer />
+      {nextButton}
+    </HStack>
+  );
+
   // Small, with a photo: the photo fills it and fades into the background at the bottom,
   // under the artist and how long ago. The heading sits on a chip at the top.
-  if (small && props.artistName && props.photo) {
+  if (small && shown.artistName && shown.photo) {
     return (
       <ZStack
         alignment="topLeading"
-        modifiers={[containerBackground(palette.background, 'widget'), widgetURL(props.url)]}
+        modifiers={[containerBackground(palette.background, 'widget'), widgetURL(shown.url)]}
       >
         <ZStack modifiers={[fill, clipped()]}>{photo}</ZStack>
         <Rectangle
@@ -184,7 +256,7 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
           </Text>
           <Spacer />
           {artist}
-          {line(props.yearsAgo, palette.muted, true)}
+          {yearsAgoRow}
         </VStack>
       </ZStack>
     );
@@ -194,20 +266,26 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
   // A fade hid part of the photo; at half the width the (square) photo shows almost whole.
   // Both halves ask for all the room, so SwiftUI splits the width evenly. A tour name rarely
   // fits that half on one line, so it gets two.
-  if (!small && props.artistName && props.photo) {
+  // The button sits on the photo's corner: the details' half has no room left for it.
+  if (!small && shown.artistName && shown.photo) {
     return (
       <HStack
         spacing={0}
-        modifiers={[containerBackground(palette.background, 'widget'), widgetURL(props.url)]}
+        modifiers={[containerBackground(palette.background, 'widget'), widgetURL(shown.url)]}
       >
-        <ZStack modifiers={[fill, clipped()]}>{photo}</ZStack>
+        <ZStack alignment="topLeading" modifiers={[fill, clipped()]}>
+          {photo}
+          {nextButton ? (
+            <HStack modifiers={[padding({ all: inset - 2 })]}>{nextButton}</HStack>
+          ) : null}
+        </ZStack>
         <VStack alignment="leading" spacing={2} modifiers={[padding({ all: inset }), fill]}>
           {heading}
           <Spacer />
           {artist}
-          {props.venue ? line(props.venue, palette.text, true) : null}
-          {props.cityDate ? line(props.cityDate, palette.muted) : null}
-          {props.tour ? line(props.tour, palette.accent, false, 2) : null}
+          {shown.venue ? line(shown.venue, palette.text, true) : null}
+          {shown.cityDate ? line(shown.cityDate, palette.muted) : null}
+          {shown.tour ? line(shown.tour, palette.accent, false, 2) : null}
         </VStack>
       </HStack>
     );
@@ -220,20 +298,24 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
       spacing={2}
       modifiers={[
         containerBackground(palette.background, 'widget'),
-        widgetURL(props.url),
+        widgetURL(shown.url),
         padding({ all: inset }),
         fill,
       ]}
     >
-      {heading}
+      <HStack spacing={4}>
+        {heading}
+        <Spacer />
+        {small ? null : nextButton}
+      </HStack>
       <Spacer />
-      {props.artistName ? (
+      {shown.artistName ? (
         <VStack alignment="leading" spacing={2}>
           {artist}
-          {small ? line(props.yearsAgo, palette.muted, true) : null}
-          {!small && props.venue ? line(props.venue, palette.text, true) : null}
-          {!small && props.cityDate ? line(props.cityDate, palette.muted) : null}
-          {!small && props.tour ? line(props.tour, palette.accent) : null}
+          {small ? yearsAgoRow : null}
+          {!small && shown.venue ? line(shown.venue, palette.text, true) : null}
+          {!small && shown.cityDate ? line(shown.cityDate, palette.muted) : null}
+          {!small && shown.tour ? line(shown.tour, palette.accent) : null}
         </VStack>
       ) : (
         <VStack alignment="leading" spacing={2}>
