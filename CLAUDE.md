@@ -223,8 +223,8 @@ checks in `agent-fix.yml` and the close gate name these logins: renaming an App 
 
 The fixer runs on Opus. A second model reviews each agent PR: the `review` job (Sonnet) reads
 the fix and posts Must fix / Can wait / Won't fix through Soundcheck. It has no shell, and its
-own key (`REVIEW_ANTHROPIC_API_KEY`, a Console workspace with a spend limit) in its own
-`review` environment (main only). A Must fix in round 1 dispatches `agent-fix.yml` once more
+own claude.ai token (`REVIEW_OAUTH_TOKEN`, from `claude setup-token`, revocable on its own) in
+its own `review` environment (main only). A Must fix in round 1 dispatches `agent-fix.yml` once more
 with `round: 2` (the `round-two` job, `actions: write` only): the fixer works through the
 findings on the same PR and the review runs again. After round 2 it stops: the PR gets
 `review:passed` or `review:changes-requested`, and Leo decides.
