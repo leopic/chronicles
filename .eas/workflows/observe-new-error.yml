@@ -1,4 +1,4 @@
-# A new EAS Observe error group in the preview app on iOS starts the GitHub intake
+# A new EAS Observe error group in the preview app starts the GitHub intake
 # (.github/workflows/observe-intake.yml) with the group's fingerprint. The intake does the rest:
 # its guards, the issue and the agent. Only the default branch's copy of this file counts, and
 # groups that already exist start nothing.
@@ -11,8 +11,10 @@ name: Observe new error
 on:
   observe:
     new_error:
+      # No `platforms` filter: the event's platform can be null (docs: `observe.event.platform`),
+      # and a filter only checks a group's first error, so a null one would never start a run.
+      # The app ships on iOS only; the intake looks the group up on iOS.
       environments: [preview]
-      platforms: [ios]
 
 jobs:
   dispatch:
