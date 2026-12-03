@@ -215,8 +215,8 @@ Two GitHub Apps act for the flow, each limited to this repo. **Chronicles Roadie
 (`chronicles-roadie[bot]`, contents and pull requests) pushes the fix and opens the PR, so CI
 runs on it without an "Approve and run workflows" click; its key (`AGENT_APP_PRIVATE_KEY`,
 `AGENT_APP_CLIENT_ID`) is in the `agent-publish` environment. **Chronicles Soundcheck**
-(`chronicles-soundcheck[bot]`, issues only) opens the intake issue, writes the comments and
-labels, and closes the issue when the PR merges (`agent-close-issue.yml`; GitHub doesn't close
+(`chronicles-soundcheck[bot]`, issues; pull requests for the review's comment and labels)
+opens the intake issue, writes the comments and labels, and closes the issue when the PR merges (`agent-close-issue.yml`; GitHub doesn't close
 it for an App's merge); its key (`TRIAGE_APP_PRIVATE_KEY`, `TRIAGE_APP_CLIENT_ID`) is in
 `observe`, `triage` and `agent-publish`. All three environments accept `main` only. The trust
 checks in `agent-fix.yml` and the close gate name these logins: renaming an App changes them.

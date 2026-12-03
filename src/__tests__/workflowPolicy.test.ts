@@ -51,10 +51,13 @@ const SOUNDCHECK = {
   'private-key': '${{ secrets.TRIAGE_APP_PRIVATE_KEY }}',
   'permission-issues': 'write',
 };
-function expectSoundcheck(job: Job) {
+// onPr: the job comments or labels on a PR, which needs PR rights too.
+function expectSoundcheck(job: Job, onPr = false) {
   const step = job.steps.find((s) => s.id === 'soundcheck');
   expect(step?.uses).toMatch(/^actions\/create-github-app-token@[0-9a-f]{40}$/);
-  expect(step?.with).toEqual(SOUNDCHECK);
+  expect(step?.with).toEqual(
+    onPr ? { ...SOUNDCHECK, 'permission-pull-requests': 'write' } : SOUNDCHECK,
+  );
   expect(JSON.stringify(job)).not.toContain('github.token');
   // Every step that runs gh gets the token; without it gh fails at run time.
   for (const s of job.steps.filter((s) => /\bgh (issue|api|pr) /.test(s.run ?? '')))
@@ -400,7 +403,7 @@ describe('the review round', () => {
   it('posts the review as Soundcheck, from a job without agent code', () => {
     expect(report.environment).toBe('triage');
     expect(report.permissions).toEqual({});
-    expectSoundcheck(report);
+    expectSoundcheck(report, true);
   });
 
   // Runs the post step with a fake gh that logs its calls; returns them and the step output.
@@ -482,8 +485,8 @@ describe('the review round', () => {
     },
   );
 
-  // Soundcheck may write issues only. On a PR, gh issue comment/edit use GraphQL, which needs PR
-  // rights ("Resource not accessible by integration"); the REST issue endpoints don't.
+  // Soundcheck writes on the PR through the REST issue endpoints. gh issue comment/edit go through
+  // GraphQL, which failed there ("Resource not accessible by integration").
   it('writes to the PR through the REST issue endpoints', () => {
     const lines = [...report.steps, ...workflow.jobs.publish.steps]
       .flatMap((s) => (s.run ?? '').split('\n'))
@@ -651,7 +654,7 @@ it('publishes as the App, from the publish job only', () => {
   const publish = workflow.jobs.publish;
   expect(publish.environment).toBe('agent-publish');
   expect(publish.permissions).toEqual({});
-  expectSoundcheck(publish);
+  expectSoundcheck(publish, true);
   const withKey = Object.entries(workflow.jobs).filter(([, job]) =>
     JSON.stringify(job).includes('AGENT_APP_PRIVATE_KEY'),
   );

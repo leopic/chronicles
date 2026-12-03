@@ -401,13 +401,15 @@ jobs:
       BRANCH: agent/issue-${{ inputs.issue_number || github.event.issue.number }}
       ROUND: ${{ inputs.round || 1 }}
     steps:
-      # Soundcheck: the triage App. Only this repo, only issues.
+      # Soundcheck: the triage App. Only this repo, issues and (round 2) the PR comment.
       - id: soundcheck
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
           permission-issues: write
+          # A comment or label on a PR needs PR rights, even through the REST issue endpoints.
+          permission-pull-requests: write
 
       # Roadie: the fixer App. Only this repo, only what publishing needs.
       - id: app
@@ -504,7 +506,7 @@ jobs:
             # The PR keeps its title and story; round 2's notes go in a comment.
             { echo "🔁 Round 2: Roadie worked through the review."; echo; tail -n +2 "$in/pr.md" | head -c 60000; } \
               > "$RUNNER_TEMP/round2.md"
-            # REST: Soundcheck has issues: write only; gh's GraphQL call on a PR needs PR rights.
+            # On a PR, comments and labels need the token's pull-requests: write.
             gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -F "body=@$RUNNER_TEMP/round2.md" >/dev/null
             echo "pr=$pr" >> "$GITHUB_OUTPUT"
             echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
@@ -639,13 +641,15 @@ jobs:
       PR: ${{ needs.publish.outputs.pr }}
       ROUND: ${{ inputs.round || 1 }}
     steps:
-      # Soundcheck: the triage App. Only this repo, only issues (PR comments and labels too).
+      # Soundcheck: the triage App. Only this repo: issues, and the PR's comment and labels.
       - id: soundcheck
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
           permission-issues: write
+          # A comment or label on a PR needs PR rights, even through the REST issue endpoints.
+          permission-pull-requests: write
 
       # This workflow's commit: the token scanner.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -679,7 +683,7 @@ jobs:
             echo
             tail -n +2 "$review" | head -c 60000
           } > "$RUNNER_TEMP/review.md"
-          # REST: Soundcheck has issues: write only; gh's GraphQL calls on a PR need PR rights.
+          # On a PR, comments and labels need the token's pull-requests: write.
           api="repos/$GITHUB_REPOSITORY/issues/$PR"
           gh api "$api/comments" -F "body=@$RUNNER_TEMP/review.md" >/dev/null
           if [ "$verdict" = ok ]; then
