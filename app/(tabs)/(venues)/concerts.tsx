@@ -21,8 +21,9 @@ import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
 
 // Up to three initials for the venue tile: "Madison Square Garden" → "MSG".
-function venueInitials({ name = '' }: DBVenue): string {
-  return name
+// SQLite returns null for a missing column, which a default parameter doesn't replace.
+function venueInitials({ name }: DBVenue): string {
+  return (name ?? '')
     .split(' ')
     .filter(Boolean)
     .map((word) => word[0])
@@ -32,8 +33,8 @@ function venueInitials({ name = '' }: DBVenue): string {
 }
 
 // The venue's setlist.fm page without the scheme, e.g. "setlist.fm/venue/astra-berlin.html".
-function setlistFmPath({ url = '' }: DBVenue): string {
-  return url.replace(/^https?:\/\/(www\.)?/, '');
+function setlistFmPath({ url }: DBVenue): string {
+  return (url ?? '').replace(/^https?:\/\/(www\.)?/, '');
 }
 
 interface ConcertWithDetails extends SetlistWithDetails {
@@ -333,7 +334,8 @@ export default function VenueConcertsListScreen() {
     </View>
   );
   const subtitle = <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>;
-  const link = venue && (
+  // No link for a venue stored without a setlist.fm URL.
+  const link = venue?.url ? (
     <Pressable
       style={styles.link}
       onPress={() => openWebUrl(venue.url)}
@@ -342,7 +344,7 @@ export default function VenueConcertsListScreen() {
     >
       <Text style={styles.linkText}>{setlistFmPath(venue)}</Text>
     </Pressable>
-  );
+  ) : null;
 
   // The tile and name, the visits and the setlist.fm link.
   const headerBody = (
