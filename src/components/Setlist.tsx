@@ -330,7 +330,8 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       activeSets
         .flatMap((set) => set.songs ?? [])
         .flatMap((song) => (song.withArtist ? [song.withArtist] : []))
-        .map(({ name = '' }) => name.trim())
+        // A guest missing from the artists table comes back from the join with a null name.
+        .map(({ name }) => (name ?? '').trim())
         .filter(Boolean),
     ),
   ];
