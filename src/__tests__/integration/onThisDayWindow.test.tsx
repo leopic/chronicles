@@ -58,11 +58,13 @@ it('skips a concert from a few days ago across New Year', async () => {
 it('matches Feb 29 with Feb 28 in a year without one', async () => {
   addShow('feb-28', '28-02-2019');
   addShow('mar-1', '01-03-2019');
-  expect(await onThisDay(new Date(2032, 1, 29))).toMatchObject({
-    setlistId: 'feb-28',
+  await onThisDay(new Date(2032, 1, 29));
+  // Mar 1 is the later concert, so it comes first.
+  expect(await dbOperations.getOnThisDayConcerts()).toEqual([
+    expect.objectContaining({ setlistId: 'mar-1', exactDay: false }),
     // Feb 29 is Feb 28 in 2019: "on this day".
-    exactDay: true,
-  });
+    expect.objectContaining({ setlistId: 'feb-28', exactDay: true }),
+  ]);
 });
 
 it('matches Feb 29 with Feb 28 on the tablet year panel too', async () => {

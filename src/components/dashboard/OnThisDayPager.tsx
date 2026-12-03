@@ -15,7 +15,7 @@ const DOT = 6;
 // More dots than this run past the screen edge; the timeline still lists every match.
 export const MAX_PAGES = 10;
 
-// The phone's "on this day" card. Several matches become pages to swipe through, best first,
+// The phone's "on this day" card. Several matches become pages to swipe through, most recent first,
 // with a dot per page under them.
 export default function OnThisDayPager({ concerts }: { concerts: OnThisDayMatch[] }) {
   const colors = useChronicleColors();

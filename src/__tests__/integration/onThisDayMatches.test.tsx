@@ -48,17 +48,18 @@ const addThreeMatches = () => {
   addShow('otd-arctic', 'artist-4', 'venue-4', '17-03-2024'); // two days off
 };
 
-it('lists every match, nearest day first, then the most recent year', async () => {
+it('lists every match, the most recent concert first', async () => {
   addThreeMatches();
   const matches = await dbOperations.getOnThisDayConcerts();
+  // Arctic Monkeys are two days off but two days later than Radiohead, so they come first.
   expect(matches.map((m) => [m.setlistId, m.yearsAgo])).toEqual([
-    ['set-1', 2],
-    ['otd-daft-punk', 6],
-    ['otd-strokes', 4],
     ['otd-arctic', 2],
+    ['set-1', 2],
+    ['otd-strokes', 4],
+    ['otd-daft-punk', 6],
   ]);
-  // The widget keeps showing the best one.
-  expect(await dbOperations.getOnThisDayConcert()).toMatchObject({ setlistId: 'set-1' });
+  // The iPad top bar shows the first one.
+  expect(await dbOperations.getOnThisDayConcert()).toMatchObject({ setlistId: 'otd-arctic' });
 });
 
 it('shows one card, with no pages, when one show matches', async () => {
@@ -99,10 +100,10 @@ it('pages through every match on a phone', async () => {
   await launchApp();
 
   for (const label of [
-    'On this day 2 years ago: Radiohead, 1 of 4',
-    'On this day 6 years ago: Daft Punk, 2 of 4',
+    'Around this date 2 years ago: Arctic Monkeys, 1 of 4',
+    'On this day 2 years ago: Radiohead, 2 of 4',
     'Around this date 4 years ago: The Strokes, 3 of 4',
-    'Around this date 2 years ago: Arctic Monkeys, 4 of 4',
+    'On this day 6 years ago: Daft Punk, 4 of 4',
   ])
     expect(await screen.findByLabelText(label)).toBeOnTheScreen();
   // A swipe stops on a whole page.
@@ -162,8 +163,10 @@ it('lists each match among the year highlights on an iPad', async () => {
   addThreeMatches();
   mockIsTablet = true;
   await launchApp();
-  // The top bar keeps the best match.
-  expect(await screen.findByLabelText('On this day 2 years ago: Radiohead')).toBeOnTheScreen();
+  // The top bar shows the most recent match.
+  expect(
+    await screen.findByLabelText('Around this date 2 years ago: Arctic Monkeys'),
+  ).toBeOnTheScreen();
 
   await fireEvent.press(await screen.findByLabelText('2024, 5 shows'));
   // Arctic Monkeys shows twice in 2024: in the highlights and in the year's shows.

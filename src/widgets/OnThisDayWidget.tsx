@@ -125,7 +125,7 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
     );
   }
   /* eslint-enable i18next/no-literal-string */
-  // The concert on show: the best one, or the one the button stepped to. A day saved before
+  // The concert on show: the most recent one, or the one the button stepped to. A day saved before
   // the button existed has no `more`.
   const more = props.more ?? [];
   const total = 1 + more.length;
