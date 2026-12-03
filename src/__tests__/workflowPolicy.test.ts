@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -74,7 +82,10 @@ it('starts on a label only when Leo adds it', () => {
 // own issue or on one the intake opened (one it paused over the daily cap).
 it('starts from a call with an issue number, or from Leo labeling his or an intake issue', () => {
   expect(workflow.on.workflow_call).toEqual({
-    inputs: { issue_number: { type: 'number', required: true } },
+    inputs: {
+      issue_number: { type: 'number', required: true },
+      round: { type: 'number', required: false, default: 1 },
+    },
   });
   for (const name of ['fix', 'pick-up']) {
     const condition = (workflow.jobs[name].if ?? '').replace(/\s+/g, ' ').trim();
@@ -235,7 +246,10 @@ it('runs no project code in a job that can write', () => {
 
 it('publishes only through the patch check', () => {
   const runs = workflow.jobs.publish.steps.map((step) => step.run ?? '').join('\n');
-  expect(runs).toContain('.github/scripts/apply-agent-patch.sh');
+  // main's scripts, copied before round 2 switches to the PR branch.
+  expect(runs).toContain('cp -R .github/scripts "$scripts"');
+  expect(runs.indexOf('cp -R .github/scripts')).toBeLessThan(runs.indexOf('git switch'));
+  expect(runs).toContain('"$scripts/apply-agent-patch.sh"');
   expect(runs).toContain('.github/scripts/find-tokens.sh');
   expect(runs.indexOf('apply-agent-patch.sh')).toBeLessThan(runs.indexOf('git push'));
 });
@@ -243,7 +257,7 @@ it('publishes only through the patch check', () => {
 // agentPrBody.test.ts tests the script; this keeps the publish step on it.
 it('builds the PR body only with the body script', () => {
   const runs = workflow.jobs.publish.steps.map((step) => step.run ?? '').join('\n');
-  expect(runs).toContain('.github/scripts/agent-pr-body.sh "$in/pr.md" "$ISSUE"');
+  expect(runs).toContain('"$scripts/agent-pr-body.sh" "$in/pr.md" "$ISSUE"');
   expect(runs).toContain('--body-file "$RUNNER_TEMP/body.md"');
   expect(runs).not.toMatch(/printf[^\n]*Fixes/);
   const prompt = String(agentStep?.with?.prompt).replace(/\s+/g, ' ');
@@ -296,6 +310,140 @@ it('runs an exact eas-cli version with the Expo token', () => {
     expect(versions.length).toBeGreaterThan(0);
     for (const version of versions) expect(version).toMatch(/^eas-cli@\d+\.\d+\.\d+$/);
   }
+});
+
+// A second model reviews each agent PR; a Must fix starts one more round, then it stops.
+describe('the review round', () => {
+  const review = workflow.jobs.review;
+  const report = workflow.jobs['review-report'];
+  const roundTwo = workflow.jobs['round-two'];
+  const reviewer = review.steps.find((s) => s.uses?.startsWith('anthropics/claude-code-action@'));
+
+  it('fixes with Opus and reviews with Sonnet', () => {
+    expect(String(agentStep?.with?.claude_args)).toMatch(/^--model claude-opus-5-5$/m);
+    expect(String(reviewer?.with?.claude_args)).toMatch(/^--model claude-sonnet-5-5$/m);
+    expect(reviewer?.uses).toMatch(/@[0-9a-f]{40}( |$)/);
+  });
+
+  // Its own key in its own main-only environment, so a leak there reaches nothing else.
+  it("reviews with its own key, not the fixer's", () => {
+    expect(review.environment).toBe('review');
+    expect(reviewer?.with?.anthropic_api_key).toBe('${{ secrets.REVIEW_ANTHROPIC_API_KEY }}');
+    expect(JSON.stringify(review)).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
+    expect(JSON.stringify(fix)).not.toContain('REVIEW_ANTHROPIC_API_KEY');
+    expect(review.permissions).toEqual({ contents: 'read', issues: 'read' });
+  });
+
+  // No shell: nothing from the PR runs next to the key.
+  it('lets the reviewer only read files and write its review', () => {
+    const args = String(reviewer?.with?.claude_args);
+    expect(args.match(/--allowedTools "([^"]*)"/)?.[1]).toBe(
+      'Read,Grep,Glob,Edit(/${{ runner.temp }}/review-io/**)',
+    );
+    expect(args).toMatch(/^--setting-sources user$/m);
+    expect(args).not.toMatch(/--dangerously|bypassPermissions/);
+    for (const step of review.steps)
+      expect(step.run ?? '').not.toMatch(/\b(yarn|npx|npm|node|jest)\b/);
+    const save = review.steps.find((s) => s.name === 'Save the fix for review')?.run ?? '';
+    expect(save).toContain('--no-ext-diff --no-textconv');
+    expect(save).toContain('core.attributesFile=/dev/null');
+  });
+
+  it('starts round 2 only from round 1, with a token that can only start workflows', () => {
+    expect(roundTwo.if).toBe("needs.review-report.outputs.retry == 'true'");
+    expect(roundTwo.permissions).toEqual({ actions: 'write' });
+    expect(roundTwo.environment).toBeUndefined();
+    expect(JSON.stringify(roundTwo)).not.toMatch(/secrets\.|vars\./);
+    expect(roundTwo.steps.map((s) => s.run)).toEqual([
+      'gh workflow run agent-fix.yml -R "$GITHUB_REPOSITORY" --ref main -f issue_number="$ISSUE" -f round=2',
+    ]);
+    expect(workflow.on.workflow_dispatch).toEqual({
+      inputs: {
+        issue_number: { type: 'number', required: true },
+        round: { type: 'number', required: true, default: 2 },
+      },
+    });
+  });
+
+  it('posts the review as Soundcheck, from a job without agent code', () => {
+    expect(report.environment).toBe('triage');
+    expect(report.permissions).toEqual({});
+    expectSoundcheck(report);
+  });
+
+  // Runs the post step with a fake gh that logs its calls; returns them and the step output.
+  function postReview(review: string, round: number) {
+    const dir = mkdtempSync(join(tmpdir(), 'review-'));
+    mkdirSync(join(dir, 'in'));
+    writeFileSync(join(dir, 'in', 'review.md'), review);
+    const log = join(dir, 'gh.log');
+    const output = join(dir, 'output');
+    writeFileSync(output, '');
+    writeFileSync(join(dir, 'gh'), `#!/usr/bin/env bash\nprintf '%s\\n' "$@" -- >> "${log}"\n`, {
+      mode: 0o755,
+    });
+    const step = report.steps.find((s) => s.id === 'report') as Step;
+    const result = spawnSync('bash', ['-c', step.run ?? ''], {
+      encoding: 'utf8',
+      cwd: join(__dirname, '../..'),
+      env: {
+        ...process.env,
+        PATH: `${dir}:${process.env.PATH}`,
+        RUNNER_TEMP: dir,
+        GITHUB_OUTPUT: output,
+        GITHUB_REPOSITORY: 'leopic/my-setlisfm',
+        PR: '310',
+        ROUND: String(round),
+      },
+    });
+    const calls = existsSync(log)
+      ? readFileSync(log, 'utf8')
+          .split('--\n')
+          .filter(Boolean)
+          .map((call) => call.trim().split('\n'))
+      : [];
+    const out = readFileSync(output, 'utf8');
+    const body = existsSync(join(dir, 'review.md'))
+      ? readFileSync(join(dir, 'review.md'), 'utf8')
+      : '';
+    rmSync(dir, { recursive: true, force: true });
+    expect(result.status).toBe(0);
+    return {
+      calls: calls.map((c) => c.slice(0, 2).join(' ') + ' ' + c.slice(4).join(' ')),
+      out,
+      body,
+    };
+  }
+
+  it('labels a passed review and starts no round', () => {
+    const { calls, out, body } = postReview('VERDICT: ok\n### Must fix\n- none\n', 1);
+    expect(body).toMatch(/^<!-- agent-review -->\n/);
+    expect(body).toContain('### Must fix');
+    expect(body).not.toContain('VERDICT');
+    expect(calls[0]).toMatch(/^issue comment /);
+    expect(calls[1]).toContain('--add-label review:passed');
+    expect(out).toBe('');
+  });
+
+  it('starts round 2 after a Must fix in round 1', () => {
+    const { calls, out } = postReview('VERDICT: must-fix\n### Must fix\n- a bug\n', 1);
+    expect(calls).toHaveLength(1);
+    expect(out).toBe('retry=true\n');
+  });
+
+  it('stops after round 2 and asks the human', () => {
+    const { calls, out } = postReview('VERDICT: must-fix\n', 2);
+    expect(calls[1]).toContain('--add-label review:changes-requested');
+    expect(out).toBe('');
+  });
+
+  // A reviewer that strays from the format, or text in the PR that steers it, is not a pass.
+  it.each(['verdict: ok', 'VERDICT: ok please', '', 'Looks good!'])(
+    'counts %j as a Must fix',
+    (first) => {
+      expect(postReview(`${first}\nrest\n`, 1).out).toBe('retry=true\n');
+    },
+  );
 });
 
 // Only the intake may start the agent without Leo's label: it opens the issue from a fixed
