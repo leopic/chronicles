@@ -183,6 +183,7 @@ export default {
       venueConcerts: 'Open: Venues → {{target}}',
       city: 'Open: Venues → Cities → {{target}}',
       country: 'Open: Venues → Countries → {{target}}',
+      stats: 'Open: Stats → {{target}}',
     },
   },
 
