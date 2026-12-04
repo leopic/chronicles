@@ -18,6 +18,7 @@ import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { Space } from '@/utils/spacing';
 import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
+import { openWebUrl, venuePageSlug } from '@/utils/links';
 import { IconSize } from '@/utils/iconSize';
 import type { ScrollTitle } from '@/utils/scrollTitle';
 
@@ -201,6 +202,17 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       ...Type.subheadline,
       color: colors.textSecondary,
     },
+    venueLink: {
+      minHeight: TOUCH_TARGET,
+      justifyContent: 'center',
+      alignSelf: 'flex-start',
+      // The target reaches over the blank space around the line; it isn't layout height.
+      marginVertical: -Space.s8,
+    },
+    venueLinkText: {
+      ...Type.footnote,
+      color: accent,
+    },
     dateLine: {
       ...Type.subheadline,
       color: colors.textMuted,
@@ -323,6 +335,8 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
 
   const location = formatPlace(setlist.city?.name, setlist.city?.state, setlist.country?.name);
   const eventDate = formatDate(setlist.eventDate ?? '', 'long');
+  const venueUrl = setlist.venue?.url;
+  const venueSlug = venuePageSlug(venueUrl);
 
   // Everyone who joined the band on stage, once each.
   const guestNames = [
@@ -376,6 +390,19 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
     <View style={styles.hero}>
       <Text style={styles.venueName}>{setlist.venue?.name || t('common.unknownVenue')}</Text>
       {location !== '' && <Text style={styles.locationLine}>{location}</Text>}
+      {venueSlug && (
+        <Pressable
+          style={styles.venueLink}
+          onPress={() => openWebUrl(venueUrl)}
+          accessibilityRole="link"
+          accessibilityLabel={t('setlist.venuePageLabel')}
+          testID="setlist-venue-link"
+        >
+          <Text style={styles.venueLinkText} numberOfLines={1}>
+            {t('setlist.venuePage', { slug: venueSlug })}
+          </Text>
+        </Pressable>
+      )}
       <Text style={styles.dateLine}>{eventDate}</Text>
       {setlist.eventDate && (
         // A drawing of the day in its month; the date line above already says it.
