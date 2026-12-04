@@ -40,12 +40,12 @@ export function concertCountProps(
   year: number,
   t: TFunction,
 ): ConcertCountWidgetProps {
-  // A malformed date has no 4-digit year; a concert after `year` has no bar yet.
-  const byYear = new Map(
-    counts.concertsByYear
-      .filter((row) => /^\d{4}$/.test(row.year) && Number(row.year) <= year)
-      .map((row) => [Number(row.year), row.count]),
+  // A malformed date has no 4-digit year; a concert after `year` has no bar yet, and can't be
+  // the busiest year.
+  const counted = counts.concertsByYear.filter(
+    (row) => /^\d{4}$/.test(row.year) && Number(row.year) <= year,
   );
+  const byYear = new Map(counted.map((row) => [Number(row.year), row.count]));
   const known = [...byYear.keys()];
   const first =
     known.length > 0 ? Math.max(Math.min(...known), year - COUNT_WIDGET_YEARS + 1) : year;
@@ -56,12 +56,10 @@ export function concertCountProps(
       }))
     : [];
   // The busiest of all years up to `year`, not only those with a bar; the first on a tie.
-  const busiest = counts.concertsByYear
-    .filter((row) => /^\d{4}$/.test(row.year) && Number(row.year) <= year)
-    .reduce<{ year: string; count: number } | null>(
-      (best, row) => (!best || row.count > best.count ? row : best),
-      null,
-    );
+  const busiest = counted.reduce<{ year: string; count: number } | null>(
+    (best, row) => (!best || row.count > best.count ? row : best),
+    null,
+  );
   return {
     heading: t('dashboard.countWidgetHeading'),
     total: number(counts.totalConcerts),

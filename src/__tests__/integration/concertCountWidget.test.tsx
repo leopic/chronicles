@@ -268,7 +268,36 @@ describe('the count widget layout', () => {
     const [busiest, none, half] = bars(tree).map(heightOf);
     expect(none).toBe(2);
     expect(half).toBe((busiest as number) / 2);
-    expect(busiest).toBeGreaterThanOrEqual(60);
+    expect(busiest).toBe(84);
+  });
+
+  it('gives the busiest bar the height that fits, medium and large', () => {
+    const tallest = (family: string) =>
+      Math.max(...bars(layout(props, widgetEnvironment(family))).map((b) => heightOf(b) ?? 0));
+    expect(tallest('systemMedium')).toBe(84);
+    // Room for 16-20 bars and the year row on the smallest iPhone's large widget.
+    expect(tallest('systemLarge')).toBe(116);
+  });
+
+  // The row of bars, by its VoiceOver label.
+  const barRow = (tree: unknown) =>
+    widgetElements(tree).find((e) =>
+      JSON.stringify(e.props?.modifiers ?? []).includes(props.chartLabel),
+    );
+
+  it('keeps the bar row at its full height, so the tallest columns neither shrink nor sink', () => {
+    const modifiers = JSON.stringify(
+      barRow(layout(props, widgetEnvironment('systemLarge')))?.props?.modifiers,
+    );
+    expect(modifiers).toContain('"vertical":true');
+  });
+
+  it('makes the bar row one VoiceOver element with the summary', () => {
+    const modifiers = JSON.stringify(
+      barRow(layout(props, widgetEnvironment('systemMedium')))?.props?.modifiers,
+    );
+    expect(modifiers).toContain('"ignore"');
+    expect(modifiers).toContain(props.chartLabel);
   });
 
   it('paints the earlier bars in the bar color', () => {

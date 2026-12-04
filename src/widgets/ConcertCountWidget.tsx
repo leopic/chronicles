@@ -120,6 +120,9 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
   // The first of the busiest years: the bar the medium widget numbers besides this year's.
   const peak = years.findIndex((year) => year.count === max);
   const fill = frame({ maxWidth: 1000, maxHeight: 1000, alignment: 'topLeading' });
+  // The tallest bar's height. Inside the function: the widget runtime sees nothing outside it.
+  const mediumBars = 84;
+  const largeBars = 116;
 
   const heading = (
     <Text
@@ -133,8 +136,9 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
     </Text>
   );
   // A count and what it counts, "214" over "all time". Four digits still fit the small widget.
-  // The sizes keep each layout within the widget's height (about 126 points inside the margins
-  // when medium): taller, and iOS shrinks every text (minimumScaleFactor) to make it fit.
+  // The sizes keep each layout within the widget's height on the smallest iPhone (SE: about 123
+  // points inside the margins when medium, 313 when large): taller, and iOS shrinks every text
+  // (minimumScaleFactor) to make it fit.
   const count = (value: string, label: string, size: number, color: string) => (
     <VStack alignment="leading" spacing={0}>
       <Text
@@ -252,7 +256,7 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
           <Spacer />
         </HStack>
         <Spacer />
-        {bars(130, everyBar)}
+        {bars(largeBars, everyBar)}
         {everyBar ? null : ends}
         <Rectangle modifiers={[foregroundStyle(palette.bar), frame({ height: 1 })]} />
         <VStack alignment="leading" spacing={6}>
@@ -291,7 +295,7 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
       </VStack>
       <VStack spacing={5}>
         <Spacer />
-        {bars(84, false)}
+        {bars(mediumBars, false)}
         {ends}
       </VStack>
     </HStack>
