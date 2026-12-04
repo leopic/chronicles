@@ -140,6 +140,15 @@ it.each([
   ['a new platform file', () => write('src/a.ios.ts', 'export const a = 3;\n')],
   ['a long line', () => write('src/a.ts', `export const a = '${'x'.repeat(500)}';\n`)],
   ['binary content', () => write('src/a.ts', 'export const a = 1;\0\n')],
+  // Past the first 8000 bytes git doesn't call it binary; the NUL is still in an added line.
+  [
+    'a NUL byte late in a file',
+    () => write('src/a.ts', `${'// x\n'.repeat(2000)}const a = '\0';\n`),
+  ],
+  // An added line whose text starts with "++ " looks like a file header to a naive check.
+  ['a long line that starts with ++', () => write('src/a.ts', `++ ${'x'.repeat(600)}\n`)],
+  ['a zero-width space', () => write('src/a.ts', 'export const a = "x\u200by";\n')],
+  ['a bidi control', () => write('src/a.ts', 'export const a = "\u202ex";\n')],
 ])('refuses %s', (_name, change) => {
   expect(apply(patchOf(change))).toEqual({ status: 1, staged: '' });
 });

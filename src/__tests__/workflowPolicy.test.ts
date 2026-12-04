@@ -496,8 +496,11 @@ describe('the review round', () => {
   // New code on the PR: the old verdict must not stay on it.
   it('clears the review labels when it pushes', () => {
     const run = workflow.jobs.publish.steps.find((s) => s.id === 'publish')?.run ?? '';
-    expect(run).toContain('for label in review:passed review:changes-requested; do');
-    expect(run.indexOf('for label in review:passed')).toBeGreaterThan(run.indexOf('git push'));
+    const clear = run.indexOf('select(. == "review:passed" or . == "review:changes-requested")');
+    expect(clear).toBeGreaterThan(run.indexOf('git push'));
+    expect(run).toContain(
+      'GH_TOKEN="$APP_TOKEN" gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$pr/labels/$label" >/dev/null\n',
+    );
     expect(run).toContain('"$scripts/agent-pr-title.sh" "$in/pr.md" "$ISSUE"');
   });
 

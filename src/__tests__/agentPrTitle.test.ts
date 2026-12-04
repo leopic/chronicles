@@ -28,6 +28,9 @@ it.each([
 it.each([
   'fix(x): handle crash, closes #12',
   'fix(x): handle crash, Fixes GH-12',
+  // Plain characters only: these pass the character check, so only the closing pattern stops them.
+  'fix(x): closes GH-12',
+  'fix(x): resolved gh-3 too',
   'fix(x): resolves leopic/other#3',
   'fix(x): closes https://github.com/leopic/x/issues/1',
   'fix(x): ping @someone',

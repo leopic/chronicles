@@ -500,9 +500,12 @@ jobs:
           pr=$(GH_TOKEN="$APP_TOKEN" gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
             --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
           # New code: an old verdict no longer applies. The review of this push sets one again.
+          # Only the labels it has, so any other error stops the job.
           if [ -n "$pr" ]; then
-            for label in review:passed review:changes-requested; do
-              GH_TOKEN="$APP_TOKEN" gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$pr/labels/$label" >/dev/null 2>&1 || true
+            old=$(GH_TOKEN="$APP_TOKEN" gh api "repos/$GITHUB_REPOSITORY/issues/$pr/labels" \
+              --jq '.[].name | select(. == "review:passed" or . == "review:changes-requested")')
+            for label in $old; do
+              GH_TOKEN="$APP_TOKEN" gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$pr/labels/$label" >/dev/null
             done
           fi
           if [ "$ROUND" = 2 ]; then

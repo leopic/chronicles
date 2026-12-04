@@ -42,16 +42,6 @@ if [ "$(wc -c < "$patch")" -gt "$max_bytes" ]; then
   exit 1
 fi
 
-if grep -qE '^(GIT binary patch|Binary files )' "$patch"; then
-  echo "::error::The patch has binary content."
-  exit 1
-fi
-# Added lines only ('+++ b/...' is a header). A long line is minified or hides code off screen.
-if awk -v max="$max_line" '/^\+/ && !/^\+\+\+ / && length($0) > max + 1 { found = 1 } END { exit !found }' "$patch"; then
-  echo "::error::The patch adds a line longer than $max_line characters."
-  exit 1
-fi
-
 # Check the paths in the patch before anything is written.
 paths=$(git apply --numstat -z "$patch" | tr '\0' '\n' | awk -F'\t' '(NF==3 || NF==1) && $NF!="" {print $NF}')
 refused=$(refused_paths "$paths")
@@ -69,6 +59,35 @@ if [ -z "$staged" ] || [ -n "$(refused_paths "$staged")" ]; then
   echo "::error::The staged change touches files the check refuses."
   exit 1
 fi
+# What the staged change adds, read from git's own diff, not the agent's patch text: after each
+# file's first @@ line, until the next file, a line that starts with + is added content. Into a
+# file, not a pipe: see refused_paths.
+refuse_staged() {
+  echo "::error::$1"
+  git reset -q --hard HEAD
+  exit 1
+}
+added=$(mktemp)
+git diff --cached -U0 --no-color --no-renames --no-ext-diff --no-textconv |
+  awk '/^diff --git /{ header = 1; next } /^@@/{ header = 0; next } !header && /^\+/' >"$added"
+# Binary to git (a NUL in a file's first 8000 bytes): numstat prints - for its line counts.
+if [ -n "$(git diff --cached --numstat --no-renames | awk -F'\t' '$1 == "-"')" ]; then
+  refuse_staged "The patch has binary content."
+fi
+# Later NULs: awk drops them, so count them in the whole staged diff as text (-a). No .ts file
+# holds one, so a NUL there came with the patch.
+if [ "$(git diff --cached -a -U0 --no-color --no-renames --no-ext-diff --no-textconv | tr -dc '\000' | wc -c)" -ne 0 ]; then
+  refuse_staged "The patch adds a NUL byte."
+fi
+# A long line is minified or hides code off screen ('+' plus the line).
+if [ -n "$(awk -v max="$max_line" 'length($0) > max + 1' "$added")" ]; then
+  refuse_staged "The patch adds a line longer than $max_line characters."
+fi
+# Zero-width and bidi control characters: text that reads differently than it runs.
+if [ -n "$(LC_ALL=C grep -E $'\xe2\x80[\x8b-\x8f\xaa-\xae]|\xe2\x81[\xa6-\xa9]' "$added" || true)" ]; then
+  refuse_staged "The patch adds hidden or bidi Unicode characters."
+fi
+
 # :old_mode new_mode ... Only regular, non-executable files (or a deletion) are allowed.
 modes=$(git diff --cached --raw --no-renames | awk '{print $2}' | sort -u)
 if [ -n "$(grep -vE '^(100644|000000)$' <<<"$modes" || true)" ]; then
