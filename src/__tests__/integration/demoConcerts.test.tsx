@@ -25,6 +25,12 @@ async function openDemoScreen() {
   return findScreen('demo-screen');
 }
 
+// Remove stays disabled until the screen has read which demo concerts are added.
+async function pressRemove(demo: Awaited<ReturnType<typeof openDemoScreen>>) {
+  await waitFor(() => expect(demo.getByTestId('demo-remove')).toBeEnabled());
+  await fireEvent.press(demo.getByTestId('demo-remove'));
+}
+
 beforeAll(async () => {
   await seedDatabase();
   // node:sqlite enforces foreign keys by default; the app's expo-sqlite connection does
@@ -86,10 +92,14 @@ it('adds every demo concert, and adding one again changes nothing', async () => 
   await dbOperations.addDemoConcert(1);
 
   expect((await dbOperations.getAddedDemoConcerts()).sort((a, b) => a - b)).toEqual([
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10,
+    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
   ]);
-  expect(count("SELECT COUNT(*) AS n FROM setlists WHERE id LIKE 'demo-%'")).toBe(10);
-  expect(count("SELECT COUNT(*) AS n FROM sets WHERE setlistId LIKE 'demo-%'")).toBe(10);
+  expect(count("SELECT COUNT(*) AS n FROM setlists WHERE id LIKE 'demo-%'")).toBe(
+    DEMO_CONCERTS.length,
+  );
+  expect(count("SELECT COUNT(*) AS n FROM sets WHERE setlistId LIKE 'demo-%'")).toBe(
+    DEMO_CONCERTS.length,
+  );
   expect(
     count(
       "SELECT COUNT(*) AS n FROM songs WHERE setId IN (SELECT id FROM sets WHERE setlistId = 'demo-1')",
@@ -100,16 +110,18 @@ it('adds every demo concert, and adding one again changes nothing', async () => 
 it('keeps the demo concerts when the remove alert is cancelled', async () => {
   const demo = await openDemoScreen();
 
-  await fireEvent.press(demo.getByTestId('demo-remove'));
+  await pressRemove(demo);
   await pressAlertButton('Cancel');
 
-  expect(count("SELECT COUNT(*) AS n FROM setlists WHERE id LIKE 'demo-%'")).toBe(10);
+  expect(count("SELECT COUNT(*) AS n FROM setlists WHERE id LIKE 'demo-%'")).toBe(
+    DEMO_CONCERTS.length,
+  );
 });
 
 it('removes every demo concert and keeps the real data', async () => {
   const demo = await openDemoScreen();
 
-  await fireEvent.press(demo.getByTestId('demo-remove'));
+  await pressRemove(demo);
   await pressAlertButton('Remove');
 
   await waitFor(() => expect(demo.getByTestId('demo-add-1')).toBeEnabled());

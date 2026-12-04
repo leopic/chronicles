@@ -4,7 +4,8 @@
 // talk's seeded bugs live in. Every id starts with "demo-", which is how
 // removeDemoConcerts() finds them.
 
-export type DemoScreen = 'setlist' | 'artistConcerts' | 'venueConcerts' | 'city' | 'country';
+export type DemoScreen =
+  'setlist' | 'artistConcerts' | 'venueConcerts' | 'city' | 'country' | 'stats';
 
 export interface DemoConcert {
   number: number;
@@ -236,6 +237,37 @@ const SPECS: DemoConcertSpec[] = [
     venue: null,
     eventDate: '14-10-2023',
     songs: SONGS,
+  },
+  {
+    // A show dated years ahead: setlist.fm lists a setlist once the show happened.
+    number: 11,
+    artist: 'Time Traveler',
+    label: 'Time Traveler',
+    screen: 'stats',
+    target: 'Concert years',
+    eventDate: '20-06-2031',
+    songs: SONGS,
+  },
+  {
+    // A venue link with a bare "%": setlist.fm escapes every special character.
+    number: 12,
+    artist: 'Escape Sequence',
+    label: 'Escape Sequence',
+    screen: 'setlist',
+    target: 'Escape Sequence',
+    venueUrl: 'https://www.setlist.fm/venue/100%-arena-lisbon-portugal-demo-12.html',
+    eventDate: '11-11-2023',
+    songs: SONGS,
+  },
+  {
+    // The artist as a guest at its own show: setlist.fm names other artists as guests.
+    number: 13,
+    artist: 'Recursion',
+    label: 'Recursion',
+    screen: 'artistConcerts',
+    target: 'Recursion',
+    eventDate: '05-12-2023',
+    songs: [{ name: 'Base Case' }, { name: 'Call Myself', withArtistMbid: 'demo-13' }],
   },
 ];
 
