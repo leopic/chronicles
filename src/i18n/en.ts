@@ -373,6 +373,8 @@ export default {
     heard: 'heard {{count}}×',
     heardLabel_one: 'heard {{count}} time',
     heardLabel_other: 'heard {{count}} times',
+    venuePage: 'setlist.fm · {{slug}}',
+    venuePageLabel: 'Open the venue on setlist.fm',
   },
 
   // Stats
