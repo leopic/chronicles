@@ -248,7 +248,7 @@ export default {
     setlistEdited: 'Setlist edited {{date}}',
     playedWithOne: 'Played with {{name}}',
     playedWithTwo: 'Played with {{first}} and {{second}}',
-    playedWithMore: 'Played with {{first}}, {{second}} and {{count}} more',
+    playedWithMore_one: 'Played with {{first}}, {{second}} and {{count}} more',
     playedWithMore_other: 'Played with {{first}}, {{second}} and {{count}} more',
     noMatch: 'No artists match your search',
     empty: 'No artists yet',

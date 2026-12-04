@@ -39,8 +39,7 @@ export function playedWithCircle(artistMbid: string, links: GuestLink[]): Circle
   const steps = new Map<string, number>();
   // `path` holds the circle's artists walked through to get to `mbid`, so the walk never
   // goes round in a loop, and its length is how many steps out it is. The artist the circle
-  // is drawn around is its centre, not one of its members: passing back through them (two
-  // artists who were each other's guest) adds no step and doesn't go on the path.
+  // is drawn around is its centre, not one of its members.
   const walk = (mbid: string, path: string[]) => {
     if (path.length === CIRCLE_STEPS) return;
     for (const partner of partners.get(mbid) ?? []) {
