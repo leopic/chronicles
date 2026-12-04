@@ -149,8 +149,32 @@ it.each([
   ['a long line that starts with ++', () => write('src/a.ts', `++ ${'x'.repeat(600)}\n`)],
   ['a zero-width space', () => write('src/a.ts', 'export const a = "x\u200by";\n')],
   ['a bidi control', () => write('src/a.ts', 'export const a = "\u202ex";\n')],
+  ['a line separator', () => write('src/a.ts', '// ok\u2028 evil();\n')],
+  ['a byte order mark', () => write('src/a.ts', '// ok\ufeff evil();\n')],
+  ['an Arabic letter mark', () => write('src/a.ts', '// ok\u061c evil();\n')],
+  ['a word joiner', () => write('src/a.ts', '// ok\u2060 evil();\n')],
+  ['a soft hyphen', () => write('src/a.ts', '// ok\u00ad evil();\n')],
+  ['a Hangul filler', () => write('src/a.ts', '// ok\u3164 evil();\n')],
+  ['a variation selector', () => write('src/a.ts', '// ok\ufe0f evil();\n')],
+  ['a tag character', () => write('src/a.ts', '// ok\u{e0041} evil();\n')],
+  ['a supplement variation selector', () => write('src/a.ts', '// ok\u{e0100} evil();\n')],
+  ['an escape byte', () => write('src/a.ts', '// ok\u001b evil();\n')],
+  ['a lone carriage return', () => write('src/a.ts', '// ok\r evil();\n')],
 ])('refuses %s', (_name, change) => {
   expect(apply(patchOf(change))).toEqual({ status: 1, staged: '' });
+});
+
+// patchOf reads git's output as UTF-8, which would turn a bad byte into U+FFFD: keep the bytes.
+it('refuses text that is not UTF-8', () => {
+  writeFileSync(join(repo, 'src/a.ts'), Buffer.from('// \xff evil();\n', 'latin1'));
+  git('add', '-A');
+  const patch = join(repo, '..', 'agent.patch');
+  writeFileSync(
+    patch,
+    execFileSync('git', ['diff', '--cached', '--binary', 'HEAD'], { cwd: repo }),
+  );
+  git('reset', '-q', '--hard', 'HEAD');
+  expect(apply(patch)).toEqual({ status: 1, staged: '' });
 });
 
 it('stages a change to a platform file main already has', () => {

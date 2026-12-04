@@ -61,7 +61,7 @@ if [ -z "$staged" ] || [ -n "$(refused_paths "$staged")" ]; then
 fi
 # What the staged change adds, read from git's own diff, not the agent's patch text: after each
 # file's first @@ line, until the next file, a line that starts with + is added content. Into a
-# file, not a pipe: see refused_paths.
+# file, not a pipe: see refused_paths. LC_ALL=C: awk passes every byte through unchanged.
 refuse_staged() {
   echo "::error::$1"
   git reset -q --hard HEAD
@@ -69,23 +69,48 @@ refuse_staged() {
 }
 added=$(mktemp)
 git diff --cached -U0 --no-color --no-renames --no-ext-diff --no-textconv |
-  awk '/^diff --git /{ header = 1; next } /^@@/{ header = 0; next } !header && /^\+/' >"$added"
-# Binary to git (a NUL in a file's first 8000 bytes): numstat prints - for its line counts.
-if [ -n "$(git diff --cached --numstat --no-renames | awk -F'\t' '$1 == "-"')" ]; then
-  refuse_staged "The patch has binary content."
-fi
-# Later NULs: awk drops them, so count them in the whole staged diff as text (-a). No .ts file
-# holds one, so a NUL there came with the patch.
-if [ "$(git diff --cached -a -U0 --no-color --no-renames --no-ext-diff --no-textconv | tr -dc '\000' | wc -c)" -ne 0 ]; then
+  LC_ALL=C awk '/^diff --git /{ header = 1; next } /^@@/{ header = 0; next } !header && /^\+/' >"$added"
+# A NUL anywhere, also past the 8000 bytes git looks at for "binary": awk drops NULs, so count
+# them in the whole staged diff as text (-a). No .ts file holds one.
+if [ "$(git diff --cached -a -U0 --no-color --no-renames --no-ext-diff --no-textconv | LC_ALL=C tr -dc '\000' | wc -c)" -ne 0 ]; then
   refuse_staged "The patch adds a NUL byte."
 fi
-# A long line is minified or hides code off screen ('+' plus the line).
-if [ -n "$(awk -v max="$max_line" 'length($0) > max + 1' "$added")" ]; then
-  refuse_staged "The patch adds a line longer than $max_line characters."
-fi
-# Zero-width and bidi control characters: text that reads differently than it runs.
-if [ -n "$(LC_ALL=C grep -E $'\xe2\x80[\x8b-\x8f\xaa-\xae]|\xe2\x81[\xa6-\xa9]' "$added" || true)" ]; then
-  refuse_staged "The patch adds hidden or bidi Unicode characters."
+# Each added line: valid UTF-8, at most $max_line characters (a longer one is minified or hides
+# code off screen), and nothing invisible or that reads differently than it runs: control
+# characters but tab (a lone CR ends a line for JavaScript, not for git), format characters
+# (zero-width, bidi, BOM, soft hyphen, tags), line and paragraph separators (U+2028 ends a //
+# comment), variation selectors and Hangul fillers.
+if ! problem=$(python3 -I - "$added" "$max_line" <<'PY'
+import sys, unicodedata
+
+path, max_line = sys.argv[1], int(sys.argv[2])
+
+
+def refuse(message):
+    print(message)
+    sys.exit(1)
+
+
+FILLERS = {0x115F, 0x1160, 0x3164, 0xFFA0}
+with open(path, 'rb') as f:
+    for raw in f:
+        try:
+            line = raw.rstrip(b'\n').decode('utf-8')[1:]
+        except UnicodeDecodeError:
+            refuse('The patch adds text that is not UTF-8.')
+        if len(line) > max_line:
+            refuse(f'The patch adds a line longer than {max_line} characters.')
+        for ch in line:
+            cp = ord(ch)
+            if ch == '\t':
+                continue
+            category = unicodedata.category(ch)
+            if (category in ('Cc', 'Cf', 'Zl', 'Zp', 'Co', 'Cs', 'Cn') or cp in FILLERS
+                    or 'VARIATION SELECTOR' in unicodedata.name(ch, '')):
+                refuse(f'The patch adds a hidden or control character (U+{cp:04X}).')
+PY
+); then
+  refuse_staged "${problem:-The check of the added lines failed.}"
 fi
 
 # :old_mode new_mode ... Only regular, non-executable files (or a deletion) are allowed.
