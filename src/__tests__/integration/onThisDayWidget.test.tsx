@@ -44,8 +44,8 @@ describe('the widget timeline', () => {
     const timeline = await buildOnThisDayTimeline(from, t);
     expect(timeline[7].props).toMatchObject({
       // A week before the date: around it, not on it.
-      heading: 'AROUND THIS DATE · 2 YEARS AGO',
-      headingShort: 'AROUND THIS DATE',
+      heading: '2 YEARS AGO THIS WEEK',
+      headingShort: 'THIS WEEK',
       yearsAgo: '2 years ago',
       artistName: 'Radiohead',
       venue: 'Madison Square Garden',
@@ -56,7 +56,7 @@ describe('the widget timeline', () => {
     // A week on, the closer concert wins.
     expect(timeline[21].props).toMatchObject({
       artistName: 'Arctic Monkeys',
-      heading: 'AROUND THIS DATE · 1 YEAR AGO',
+      heading: '1 YEAR AGO THIS WEEK',
       url: 'chronicles:///concert/set-7',
     });
   });
@@ -66,15 +66,15 @@ describe('the widget timeline', () => {
     const timeline = await buildOnThisDayTimeline(from, t);
     expect(timeline[14].props).toMatchObject({
       artistName: 'Radiohead',
-      heading: 'ON THIS DAY · 2 YEARS AGO',
-      headingShort: 'ON THIS DAY',
+      heading: '2 YEARS AGO TODAY',
+      headingShort: 'TODAY',
     });
   });
 
   it('names the next concert on a day without one', async () => {
     const timeline = await buildOnThisDayTimeline(from, t);
     expect(timeline[0].props).toMatchObject({
-      heading: 'AROUND THIS DATE',
+      heading: 'THIS WEEK',
       artistName: '',
       emptyTitle: 'No concert around this date',
       nextLine: 'Next: Mar 8 · Radiohead',
@@ -232,13 +232,8 @@ describe('a day with several concerts', () => {
       nextLabel: 'Next show around this date',
     });
     expect(props.more.map((m) => [m.artistName, m.position, m.heading, m.url])).toEqual([
-      ['Daft Punk', '2 of 3', 'ON THIS DAY · 6 YEARS AGO', 'chronicles:///concert/w-daft-punk'],
-      [
-        'The Strokes',
-        '3 of 3',
-        'AROUND THIS DATE · 7 YEARS AGO',
-        'chronicles:///concert/w-strokes',
-      ],
+      ['Daft Punk', '2 of 3', '6 YEARS AGO TODAY', 'chronicles:///concert/w-daft-punk'],
+      ['The Strokes', '3 of 3', '7 YEARS AGO THIS WEEK', 'chronicles:///concert/w-strokes'],
     ]);
   });
 

@@ -13,7 +13,7 @@ import { launchApp, pressHeaderButton } from '../../../test/screen';
 // Settings for people who have the widget.
 // Seed: set-1 is Radiohead on 15-03-2024, so on Mar 15, 2026 it is 2 years ago.
 
-const CARD = 'On this day 2 years ago: Radiohead';
+const CARD = '2 years ago today: Radiohead';
 
 beforeAll(seedDatabase);
 beforeEach(() => {
