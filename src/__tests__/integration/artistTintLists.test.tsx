@@ -46,9 +46,9 @@ const color = (node: ReturnType<typeof screen.getByText>) =>
   StyleSheet.flatten(node.props.style).color;
 
 it("colors the On this day card with the artist's photo color", async () => {
-  const card = await screen.findByLabelText('On this day 2 years ago: Radiohead');
+  const card = await screen.findByLabelText('2 years ago today: Radiohead');
 
-  await waitFor(() => expect(color(within(card).getByText(/^ON THIS DAY/))).toBe(tinted(WINE)));
+  await waitFor(() => expect(color(within(card).getByText(/AGO TODAY$/))).toBe(tinted(WINE)));
   expect(StyleSheet.flatten(card.props.style).borderColor).toBe(tinted(WINE));
 });
 
