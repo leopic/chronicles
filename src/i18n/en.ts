@@ -107,6 +107,17 @@ export default {
     widgetNext: 'Next: {{date}} · {{artist}}',
     // VoiceOver: the widget's button that shows the next show around this date.
     widgetNextMatch: 'Next show around this date',
+    // The concert count home screen widget.
+    countWidgetHeading: 'CONCERTS',
+    countWidgetAllTime: 'all time',
+    countWidgetInYear: 'in {{year}}',
+    countWidgetBusiest_one: 'busiest year, {{shows}} show',
+    countWidgetBusiest_other: 'busiest year, {{shows}} shows',
+    countWidgetSeenMost_one: 'seen most, once',
+    countWidgetSeenMost_other: 'seen most, {{times}} times',
+    // VoiceOver: the widget's bars.
+    countWidgetChart:
+      'Concerts per year from {{first}} to {{last}}. Most in {{busiest}}: {{shows}}.',
     alsoOnThisDayLabel_one: 'Also {{count}} year ago today: {{artist}}',
     alsoOnThisDayLabel_other: 'Also {{count}} years ago today: {{artist}}',
     alsoOnThisDayLabel_around_one: 'Also {{count}} year ago this week: {{artist}}',
