@@ -3,12 +3,16 @@
 # Stages the agent's patch in the current git checkout, but only if it changes regular files
 # under src/ and app/. Anything else (workflow files, .eas/, any package.json, config,
 # dotfiles such as .babelrc.js or .gitattributes, symlinks, executables, submodules) can run code in CI
-# or on EAS, or hide changes, before a human looks, so it fails.
+# or on EAS, or hide changes, before a human looks, so it fails. So does anything GitHub folds
+# shut in a PR's diff or that is hard to read there: files other than .ts/.tsx, generated or
+# vendored folders, binary content, very long lines, and a new platform file (colors.ios.ts),
+# which Metro would pick over the file every reviewer reads.
 # Exits 0 when the patch is staged, 1 when it is refused, 3 when it is empty.
 set -euo pipefail
 
 patch=$1
 max_bytes=1000000
+max_line=500
 
 # Prints the paths that are not allowed. No `grep -q` in a pipe: with pipefail, a long list
 # makes the writer die of SIGPIPE once grep stops reading, and the check passes.
@@ -17,6 +21,16 @@ refused_paths() {
   grep -E '(^|/)\.' <<<"$1" || true
   # Babel and other tools read config from a package.json in any folder.
   grep -E '(^|/)package\.json$' <<<"$1" || true
+  # The app has only TypeScript under src/ and app/.
+  grep -vE '\.tsx?$' <<<"$1" || true
+  grep -E '(^|/)(node_modules|__generated__|generated|vendor|dist|build)/' <<<"$1" || true
+  # A platform file that main doesn't have yet.
+  local path
+  while IFS= read -r path; do
+    if [[ "$path" =~ \.(ios|android|native|web)\.tsx?$ ]] && ! git cat-file -e "HEAD:$path" 2>/dev/null; then
+      echo "$path"
+    fi
+  done <<<"$1"
 }
 
 if [ ! -s "$patch" ]; then
@@ -28,11 +42,21 @@ if [ "$(wc -c < "$patch")" -gt "$max_bytes" ]; then
   exit 1
 fi
 
+if grep -qE '^(GIT binary patch|Binary files )' "$patch"; then
+  echo "::error::The patch has binary content."
+  exit 1
+fi
+# Added lines only ('+++ b/...' is a header). A long line is minified or hides code off screen.
+if awk -v max="$max_line" '/^\+/ && !/^\+\+\+ / && length($0) > max + 1 { found = 1 } END { exit !found }' "$patch"; then
+  echo "::error::The patch adds a line longer than $max_line characters."
+  exit 1
+fi
+
 # Check the paths in the patch before anything is written.
 paths=$(git apply --numstat -z "$patch" | tr '\0' '\n' | awk -F'\t' '(NF==3 || NF==1) && $NF!="" {print $NF}')
 refused=$(refused_paths "$paths")
 if [ -z "$paths" ] || [ -n "$refused" ]; then
-  echo "::error::The patch changes files outside src/ and app/, or dotfiles:"
+  echo "::error::The patch changes files the check refuses (outside src/ and app/, not .ts/.tsx, dotfiles, generated, new platform files):"
   head -20 <<<"$refused" | sed 's/^/  /'
   exit 1
 fi
@@ -42,7 +66,7 @@ git apply --index --whitespace=nowarn "$patch"
 # Check again what git staged: names (old and new side of every change) and file modes.
 staged=$(git diff --cached --name-only --no-renames)
 if [ -z "$staged" ] || [ -n "$(refused_paths "$staged")" ]; then
-  echo "::error::The staged change touches files outside src/ and app/, or dotfiles."
+  echo "::error::The staged change touches files the check refuses."
   exit 1
 fi
 # :old_mode new_mode ... Only regular, non-executable files (or a deletion) are allowed.

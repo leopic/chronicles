@@ -5,8 +5,10 @@ name: Observe intake
 # it skips the label event of Soundcheck's `fixer:gh`, which isn't Leo's). The EAS workflow
 # .eas/workflows/observe-new-error.yml (`observe: new_error`) dispatches this with the group's
 # fingerprint; `gh workflow run observe-intake.yml -f fingerprint=<id>` does it by hand.
-# Anyone can send errors to Observe, so the guards are: no raw error text, at most one open
-# issue per error group, a daily cap on agent runs, and Leo's approval on the agent's PR.
+# Anyone can send errors to Observe, so the guards are: a fixed issue template with the message
+# cut to 200 safe characters (it can still hold instructions; the patch check and the review stand
+# behind it), at most one open issue per error group, a daily cap on agent runs, and Leo's
+# approval on the agent's PR.
 # Observe is asked only for iOS errors from the `preview` environment. That filters noise, not
 # forgers: the app sets the environment, and the project ID is public.
 on:

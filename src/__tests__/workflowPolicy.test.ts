@@ -485,6 +485,22 @@ describe('the review round', () => {
     },
   );
 
+  // Soundcheck posts only real reviews: the agent's round-2 notes go out as Roadie, so they can't
+  // pass for one.
+  it("posts the agent's round-2 notes as Roadie", () => {
+    const run = workflow.jobs.publish.steps.find((s) => s.id === 'publish')?.run ?? '';
+    const post = run.split('\n').find((l) => l.includes('round2.md" >/dev/null')) ?? '';
+    expect(post).toMatch(/^\s*GH_TOKEN="\$APP_TOKEN" gh api /);
+  });
+
+  // New code on the PR: the old verdict must not stay on it.
+  it('clears the review labels when it pushes', () => {
+    const run = workflow.jobs.publish.steps.find((s) => s.id === 'publish')?.run ?? '';
+    expect(run).toContain('for label in review:passed review:changes-requested; do');
+    expect(run.indexOf('for label in review:passed')).toBeGreaterThan(run.indexOf('git push'));
+    expect(run).toContain('"$scripts/agent-pr-title.sh" "$in/pr.md" "$ISSUE"');
+  });
+
   // Soundcheck writes on the PR through the REST issue endpoints. gh issue comment/edit go through
   // GraphQL, which failed there ("Resource not accessible by integration").
   it('writes to the PR through the REST issue endpoints', () => {
@@ -654,7 +670,7 @@ it('publishes as the App, from the publish job only', () => {
   const publish = workflow.jobs.publish;
   expect(publish.environment).toBe('agent-publish');
   expect(publish.permissions).toEqual({});
-  expectSoundcheck(publish, true);
+  expectSoundcheck(publish);
   const withKey = Object.entries(workflow.jobs).filter(([, job]) =>
     JSON.stringify(job).includes('AGENT_APP_PRIVATE_KEY'),
   );

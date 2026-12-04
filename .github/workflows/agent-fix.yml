@@ -403,15 +403,13 @@ jobs:
       BRANCH: agent/issue-${{ inputs.issue_number || github.event.issue.number }}
       ROUND: ${{ inputs.round || 1 }}
     steps:
-      # Soundcheck: the triage App. Only this repo, issues and (round 2) the PR comment.
+      # Soundcheck: the triage App. Only this repo, only issues.
       - id: soundcheck
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ vars.TRIAGE_APP_CLIENT_ID }}
           private-key: ${{ secrets.TRIAGE_APP_PRIVATE_KEY }}
           permission-issues: write
-          # A comment or label on a PR needs PR rights, even through the REST issue endpoints.
-          permission-pull-requests: write
 
       # Roadie: the fixer App. Only this repo, only what publishing needs.
       - id: app
@@ -477,11 +475,8 @@ jobs:
           fi
           [ "$status" -eq 0 ] || exit "$status"
 
-          # The agent's title, if it is a one-line conventional commit; else a fixed one.
-          title=$({ head -n 1 "$in/pr.md" 2>/dev/null || true; } | tr -d '\r' | cut -c 1-120)
-          if ! printf '%s' "$title" | grep -qE '^(fix|test|refactor|perf)(\([a-z0-9-]+\))?: [^[:cntrl:]]+$'; then
-            title="fix: agent fix for #$ISSUE"
-          fi
+          # The agent's title, if it is a plain one-line conventional commit; else a fixed one.
+          title=$("$scripts/agent-pr-title.sh" "$in/pr.md" "$ISSUE")
           # Only this script writes a closing keyword, for this issue only; for an intake issue it
           # links the Observe error group. Without the issue body the PR just has no link.
           gh issue view "$ISSUE" -R "$GITHUB_REPOSITORY" --json body --jq .body \
@@ -504,12 +499,18 @@ jobs:
 
           pr=$(GH_TOKEN="$APP_TOKEN" gh pr list -R "$GITHUB_REPOSITORY" --head "$BRANCH" --state open \
             --json number,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].number // empty')
+          # New code: an old verdict no longer applies. The review of this push sets one again.
+          if [ -n "$pr" ]; then
+            for label in review:passed review:changes-requested; do
+              GH_TOKEN="$APP_TOKEN" gh api -X DELETE "repos/$GITHUB_REPOSITORY/issues/$pr/labels/$label" >/dev/null 2>&1 || true
+            done
+          fi
           if [ "$ROUND" = 2 ]; then
             # The PR keeps its title and story; round 2's notes go in a comment.
             { echo "🔁 Round 2: Roadie worked through the review."; echo; tail -n +2 "$in/pr.md" | head -c 60000; } \
               > "$RUNNER_TEMP/round2.md"
-            # On a PR, comments and labels need the token's pull-requests: write.
-            gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -F "body=@$RUNNER_TEMP/round2.md" >/dev/null
+            # As Roadie: the notes are the agent's text, and Soundcheck posts only real reviews.
+            GH_TOKEN="$APP_TOKEN" gh api "repos/$GITHUB_REPOSITORY/issues/$pr/comments" -F "body=@$RUNNER_TEMP/round2.md" >/dev/null
             echo "pr=$pr" >> "$GITHUB_OUTPUT"
             echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
             exit 0

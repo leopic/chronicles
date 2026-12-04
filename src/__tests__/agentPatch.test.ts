@@ -39,6 +39,7 @@ beforeEach(() => {
   write('src/a.ts', 'export const a = 1;\n');
   write('.eas/workflows/ship.yml', 'name: ship\n');
   write('package.json', '{}\n');
+  write('src/bar.android.tsx', 'export default null;\n');
   git('add', '-A');
   // No signing: a global commit.gpgsign (e.g. through 1Password) can't sign in a test.
   git(
@@ -99,7 +100,7 @@ it('refuses a bad file in a very large patch', () => {
 it('refuses a symlink in a patch with many files', () => {
   const patch = patchOf(() => {
     for (let i = 0; i < 10000; i++) write(`src/x${i}.ts`, '');
-    symlinkSync('../.eas/workflows/ship.yml', join(repo, 'src/a-link'));
+    symlinkSync('../.eas/workflows/ship.yml', join(repo, 'src/a-link.ts'));
   });
   expect(apply(patch).status).toBe(1);
 }, 60000);
@@ -117,16 +118,40 @@ it('refuses a dotfile in src/', () => {
 });
 
 it('refuses a symlink in src/', () => {
-  const patch = patchOf(() => symlinkSync('../.eas/workflows/ship.yml', join(repo, 'src/link')));
+  const patch = patchOf(() => symlinkSync('../.eas/workflows/ship.yml', join(repo, 'src/link.ts')));
   expect(apply(patch).status).toBe(1);
 });
 
 it('refuses an executable in src/', () => {
   const patch = patchOf(() => {
-    write('src/run.sh', 'echo hi\n');
-    chmodSync(join(repo, 'src/run.sh'), 0o755);
+    write('src/run.ts', 'echo hi\n');
+    chmodSync(join(repo, 'src/run.ts'), 0o755);
   });
   expect(apply(patch).status).toBe(1);
+});
+
+// What GitHub folds shut in a PR's diff, or what Metro picks over the file a reviewer reads.
+it.each([
+  ['a .js file', () => write('src/x.js', 'export const x = 1;\n')],
+  ['a .json file', () => write('src/x.json', '{}\n')],
+  ['a generated folder', () => write('src/__generated__/x.ts', 'export const x = 1;\n')],
+  ['a dist folder', () => write('src/dist/index.ts', 'export {};\n')],
+  ['a vendor folder', () => write('app/vendor/x.ts', 'export {};\n')],
+  ['a new platform file', () => write('src/a.ios.ts', 'export const a = 3;\n')],
+  ['a long line', () => write('src/a.ts', `export const a = '${'x'.repeat(500)}';\n`)],
+  ['binary content', () => write('src/a.ts', 'export const a = 1;\0\n')],
+])('refuses %s', (_name, change) => {
+  expect(apply(patchOf(change))).toEqual({ status: 1, staged: '' });
+});
+
+it('stages a change to a platform file main already has', () => {
+  const patch = patchOf(() => write('src/bar.android.tsx', 'export default 1;\n'));
+  expect(apply(patch)).toEqual({ status: 0, staged: 'src/bar.android.tsx' });
+});
+
+it('stages a line just under the limit', () => {
+  const patch = patchOf(() => write('src/a.ts', `${'x'.repeat(500)}\n`));
+  expect(apply(patch).status).toBe(0);
 });
 
 it('says when the patch is empty', () => {
