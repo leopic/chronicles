@@ -2,6 +2,7 @@
 import { databaseManager } from '@/database/database';
 import { DEMO_DATA_SQL } from '@/demo/demoData';
 import { DEMO_CONCERTS, REMOVE_DEMO_CONCERTS_SQL } from '@/demo/demoConcerts';
+import type { GuestLink } from '@/utils/playedWith';
 import type {
   DBArtist,
   DBCity,
@@ -1252,6 +1253,24 @@ export class DatabaseOperations {
             : undefined,
         }) as SetlistWithDetails,
     );
+  }
+
+  // Every pair of artists where one joined the other on stage for a song, once per pair.
+  // The guest may have no row in artists (then no name).
+  async getGuestLinks(): Promise<GuestLink[]> {
+    return this.db.getAllAsync<GuestLink>(`
+      SELECT DISTINCT
+        sl.artistMbid    AS hostMbid,
+        host.name        AS hostName,
+        s.withArtistMbid AS guestMbid,
+        guest.name       AS guestName
+      FROM songs s
+      JOIN sets st ON s.setId = st.id
+      JOIN setlists sl ON st.setlistId = sl.id
+      LEFT JOIN artists host ON sl.artistMbid = host.mbid
+      LEFT JOIN artists guest ON s.withArtistMbid = guest.mbid
+      WHERE sl.artistMbid IS NOT NULL AND s.withArtistMbid IS NOT NULL AND s.withArtistMbid != ''
+    `);
   }
 
   // Get setlists by specific venue

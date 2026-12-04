@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
+import type { StyleProp, TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { dbOperations } from '@/database/operations';
@@ -21,6 +22,7 @@ import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
+import { playedWithCircle, type GuestLink } from '@/utils/playedWith';
 
 interface ConcertWithDetails extends SetlistWithDetails {
   artistName: string;
@@ -45,6 +47,43 @@ function formatEdited(lastUpdated: string): string | null {
   const date = new Date(year, month - 1);
   // An unreadable stamp has no date to show; formatting it would throw.
   return Number.isNaN(date.getTime()) ? null : EDITED_FORMAT.format(date);
+}
+
+// The first names in full, the rest as a count: "Played with Thom Yorke, Jonny Greenwood and
+// 3 more". Nobody to name, no line.
+const PLAYED_WITH_NAMED = 2;
+
+function describePlayedWith(names: string[], t: TFunction): string | null {
+  if (names.length === 0) return null;
+  if (names.length === 1) return t('artists.playedWithOne', { name: names[0] });
+  const [first, second] = names;
+  if (names.length === PLAYED_WITH_NAMED) return t('artists.playedWithTwo', { first, second });
+  return t('artists.playedWithMore', {
+    first,
+    second,
+    count: names.length - PLAYED_WITH_NAMED,
+  });
+}
+
+// The artists this one shared a stage with through guest spots, and theirs in turn.
+function PlayedWith({
+  artistMbid,
+  links,
+  style,
+}: {
+  artistMbid: string;
+  links: GuestLink[];
+  style: StyleProp<TextStyle>;
+}) {
+  const { t } = useTranslation();
+  const names = playedWithCircle(artistMbid, links).map((partner) => partner.name);
+  const text = describePlayedWith(names, t);
+  if (!text) return null;
+  return (
+    <Text style={style} testID="artist-played-with">
+      {text}
+    </Text>
+  );
 }
 
 interface YearGroup {
@@ -210,6 +249,7 @@ export default function ArtistConcertsListScreen() {
   const [artistName, setArtistName] = useState<string>('');
   const [artist, setArtist] = useState<DBArtist | null>(null);
   const [artistImageUrl, setArtistImageUrl] = useState<string | undefined>(undefined);
+  const [guestLinks, setGuestLinks] = useState<GuestLink[]>([]);
 
   // Get artist parameter from navigation
   const artistMbid = params.artist as string;
@@ -236,8 +276,10 @@ export default function ArtistConcertsListScreen() {
           setArtistImageUrl(artistData.imageUrl ?? undefined);
         }
         const rawConcerts = await dbOperations.getSetlistsByArtist(artistMbid);
+        const links = await dbOperations.getGuestLinks();
         if (!cancelled) {
           setConcerts(transformConcerts(rawConcerts, t));
+          setGuestLinks(links);
           setLoading(false);
         }
       } catch (error) {
@@ -263,6 +305,7 @@ export default function ArtistConcertsListScreen() {
       }
       const rawConcerts = await dbOperations.getSetlistsByArtist(artistMbid);
       setConcerts(transformConcerts(rawConcerts, t));
+      setGuestLinks(await dbOperations.getGuestLinks());
     } catch (error) {
       console.error('Failed to load artist concerts:', error);
       Alert.alert(t('common.error'), t('artists.failedToLoadConcerts'));
@@ -346,6 +389,7 @@ export default function ArtistConcertsListScreen() {
             {t('artists.filedUnder', { letter: indexLetter(artist) })}
           </Text>
         )}
+        <PlayedWith artistMbid={artistMbid} links={guestLinks} style={styles.headerSubtitle} />
       </View>
     </View>
   );
