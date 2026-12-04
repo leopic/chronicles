@@ -63,6 +63,7 @@ it.each([
   'Closes #11, #12',
   '**Fixes** #13',
   'Fixes https://github.com/leopic/x/issues/1',
+  'Fixes GH-7',
   'This closes #14.\r',
 ])('drops an agent line that would close an issue: %s', (line) => {
   const { out } = body(`fix(x): title\nbefore\n\n${line}\n\nafter\n`);

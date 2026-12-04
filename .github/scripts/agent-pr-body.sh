@@ -22,8 +22,8 @@ fi
 # The group's page in the Observe dashboard; observe-issue.mjs links the same one.
 OBSERVE_ERRORS='https://expo.dev/accounts/leopic/projects/chronicles/observe/errors'
 
-# A closing keyword, maybe in markup and with a colon, before #N, owner/repo#N or an issue URL.
-CLOSING='(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?)[*_~]*:?[*_~]*[[:space:]]*[*_~]*([[:alnum:]_.-]+/[[:alnum:]_.-]+)?(#[0-9]|https?://)'
+# CLOSING: the closing-keyword pattern, shared with agent-pr-title.sh.
+source "$(dirname "${BASH_SOURCE[0]}")/closing-keyword.sh"
 
 # The fingerprint of an intake issue, checked as the intake checks it.
 fingerprint=$({ tr -d '\r' <"$issue_body" 2>/dev/null || true; } |

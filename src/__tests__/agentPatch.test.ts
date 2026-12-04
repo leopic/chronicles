@@ -39,6 +39,7 @@ beforeEach(() => {
   write('src/a.ts', 'export const a = 1;\n');
   write('.eas/workflows/ship.yml', 'name: ship\n');
   write('package.json', '{}\n');
+  write('src/bar.android.tsx', 'export default null;\n');
   git('add', '-A');
   // No signing: a global commit.gpgsign (e.g. through 1Password) can't sign in a test.
   git(
@@ -99,7 +100,7 @@ it('refuses a bad file in a very large patch', () => {
 it('refuses a symlink in a patch with many files', () => {
   const patch = patchOf(() => {
     for (let i = 0; i < 10000; i++) write(`src/x${i}.ts`, '');
-    symlinkSync('../.eas/workflows/ship.yml', join(repo, 'src/a-link'));
+    symlinkSync('../.eas/workflows/ship.yml', join(repo, 'src/a-link.ts'));
   });
   expect(apply(patch).status).toBe(1);
 }, 60000);
@@ -117,16 +118,81 @@ it('refuses a dotfile in src/', () => {
 });
 
 it('refuses a symlink in src/', () => {
-  const patch = patchOf(() => symlinkSync('../.eas/workflows/ship.yml', join(repo, 'src/link')));
+  const patch = patchOf(() => symlinkSync('../.eas/workflows/ship.yml', join(repo, 'src/link.ts')));
   expect(apply(patch).status).toBe(1);
 });
 
 it('refuses an executable in src/', () => {
   const patch = patchOf(() => {
-    write('src/run.sh', 'echo hi\n');
-    chmodSync(join(repo, 'src/run.sh'), 0o755);
+    write('src/run.ts', 'echo hi\n');
+    chmodSync(join(repo, 'src/run.ts'), 0o755);
   });
   expect(apply(patch).status).toBe(1);
+});
+
+// What GitHub folds shut in a PR's diff, or what Metro picks over the file a reviewer reads.
+it.each([
+  ['a .js file', () => write('src/x.js', 'export const x = 1;\n')],
+  ['a .json file', () => write('src/x.json', '{}\n')],
+  ['a generated folder', () => write('src/__generated__/x.ts', 'export const x = 1;\n')],
+  ['a dist folder', () => write('src/dist/index.ts', 'export {};\n')],
+  ['a vendor folder', () => write('app/vendor/x.ts', 'export {};\n')],
+  ['a new platform file', () => write('src/a.ios.ts', 'export const a = 3;\n')],
+  ['a long line', () => write('src/a.ts', `export const a = '${'x'.repeat(500)}';\n`)],
+  ['binary content', () => write('src/a.ts', 'export const a = 1;\0\n')],
+  // Past the first 8000 bytes git doesn't call it binary; the NUL is still in an added line.
+  [
+    'a NUL byte late in a file',
+    () => write('src/a.ts', `${'// x\n'.repeat(2000)}const a = '\0';\n`),
+  ],
+  // An added line whose text starts with "++ " looks like a file header to a naive check.
+  ['a long line that starts with ++', () => write('src/a.ts', `++ ${'x'.repeat(600)}\n`)],
+  ['a zero-width space', () => write('src/a.ts', 'export const a = "x\u200by";\n')],
+  ['a bidi control', () => write('src/a.ts', 'export const a = "\u202ex";\n')],
+  ['a line separator', () => write('src/a.ts', '// ok\u2028 evil();\n')],
+  ['a byte order mark', () => write('src/a.ts', '// ok\ufeff evil();\n')],
+  ['an Arabic letter mark', () => write('src/a.ts', '// ok\u061c evil();\n')],
+  ['a word joiner', () => write('src/a.ts', '// ok\u2060 evil();\n')],
+  ['a soft hyphen', () => write('src/a.ts', '// ok\u00ad evil();\n')],
+  ['a Hangul filler', () => write('src/a.ts', '// ok\u3164 evil();\n')],
+  ['a variation selector', () => write('src/a.ts', '// ok\ufe0f evil();\n')],
+  ['a tag character', () => write('src/a.ts', '// ok\u{e0041} evil();\n')],
+  ['a supplement variation selector', () => write('src/a.ts', '// ok\u{e0100} evil();\n')],
+  ['an escape byte', () => write('src/a.ts', '// ok\u001b evil();\n')],
+  ['a Braille blank', () => write('src/a.ts', '// ok\u2800 evil();\n')],
+  ['a combining grapheme joiner', () => write('src/a.ts', '// ok\u034f evil();\n')],
+  ['a Khmer vowel inherent', () => write('src/a.ts', '// ok\u17b4 evil();\n')],
+  ['an object replacement character', () => write('src/a.ts', '// ok\ufffc evil();\n')],
+  ['a no-break space', () => write('src/a.ts', '// ok\u00a0 evil();\n')],
+  ['an em space', () => write('src/a.ts', '// ok\u2003 evil();\n')],
+  ['a combining mark', () => write('src/a.ts', '// ok\u0338 evil();\n')],
+  ['a halfwidth Hangul filler', () => write('src/a.ts', '// ok\uffa0 evil();\n')],
+  ['a lone carriage return', () => write('src/a.ts', '// ok\r evil();\n')],
+])('refuses %s', (_name, change) => {
+  expect(apply(patchOf(change))).toEqual({ status: 1, staged: '' });
+});
+
+// patchOf reads git's output as UTF-8, which would turn a bad byte into U+FFFD: keep the bytes.
+it('refuses text that is not UTF-8', () => {
+  writeFileSync(join(repo, 'src/a.ts'), Buffer.from('// \xff evil();\n', 'latin1'));
+  git('add', '-A');
+  const patch = join(repo, '..', 'agent.patch');
+  writeFileSync(
+    patch,
+    execFileSync('git', ['diff', '--cached', '--binary', 'HEAD'], { cwd: repo }),
+  );
+  git('reset', '-q', '--hard', 'HEAD');
+  expect(apply(patch)).toEqual({ status: 1, staged: '' });
+});
+
+it('stages a change to a platform file main already has', () => {
+  const patch = patchOf(() => write('src/bar.android.tsx', 'export default 1;\n'));
+  expect(apply(patch)).toEqual({ status: 0, staged: 'src/bar.android.tsx' });
+});
+
+it('stages a line just under the limit', () => {
+  const patch = patchOf(() => write('src/a.ts', `${'x'.repeat(500)}\n`));
+  expect(apply(patch).status).toBe(0);
 });
 
 it('says when the patch is empty', () => {
