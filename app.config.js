@@ -52,7 +52,7 @@ module.exports = {
       "expo-status-bar",
       "expo-font",
       ["expo-build-properties", { ios: { useHermesV1: true }, android: { useHermesV1: true } }],
-      // The "On this day" home screen widget (iOS). The app and the widget share the app group.
+      // The "On this day" and concert count home screen widgets (iOS). The app and the widget share the app group.
       [
         "expo-widgets",
         {
@@ -67,6 +67,16 @@ module.exports = {
                 // The artist photo reaches the widget's edges; the layout pads its text.
                 contentMarginsDisabled: true,
                 initialLayout: "./src/widgets/OnThisDayWidget.tsx"
+              },
+              android: null
+            },
+            {
+              name: "ConcertCount",
+              displayName: "Concert Count",
+              description: "How many concerts you've seen, all time and this year.",
+              ios: {
+                supportedFamilies: ["systemSmall", "systemMedium", "systemLarge"],
+                initialLayout: "./src/widgets/ConcertCountWidget.tsx"
               },
               android: null
             }
