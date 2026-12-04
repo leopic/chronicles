@@ -14,6 +14,8 @@ export const COUNT_WIDGET_YEARS = 20;
 
 type Palette = { [K in keyof typeof chronicleLight]: string };
 
+const number = (value: number) => value.toLocaleString('en-US');
+
 const countPalette = (colors: Palette): CountWidgetPalette => ({
   background: colors.background,
   accent: colors.accent,
@@ -53,18 +55,18 @@ export function concertCountProps(
         count: byYear.get(first + i) ?? 0,
       }))
     : [];
-  // The busiest of all years, not only those with a bar; the first on a tie.
+  // The busiest of all years up to `year`, not only those with a bar; the first on a tie.
   const busiest = counts.concertsByYear
-    .filter((row) => /^\d{4}$/.test(row.year))
+    .filter((row) => /^\d{4}$/.test(row.year) && Number(row.year) <= year)
     .reduce<{ year: string; count: number } | null>(
       (best, row) => (!best || row.count > best.count ? row : best),
       null,
     );
   return {
     heading: t('dashboard.countWidgetHeading'),
-    total: counts.totalConcerts.toLocaleString('en-US'),
+    total: number(counts.totalConcerts),
     totalLabel: t('dashboard.countWidgetAllTime'),
-    thisYear: (byYear.get(year) ?? 0).toLocaleString('en-US'),
+    thisYear: number(byYear.get(year) ?? 0),
     thisYearLabel: t('dashboard.countWidgetInYear', { year }),
     years,
     firstYear: String(first),
@@ -74,14 +76,19 @@ export function concertCountProps(
           first,
           last: year,
           busiest: busiest.year,
-          count: busiest.count,
+          shows: number(busiest.count),
         })
       : '',
     busiestYear: busiest?.year ?? '',
-    busiestLine: busiest ? t('dashboard.countWidgetBusiest', { count: busiest.count }) : '',
+    busiestLine: busiest
+      ? t('dashboard.countWidgetBusiest', { count: busiest.count, shows: number(busiest.count) })
+      : '',
     topArtist: counts.topArtist?.name ?? '',
     topArtistLine: counts.topArtist
-      ? t('dashboard.countWidgetSeenMost', { count: counts.topArtist.count })
+      ? t('dashboard.countWidgetSeenMost', {
+          count: counts.topArtist.count,
+          times: number(counts.topArtist.count),
+        })
       : '',
     url: 'chronicles:///',
     light: countPalette(chronicleLight),
@@ -105,12 +112,19 @@ export async function buildConcertCountTimeline(
   ];
 }
 
+// One update at a time: a slow one that finished last would leave older numbers. The last one
+// asked for runs last, so its numbers win.
+let updating: Promise<void> = Promise.resolve();
+
 /** Gives the widget its numbers (iOS only: Android widgets have no timeline). */
-export async function updateConcertCountWidget(t: TFunction, now = new Date()): Promise<void> {
-  if (Platform.OS !== 'ios') return;
-  try {
-    ConcertCountWidget.updateTimeline(await buildConcertCountTimeline(now, t));
-  } catch (error) {
-    console.warn('Failed to update the concert count widget:', error);
-  }
+export function updateConcertCountWidget(t: TFunction, now = new Date()): Promise<void> {
+  if (Platform.OS !== 'ios') return Promise.resolve();
+  updating = updating.then(async () => {
+    try {
+      ConcertCountWidget.updateTimeline(await buildConcertCountTimeline(now, t));
+    } catch (error) {
+      console.warn('Failed to update the concert count widget:', error);
+    }
+  });
+  return updating;
 }

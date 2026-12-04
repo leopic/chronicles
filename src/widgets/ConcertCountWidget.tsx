@@ -1,8 +1,10 @@
 import { HStack, Rectangle, Spacer, Text, VStack } from '@expo/ui/swift-ui';
 import {
+  accessibilityElement,
   accessibilityLabel,
   clipShape,
   containerBackground,
+  fixedSize,
   font,
   foregroundStyle,
   frame,
@@ -131,8 +133,10 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
     </Text>
   );
   // A count and what it counts, "214" over "all time". Four digits still fit the small widget.
+  // The sizes keep each layout within the widget's height (about 126 points inside the margins
+  // when medium): taller, and iOS shrinks every text (minimumScaleFactor) to make it fit.
   const count = (value: string, label: string, size: number, color: string) => (
-    <VStack alignment="leading" spacing={1}>
+    <VStack alignment="leading" spacing={0}>
       <Text
         modifiers={[
           font({ size, weight: 'bold' }),
@@ -176,7 +180,13 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
     <HStack
       alignment="bottom"
       spacing={everyBar ? 4 : 3}
-      modifiers={[accessibilityLabel(props.chartLabel)]}
+      modifiers={[
+        // Its full height: squeezed, the tallest columns shrank their numbers and sank.
+        fixedSize({ vertical: true }),
+        // One element for VoiceOver: the label, not each bar's number.
+        accessibilityElement('ignore'),
+        accessibilityLabel(props.chartLabel),
+      ]}
     >
       {years.map((year, i) => {
         const now = i === last;
@@ -214,14 +224,14 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
     return (
       <VStack
         alignment="leading"
-        spacing={4}
+        spacing={2}
         modifiers={[containerBackground(palette.background, 'widget'), widgetURL(props.url), fill]}
       >
         {heading}
         <Spacer />
-        {count(props.total, props.totalLabel, 40, palette.text)}
+        {count(props.total, props.totalLabel, 34, palette.text)}
         <Rectangle modifiers={[foregroundStyle(palette.bar), frame({ height: 1 })]} />
-        {count(props.thisYear, props.thisYearLabel, 28, palette.accent)}
+        {count(props.thisYear, props.thisYearLabel, 24, palette.accent)}
       </VStack>
     );
   }
@@ -232,17 +242,17 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
     return (
       <VStack
         alignment="leading"
-        spacing={10}
+        spacing={8}
         modifiers={[containerBackground(palette.background, 'widget'), widgetURL(props.url), fill]}
       >
         {heading}
         <HStack alignment="top" spacing={28}>
-          {count(props.total, props.totalLabel, 44, palette.text)}
-          {count(props.thisYear, props.thisYearLabel, 44, palette.accent)}
+          {count(props.total, props.totalLabel, 40, palette.text)}
+          {count(props.thisYear, props.thisYearLabel, 40, palette.accent)}
           <Spacer />
         </HStack>
         <Spacer />
-        {bars(150, everyBar)}
+        {bars(130, everyBar)}
         {everyBar ? null : ends}
         <Rectangle modifiers={[foregroundStyle(palette.bar), frame({ height: 1 })]} />
         <VStack alignment="leading" spacing={6}>
@@ -271,13 +281,13 @@ const ConcertCountWidget = (props: ConcertCountWidgetProps, environment: WidgetE
     >
       <VStack
         alignment="leading"
-        spacing={4}
+        spacing={3}
         modifiers={[frame({ width: 104, alignment: 'leading' })]}
       >
         {heading}
         <Spacer />
-        {count(props.total, props.totalLabel, 38, palette.text)}
-        {count(props.thisYear, props.thisYearLabel, 26, palette.accent)}
+        {count(props.total, props.totalLabel, 34, palette.text)}
+        {count(props.thisYear, props.thisYearLabel, 24, palette.accent)}
       </VStack>
       <VStack spacing={5}>
         <Spacer />

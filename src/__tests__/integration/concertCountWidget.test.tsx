@@ -4,11 +4,13 @@ import { waitFor } from 'expo-router/testing-library';
 import i18n from '@/i18n';
 import { chronicleDark, chronicleLight } from '@/utils/colors';
 import ConcertCountWidget, { type ConcertCountWidgetProps } from '@/widgets/ConcertCountWidget';
+import { dbOperations } from '@/database/operations';
 import {
   buildConcertCountTimeline,
   COUNT_WIDGET_YEARS,
   concertCountProps,
   type ConcertCounts,
+  updateConcertCountWidget,
 } from '@/widgets/concertCountTimeline';
 import { seedDatabase } from '../../../test/database';
 import { findScreen, launchApp } from '../../../test/screen';
@@ -118,6 +120,22 @@ describe('the count widget numbers', () => {
     });
   });
 
+  it('gives the busiest year no later than this year', () => {
+    const props = concertCountProps(counts({ 2025: 2, 2027: 9 }), 2026, t);
+    expect(props.busiestYear).toBe('2025');
+  });
+
+  it('writes the busiest year and the artist seen most with a separator too', () => {
+    const props = concertCountProps(
+      { ...counts({ 2026: 1200 }), topArtist: { name: 'Radiohead', count: 1500 } },
+      2026,
+      t,
+    );
+    expect(props.busiestLine).toBe('busiest year, 1,200 shows');
+    expect(props.topArtistLine).toBe('seen most, 1,500 times');
+    expect(props.chartLabel).toBe('Concerts per year from 2026 to 2026. Most in 2026: 1,200.');
+  });
+
   it('writes a big count with a separator', () => {
     expect(concertCountProps(counts({ 2026: 1200 }), 2026, t).total).toBe('1,200');
   });
@@ -130,6 +148,29 @@ describe('the app', () => {
     await launchApp();
     await waitFor(() => expect(updateTimeline).toHaveBeenCalled());
     expect(updateTimeline.mock.calls[0][0][0].props.total).toBe('8');
+  });
+
+  // Start and a sync can ask at once: the one asked for last gives the widget its numbers last.
+  it('runs one update at a time', async () => {
+    let finishFirst = () => {};
+    const real = dbOperations.getDashboardStats.bind(dbOperations);
+    const stats = jest.spyOn(dbOperations, 'getDashboardStats');
+    // The first update reads slowly; the second must still give its numbers after it.
+    stats.mockImplementationOnce(async () => {
+      await new Promise<void>((resolve) => (finishFirst = resolve));
+      return { ...(await real()), totalConcerts: 1 };
+    });
+    try {
+      const first = updateConcertCountWidget(t, new Date(2026, 2, 1));
+      const second = updateConcertCountWidget(t, new Date(2026, 2, 1));
+      // The second waits: only the first has read so far.
+      await waitFor(() => expect(stats).toHaveBeenCalledTimes(1));
+      finishFirst();
+      await Promise.all([first, second]);
+      expect(updateTimeline.mock.calls.map((call) => call[0][0].props.total)).toEqual(['1', '8']);
+    } finally {
+      stats.mockRestore();
+    }
   });
 
   it('leaves the count widget alone on Android', async () => {
@@ -146,6 +187,11 @@ describe('the app', () => {
 
 describe('the count widget layout', () => {
   const layout = widgetLayout<ConcertCountWidgetProps>(ConcertCountWidget);
+  const counts2 = (byYear: Record<string, number>): ConcertCounts => ({
+    totalConcerts: Object.values(byYear).reduce((a, b) => a + b, 0),
+    topArtist: null,
+    concertsByYear: Object.entries(byYear).map(([year, count]) => ({ year, count })),
+  });
   const fifteenYears = Object.fromEntries(
     Array.from({ length: 15 }, (_, i) => [2012 + i, i === 11 ? 31 : i + 1]),
   );
@@ -186,9 +232,48 @@ describe('the count widget layout', () => {
     const tree = layout(props, widgetEnvironment('systemLarge'));
     expect(bars(tree)).toHaveLength(15);
     expect(widgetTexts(tree)).toEqual(expect.arrayContaining(['’12', '’26', '31', '1']));
+    // A number on each bar, and this year's count.
+    expect(barNumbers(tree)).toHaveLength(15 + 1);
+    expect(widgetTexts(tree).filter((text) => text.startsWith('’'))).toHaveLength(15);
     expect(widgetTexts(tree)).toEqual(
       expect.arrayContaining(['2023', 'busiest year, 31 shows', 'Radiohead', 'seen most, 9 times']),
     );
+  });
+
+  it('names every year when large with 15 bars, and only the ends with 16', () => {
+    const years = (n: number) =>
+      concertCountProps(
+        {
+          totalConcerts: n,
+          topArtist: null,
+          concertsByYear: [{ year: String(2026 - n + 1), count: n }],
+        },
+        2026,
+        t,
+      );
+    const named = (tree: unknown) => widgetTexts(tree).filter((text) => text.startsWith('’'));
+    expect(named(layout(years(15), widgetEnvironment('systemLarge')))).toHaveLength(15);
+    expect(named(layout(years(16), widgetEnvironment('systemLarge')))).toHaveLength(0);
+  });
+
+  // A bar's height, from its modifiers.
+  const heightOf = (bar: { props?: Record<string, unknown> }) =>
+    (bar.props?.modifiers as { height?: number }[]).find((m) => m.height !== undefined)?.height;
+
+  it('keeps a sliver for a year without a concert, and scales the rest to the busiest', () => {
+    const tree = layout(
+      concertCountProps(counts2({ 2024: 10, 2025: 0, 2026: 5 }), 2026, t),
+      widgetEnvironment('systemMedium'),
+    );
+    const [busiest, none, half] = bars(tree).map(heightOf);
+    expect(none).toBe(2);
+    expect(half).toBe((busiest as number) / 2);
+    expect(busiest).toBeGreaterThanOrEqual(60);
+  });
+
+  it('paints the earlier bars in the bar color', () => {
+    const [first] = bars(layout(props, widgetEnvironment('systemMedium')));
+    expect(JSON.stringify(first.props?.modifiers)).toContain(props.light.bar);
   });
 
   it('names only the first and last year when large with more than 15 years', () => {
