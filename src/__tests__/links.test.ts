@@ -60,8 +60,13 @@ describe('venuePageSlug', () => {
     ],
   ])('reads %s as %s', (url, slug) => expect(venuePageSlug(url)).toBe(slug));
 
-  it.each(['https://www.setlist.fm/venue/', 'tel:+491234', '', null, undefined])(
-    'has no name for %p',
-    (url) => expect(venuePageSlug(url)).toBeNull(),
-  );
+  it.each([
+    'https://www.setlist.fm/venue/',
+    'https://example.com/venue/columbiahalle-berlin-germany-3bd6bc5c.html',
+    'https://setlist.fm.example.com/venue/columbiahalle.html',
+    'tel:+491234',
+    '',
+    null,
+    undefined,
+  ])('has no name for %p', (url) => expect(venuePageSlug(url)).toBeNull());
 });
