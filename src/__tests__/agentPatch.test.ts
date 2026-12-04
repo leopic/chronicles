@@ -159,6 +159,14 @@ it.each([
   ['a tag character', () => write('src/a.ts', '// ok\u{e0041} evil();\n')],
   ['a supplement variation selector', () => write('src/a.ts', '// ok\u{e0100} evil();\n')],
   ['an escape byte', () => write('src/a.ts', '// ok\u001b evil();\n')],
+  ['a Braille blank', () => write('src/a.ts', '// ok\u2800 evil();\n')],
+  ['a combining grapheme joiner', () => write('src/a.ts', '// ok\u034f evil();\n')],
+  ['a Khmer vowel inherent', () => write('src/a.ts', '// ok\u17b4 evil();\n')],
+  ['an object replacement character', () => write('src/a.ts', '// ok\ufffc evil();\n')],
+  ['a no-break space', () => write('src/a.ts', '// ok\u00a0 evil();\n')],
+  ['an em space', () => write('src/a.ts', '// ok\u2003 evil();\n')],
+  ['a combining mark', () => write('src/a.ts', '// ok\u0338 evil();\n')],
+  ['a halfwidth Hangul filler', () => write('src/a.ts', '// ok\uffa0 evil();\n')],
   ['a lone carriage return', () => write('src/a.ts', '// ok\r evil();\n')],
 ])('refuses %s', (_name, change) => {
   expect(apply(patchOf(change))).toEqual({ status: 1, staged: '' });

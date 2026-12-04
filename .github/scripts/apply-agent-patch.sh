@@ -72,14 +72,16 @@ git diff --cached -U0 --no-color --no-renames --no-ext-diff --no-textconv |
   LC_ALL=C awk '/^diff --git /{ header = 1; next } /^@@/{ header = 0; next } !header && /^\+/' >"$added"
 # A NUL anywhere, also past the 8000 bytes git looks at for "binary": awk drops NULs, so count
 # them in the whole staged diff as text (-a). No .ts file holds one.
-if [ "$(git diff --cached -a -U0 --no-color --no-renames --no-ext-diff --no-textconv | LC_ALL=C tr -dc '\000' | wc -c)" -ne 0 ]; then
+nuls=$(git diff --cached -a -U0 --no-color --no-renames --no-ext-diff --no-textconv | LC_ALL=C tr -dc '\000' | wc -c)
+if [ "$nuls" -ne 0 ]; then
   refuse_staged "The patch adds a NUL byte."
 fi
 # Each added line: valid UTF-8, at most $max_line characters (a longer one is minified or hides
 # code off screen), and nothing invisible or that reads differently than it runs: control
 # characters but tab (a lone CR ends a line for JavaScript, not for git), format characters
 # (zero-width, bidi, BOM, soft hyphen, tags), line and paragraph separators (U+2028 ends a //
-# comment), variation selectors and Hangul fillers.
+# comment), combining marks (variation selectors among them), odd spaces and blank-looking
+# characters. The repo's own code uses none of them.
 if ! problem=$(python3 -I - "$added" "$max_line" <<'PY'
 import sys, unicodedata
 
@@ -91,7 +93,11 @@ def refuse(message):
     sys.exit(1)
 
 
-FILLERS = {0x115F, 0x1160, 0x3164, 0xFFA0}
+# Blank or empty-looking: Hangul fillers, the Braille blank, the object replacement character.
+BLANKS = {0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800, 0xFFFC}
+# Control, format, separators, private use, surrogates, unassigned, combining marks (they stack
+# unseen on the character before) and every space but U+0020.
+REFUSED = ('Cc', 'Cf', 'Zl', 'Zp', 'Zs', 'Co', 'Cs', 'Cn', 'Mn', 'Me')
 with open(path, 'rb') as f:
     for raw in f:
         try:
@@ -102,11 +108,9 @@ with open(path, 'rb') as f:
             refuse(f'The patch adds a line longer than {max_line} characters.')
         for ch in line:
             cp = ord(ch)
-            if ch == '\t':
+            if ch in ('\t', ' '):
                 continue
-            category = unicodedata.category(ch)
-            if (category in ('Cc', 'Cf', 'Zl', 'Zp', 'Co', 'Cs', 'Cn') or cp in FILLERS
-                    or 'VARIATION SELECTOR' in unicodedata.name(ch, '')):
+            if unicodedata.category(ch) in REFUSED or cp in BLANKS:
                 refuse(f'The patch adds a hidden or control character (U+{cp:04X}).')
 PY
 ); then
