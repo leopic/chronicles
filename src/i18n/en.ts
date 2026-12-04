@@ -405,6 +405,14 @@ export default {
     eraShare: '{{top}} of {{total}}',
     eraHeatmapHint: 'Brighter means a bigger share of that era. Ringed is the top day.',
     eraSummary: '{{era}}: {{days}}, {{top}} of {{total}} shows',
+    sectionConcertYears: 'CONCERT YEARS',
+    concertYearsSpan_one: '{{count}} year',
+    concertYearsSpan_other: '{{count}} years',
+    concertYearsQuiet: '{{count}} quiet',
+    concertYearsSummary: '{{span}} · {{quiet}}',
+    concertYear_one: '{{year}}: {{count}} show',
+    concertYear_other: '{{year}}: {{count}} shows',
+    concertYearQuiet: '{{year}}: no shows',
   },
 
   // What VoiceOver reads for a chart: one entry per bar or line.

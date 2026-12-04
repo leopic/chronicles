@@ -1,6 +1,7 @@
 import {
   buildArtistSeries,
   buildArtistXLabels,
+  buildConcertYears,
   buildWeekdayBarData,
   buildYearBarData,
   findBusiestWeekday,
@@ -116,5 +117,42 @@ describe('buildArtistSeries', () => {
 
   it('has no series without top artists', () => {
     expect(buildArtistSeries(NEWEST_FIRST, [], ['red'])).toEqual([]);
+  });
+});
+
+describe('buildConcertYears', () => {
+  it('lists every year from the first show to this year, the quiet ones at 0', () => {
+    expect(buildConcertYears([summary('2024', 4), summary('2021', 2)], 2026)).toEqual([
+      { year: 2021, shows: 2 },
+      { year: 2022, shows: 0 },
+      { year: 2023, shows: 0 },
+      { year: 2024, shows: 4 },
+      { year: 2025, shows: 0 },
+      { year: 2026, shows: 0 },
+    ]);
+  });
+
+  it('ends on this year when the last show was this year', () => {
+    expect(buildConcertYears(NEWEST_FIRST, 2025)).toEqual([
+      { year: 2023, shows: 1 },
+      { year: 2024, shows: 4 },
+      { year: 2025, shows: 4 },
+    ]);
+  });
+
+  it('gives a single show this year a single cell', () => {
+    expect(buildConcertYears([summary('2026', 1)], 2026)).toEqual([{ year: 2026, shows: 1 }]);
+  });
+
+  // A setlist without a usable date groups under an empty year.
+  it('leaves out a year that is not a year', () => {
+    expect(buildConcertYears([summary('2025', 1), summary('', 1)], 2025)).toEqual([
+      { year: 2025, shows: 1 },
+    ]);
+  });
+
+  it('has no years without concerts', () => {
+    expect(buildConcertYears([], 2026)).toEqual([]);
+    expect(buildConcertYears([summary('', 2)], 2026)).toEqual([]);
   });
 });
