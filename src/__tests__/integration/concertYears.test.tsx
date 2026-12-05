@@ -4,7 +4,7 @@ import { getTestDatabase } from '../../../test/expoSqliteNode';
 import { findScreen, launchApp, openTab } from '../../../test/screen';
 
 // The map is a native WebView, which Jest cannot load.
-jest.mock('@/components/VenuesMapView', () => () => null);
+jest.mock('@/components/CitiesMapView', () => () => null);
 
 // Seed: 4 shows in 2024, 4 in 2025.
 beforeAll(seedDatabase);

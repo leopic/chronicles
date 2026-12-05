@@ -1,0 +1,98 @@
+import { View, Text, StyleSheet, Platform, ActivityIndicator } from 'react-native';
+import { WebView } from 'react-native-webview';
+import MapView, { Marker } from 'react-native-maps';
+import { useChronicleColors } from '@/utils/colors';
+import { Type } from '@/utils/typography';
+import { Space } from '@/utils/spacing';
+import { Radius } from '@/utils/radius';
+import { buildPlacesMapHtml } from './placesMapHtml';
+import { startRegion, type MapPin } from './mapPins';
+
+interface Props {
+  // The busiest place first: the map starts there.
+  pins: MapPin[];
+}
+
+export default function PlacesMap({ pins }: Props) {
+  const colors = useChronicleColors();
+  const styles = StyleSheet.create({
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: Space.s4,
+      height: 28,
+      paddingLeft: Space.s12,
+      borderRadius: Radius.full,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    pillLabel: { ...Type.captionStrong, color: colors.textPrimary },
+    badge: {
+      minWidth: 20,
+      height: 20,
+      paddingHorizontal: Space.s4,
+      borderRadius: Radius.full,
+      backgroundColor: colors.accent,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    badgeText: { ...Type.captionStrong, color: colors.textOnAccent },
+    loading: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+    },
+  });
+
+  if (Platform.OS !== 'ios') {
+    return (
+      <WebView
+        style={{ flex: 1 }}
+        source={{ html: buildPlacesMapHtml(pins, startRegion(pins), colors) }}
+        originWhitelist={['*']}
+        javaScriptEnabled
+        domStorageEnabled
+        startInLoadingState
+        renderLoading={() => (
+          <View style={styles.loading}>
+            <ActivityIndicator size="large" color={colors.accent} />
+          </View>
+        )}
+      />
+    );
+  }
+
+  return (
+    <MapView
+      style={{ flex: 1 }}
+      initialRegion={startRegion(pins)}
+      showsUserLocation={false}
+      showsCompass
+      showsScale
+    >
+      {pins.map((pin) => (
+        <Marker
+          key={pin.key}
+          coordinate={{ latitude: pin.latitude, longitude: pin.longitude }}
+          accessibilityLabel={pin.accessibilityLabel}
+          // Busier places on top: Berlin's pill must not hide under Neukölln's.
+          zIndex={pin.count ?? 0}
+        >
+          <View
+            testID={`map-pin-${pin.key}`}
+            style={[styles.pill, { paddingRight: pin.count === undefined ? Space.s12 : Space.s4 }]}
+          >
+            <Text style={styles.pillLabel}>{pin.label}</Text>
+            {pin.count !== undefined && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{pin.count}</Text>
+              </View>
+            )}
+          </View>
+        </Marker>
+      ))}
+    </MapView>
+  );
+}

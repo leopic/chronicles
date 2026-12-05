@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import VenuesMapView from '@/components/VenuesMapView';
+import CitiesMapView from '@/components/CitiesMapView';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import { BackButton } from '@/components/ui';
@@ -11,7 +11,7 @@ import { Space } from '@/utils/spacing';
 import { usePlainBarOptions } from '@/utils/largeTitle';
 import { useTabletLayout } from '@/utils/tablet';
 
-export default function VenuesMapScreen() {
+export default function CitiesMapScreen() {
   const colors = useChronicleColors();
   const { t } = useTranslation();
   const router = useRouter();
@@ -65,7 +65,7 @@ export default function VenuesMapScreen() {
       )}
 
       <View style={styles.mapWrapper}>
-        <VenuesMapView />
+        <CitiesMapView />
       </View>
     </SafeAreaView>
   );

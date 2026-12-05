@@ -20,7 +20,7 @@ jest.mock('@/contexts/SyncContext', () => {
 });
 
 // The map is a native WebView, which Jest cannot load.
-jest.mock('@/components/VenuesMapView', () => () => null);
+jest.mock('@/components/CitiesMapView', () => () => null);
 
 beforeAll(seedDatabase);
 beforeEach(async () => {

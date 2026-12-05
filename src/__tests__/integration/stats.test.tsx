@@ -18,7 +18,7 @@ jest.mock('@/utils/tablet', () => ({
 }));
 
 // The map is a native WebView, which Jest cannot load.
-jest.mock('@/components/VenuesMapView', () => () => null);
+jest.mock('@/components/CitiesMapView', () => () => null);
 
 beforeAll(seedDatabase);
 
@@ -176,7 +176,7 @@ describe('sections', () => {
     const stats = await openStats();
     await fireEvent.press(stats.getByLabelText('Open world map'));
     const map = await findScreen('map-screen');
-    expect(findNativeHeader('Venues Map')?.props).toMatchObject({
+    expect(findNativeHeader('Cities Map')?.props).toMatchObject({
       hidden: false,
       hideBackButton: false,
       largeTitle: false,
@@ -194,9 +194,9 @@ describe('sections', () => {
     const stats = await openStats();
     await fireEvent.press(stats.getByLabelText('Open world map'));
     const map = await findScreen('map-screen');
-    expect(map.getByText('Venues Map')).toBeOnTheScreen();
+    expect(map.getByText('Cities Map')).toBeOnTheScreen();
     expect(map.getByTestId('back-button')).toBeOnTheScreen();
-    expect(findNativeHeader('Venues Map')).toBeUndefined();
+    expect(findNativeHeader('Cities Map')).toBeUndefined();
   });
 });
 

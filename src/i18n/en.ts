@@ -313,19 +313,12 @@ export default {
 
   // Map
   map: {
-    title: 'Venues Map',
-    subtitle: 'View all venue locations',
-    loading: 'Loading venue locations...',
-    noData: 'No venues with location data found',
-    noDataSubtitle: 'Venues need coordinate information to appear on the map',
-    venuesWithLocation: '{{count}} venue with location data',
-    venuesWithLocation_other: '{{count}} venues with location data',
-    legendTitle: 'Visit Count Legend:',
-    legend1: '1 visit',
-    legend2: '2 visits',
-    legend3: '3-4 visits',
-    legend5: '5+ visits',
-    lastVisit: 'Last: {{date}}',
+    title: 'Cities Map',
+    subtitle: 'Every city you saw a concert in',
+    loading: 'Loading the map...',
+    loadFailed: 'Failed to load the map',
+    noData: 'No cities with a location yet',
+    noDataSubtitle: 'A city needs coordinates from setlist.fm to appear on the map',
   },
 
   // Geographic
