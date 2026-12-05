@@ -289,6 +289,17 @@ it('builds the PR body only with the body script', () => {
     expect(prompt).toContain(`\`${heading}\``);
 });
 
+// agentNote.test.ts tests the script; this keeps Soundcheck's "no code changed" comment on it,
+// so the agent's note never goes out as plain text under Soundcheck's name.
+it('posts the agent note only through the note script', () => {
+  const run = workflow.jobs.publish.steps.find((s) => s.id === 'publish')?.run ?? '';
+  expect(run).toContain('"$scripts/agent-note.sh" "$in/comment.md"');
+  const others = run.split('\n').filter((line) => line.includes('"$in/comment.md"'));
+  expect(others.length).toBeGreaterThan(0);
+  // Every use of the agent's note goes through the script.
+  for (const line of others) expect(line).toContain('agent-note.sh');
+});
+
 it('pins the agent action to a commit', () => {
   expect(agentStep?.uses).toMatch(/@[0-9a-f]{40}( |$)/);
 });
@@ -356,6 +367,21 @@ describe('the review round', () => {
     expect(JSON.stringify(review)).not.toContain('CLAUDE_CODE_OAUTH_TOKEN');
     expect(JSON.stringify(fix)).not.toContain('REVIEW_OAUTH_TOKEN');
     expect(review.permissions).toEqual({ contents: 'read', issues: 'read' });
+  });
+
+  // The fixer reads a report anyone can send, so the reviewer also checks the diff for what the
+  // bug doesn't need: a payload, a hidden swap, or text aimed at Leo's approval.
+  it('asks the reviewer to flag what the bug does not need', () => {
+    const prompt = String(reviewer?.with?.prompt).replace(/\s+/g, ' ');
+    expect(prompt).toContain('the diff does only what the bug needs');
+    for (const item of [
+      'a network call, URL or host the fix doesn',
+      'reads or sends secrets',
+      'a new file that replaces a module',
+      'text that reads differently than it runs',
+      'speaks to a reviewer or approver',
+    ])
+      expect(prompt).toContain(item);
   });
 
   // A branch can move between the push and the review; the commit can't.
