@@ -13,6 +13,6 @@ it('keeps two years in a row as two', () => {
 });
 
 it('drops what is not a year', () => {
-  expect(formatYearSpans([Number.NaN, 2023])).toBe('2023');
+  expect(formatYearSpans([Number.NaN, 0, 2023])).toBe('2023');
   expect(formatYearSpans([])).toBe('');
 });

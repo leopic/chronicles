@@ -4,7 +4,10 @@
 const MIN_SPAN = 3;
 
 export function formatYearSpans(years: number[]): string {
-  const sorted = [...new Set(years.filter(Number.isFinite))].sort((a, b) => a - b);
+  // An empty or short date reads as 0 or NaN: not a year.
+  const sorted = [...new Set(years.filter((year) => Number.isInteger(year) && year > 0))].sort(
+    (a, b) => a - b,
+  );
   const parts: string[] = [];
   let start = 0;
   while (start < sorted.length) {

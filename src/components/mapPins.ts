@@ -45,8 +45,9 @@ export function fitRegion(pins: MapPin[]): Region {
   return {
     latitude: (south + north) / 2,
     longitude: (west + east) / 2,
-    latitudeDelta: Math.max((north - south) * FIT_MARGIN, FIT_MIN_SPAN),
-    longitudeDelta: Math.max((east - west) * FIT_MARGIN, FIT_MIN_SPAN),
+    // MapKit rejects a span past the whole globe.
+    latitudeDelta: Math.min(Math.max((north - south) * FIT_MARGIN, FIT_MIN_SPAN), 180),
+    longitudeDelta: Math.min(Math.max((east - west) * FIT_MARGIN, FIT_MIN_SPAN), 360),
   };
 }
 

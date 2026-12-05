@@ -14,13 +14,14 @@ export default function ArtistMapView({ artistMbid }: { artistMbid: string }) {
   const loadPins = useCallback(async (): Promise<MapPin[]> => {
     const cities = await dbOperations.getArtistCityMapPins(artistMbid);
     return cities.map((city) => {
-      const years = formatYearSpans(city.years.split(',').map(Number));
+      // No concert with a date there: the city alone.
+      const years = formatYearSpans((city.years ?? '').split(',').map(Number));
       return {
         key: city.id,
         latitude: city.latitude,
         longitude: city.longitude,
-        label: `${city.city} · ${years}`,
-        accessibilityLabel: `${city.city}, ${years}`,
+        label: years ? `${city.city} · ${years}` : city.city,
+        accessibilityLabel: years ? `${city.city}, ${years}` : city.city,
       };
     });
   }, [artistMbid]);

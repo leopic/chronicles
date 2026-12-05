@@ -23,7 +23,8 @@ export default function PlacesMap({ pins, fitAll = false }: Props) {
   // A region alone fits badly on a tall phone: MapKit keeps the latitude span and cuts the
   // sides, so the outer pills fall off. Once the map has its size, fit the pins themselves.
   const fitPins = () => {
-    if (!fitAll || pins.length === 0) return;
+    // One pin would zoom to its street: the start region already shows its city.
+    if (!fitAll || pins.length < 2) return;
     mapRef.current?.fitToCoordinates(
       pins.map((pin) => ({ latitude: pin.latitude, longitude: pin.longitude })),
       { edgePadding: FIT_EDGE_PADDING, animated: false },

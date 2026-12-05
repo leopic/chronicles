@@ -57,6 +57,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   mockIsTablet = false;
+  mockFitToCoordinates.mockClear();
 });
 
 async function openArtist(artist: string) {
@@ -65,13 +66,10 @@ async function openArtist(artist: string) {
   return findScreen('artist-concerts-screen');
 }
 
-async function openMap() {
+async function openMap(artist = 'artist-1', name = 'Radiohead') {
   await launchApp();
   await act(async () =>
-    router.push({
-      pathname: '/(artists)/artist-map',
-      params: { artist: 'artist-1', name: 'Radiohead' },
-    }),
+    router.push({ pathname: '/(artists)/artist-map', params: { artist, name } }),
   );
   return findScreen('map-screen');
 }
@@ -132,4 +130,15 @@ it('opens from the button in the iPad header', async () => {
   const map = await findScreen('map-screen');
   expect(map.getByText('Every city you saw Radiohead in')).toBeOnTheScreen();
   expect(map.getByTestId('back-button')).toBeOnTheScreen();
+});
+
+it("doesn't zoom a single city to its streets", async () => {
+  // Kraftwerk: Berlin only.
+  const map = await openMap('artist-5', 'Kraftwerk');
+  await act(async () => (await map.findByTestId('native-map')).props.onMapReady());
+  expect(mockFitToCoordinates).not.toHaveBeenCalled();
+  expect((await map.findByTestId('native-map')).props.initialRegion).toMatchObject({
+    latitudeDelta: 0.5,
+    longitudeDelta: 0.5,
+  });
 });

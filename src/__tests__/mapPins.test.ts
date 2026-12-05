@@ -29,3 +29,9 @@ it('shows a whole city around a single pin', () => {
 it('falls back to the default start without pins', () => {
   expect(fitRegion([])).toEqual(startRegion([]));
 });
+
+it('never asks for more than the whole globe', () => {
+  const region = fitRegion([pin('a', -80, -170), pin('b', 80, 170)]);
+  expect(region.latitudeDelta).toBe(180);
+  expect(region.longitudeDelta).toBe(360);
+});

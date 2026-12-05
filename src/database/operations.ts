@@ -30,8 +30,9 @@ export interface ArtistCityMapPin {
   city: string;
   latitude: number;
   longitude: number;
-  // The years of the artist's concerts there, e.g. "2026,2024" (in no order).
-  years: string;
+  // The years of the artist's concerts there, e.g. "2026,2024" (in no order); null when none
+  // of them has a date.
+  years: string | null;
   concertCount: number;
 }
 
