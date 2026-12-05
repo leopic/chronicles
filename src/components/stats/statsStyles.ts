@@ -65,21 +65,6 @@ export function createStatsStyles(colors: ChronicleColors) {
       marginHorizontal: Space.edge,
       marginTop: Space.s16,
     },
-    mapCard: {
-      marginHorizontal: Space.edge,
-      marginBottom: Space.s12,
-      backgroundColor: colors.surface,
-      ...Corner.md,
-      borderWidth: 1,
-      borderColor: colors.border,
-      height: 160,
-      overflow: 'hidden',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    mapInner: { alignItems: 'center', gap: Space.s4 },
-    mapLabel: { ...Type.headline, color: colors.textSecondary },
-    mapSub: { ...Type.subheadline, color: colors.textMuted },
     // ── Milestone list ────────────────────────────────────────────────
     milestoneRow: {
       flexDirection: 'row',

@@ -137,13 +137,7 @@ export default function StatsScreen() {
   const concertYearsSection = <ConcertYearsSection styles={styles} years={concertYears} />;
 
   const placesSection = (
-    <PlacesSection
-      styles={styles}
-      colors={colors}
-      totalCountries={totalCountries}
-      topCountry={topCountry}
-      topCity={topCity}
-    />
+    <PlacesSection styles={styles} colors={colors} topCountry={topCountry} topCity={topCity} />
   );
 
   // A phone shows the large title while it loads, so nothing moves when the charts arrive.

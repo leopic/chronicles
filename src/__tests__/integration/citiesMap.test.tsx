@@ -1,8 +1,21 @@
 import { router } from 'expo-router';
-import { act, screen, within } from 'expo-router/testing-library';
+import { act, fireEvent, screen, within } from 'expo-router/testing-library';
+import { chronicleLight } from '@/utils/colors';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import { findScreen, launchApp } from '../../../test/screen';
+import {
+  findNativeHeader,
+  findScreen,
+  goBackThroughNativeBar,
+  launchApp,
+  pressHeaderButton,
+} from '../../../test/screen';
+
+// Each test picks the layout; the mock reads the flag when the hook runs.
+let mockIsTablet = false;
+jest.mock('@/utils/tablet', () => ({
+  useTabletLayout: () => ({ isTablet: mockIsTablet, sidebarWidth: 360 }),
+}));
 
 // Apple Maps can't run under Jest: plain views stand in, holding the region and the pins.
 jest.mock('react-native-maps', () => {
@@ -36,10 +49,20 @@ beforeAll(async () => {
   `);
 });
 
+beforeEach(() => {
+  mockIsTablet = false;
+});
+
 async function openMap() {
   await launchApp();
-  await act(async () => router.push('/(stats)/map'));
+  await act(async () => router.push('/(venues)/cities-map'));
   return findScreen('map-screen');
+}
+
+async function openCities() {
+  await launchApp();
+  await act(async () => router.navigate('/(venues)/cities'));
+  return findScreen('cities-screen');
 }
 
 it('pins each city once, with its concert count, busiest first', async () => {
@@ -71,4 +94,39 @@ it('starts on the busiest city', async () => {
     latitude: 52.52,
     longitude: 13.405,
   });
+});
+
+// The map moved from Stats to the Cities screen, as a button in its bar.
+it('opens from the Cities bar, under a see-through bar, and goes back to Cities', async () => {
+  await openCities();
+  await pressHeaderButton('Show cities on a map');
+  await findScreen('map-screen');
+  // The map runs under the bar, as in Apple Maps; the glass back button sits over it.
+  expect(findNativeHeader('Cities Map')?.props).toMatchObject({
+    hidden: false,
+    hideBackButton: false,
+    largeTitle: false,
+    translucent: true,
+    // The back button in the theme accent, as on the other screens (tests run in light).
+    color: chronicleLight.accent,
+  });
+  await goBackThroughNativeBar('map-screen');
+  expect(await findScreen('cities-screen')).toBeTruthy();
+});
+
+it('opens from the button in the iPad header, which keeps its own back button', async () => {
+  mockIsTablet = true;
+  const cities = await openCities();
+  await fireEvent.press(cities.getByTestId('cities-map-button'));
+  const map = await findScreen('map-screen');
+  expect(map.getByTestId('back-button')).toBeOnTheScreen();
+  expect(findNativeHeader('Cities Map')).toBeUndefined();
+});
+
+it("opens a city's screen from its pin", async () => {
+  const map = await openMap();
+  const [berlin] = await map.findAllByTestId('native-marker');
+  await act(async () => berlin.props.onPress());
+  expect(await findScreen('city-detail-screen')).toBeTruthy();
+  expect(screen).toHaveSearchParams({ city: 'Berlin', country: 'Germany' });
 });

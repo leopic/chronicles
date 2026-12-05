@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { type ReactNode } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useChronicleColors } from '@/utils/colors';
@@ -9,9 +9,11 @@ import { Space } from '@/utils/spacing';
 interface ListScreenHeaderProps {
   title: string;
   subtitle: string;
+  // A button at the right of the back row (the Cities map).
+  action?: ReactNode;
 }
 
-export default function ListScreenHeader({ title, subtitle }: ListScreenHeaderProps) {
+export default function ListScreenHeader({ title, subtitle, action }: ListScreenHeaderProps) {
   const colors = useChronicleColors();
   const router = useRouter();
   const styles = StyleSheet.create({
@@ -26,6 +28,7 @@ export default function ListScreenHeader({ title, subtitle }: ListScreenHeaderPr
     backRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
     },
     headerTitle: {
       ...Type.title1,
@@ -41,6 +44,7 @@ export default function ListScreenHeader({ title, subtitle }: ListScreenHeaderPr
     <View style={styles.inlineHeader}>
       <View style={styles.backRow}>
         <BackButton onPress={() => router.back()} />
+        {action}
       </View>
       <Text style={styles.headerTitle}>{title}</Text>
       <Text style={styles.headerSubtitle}>{subtitle}</Text>

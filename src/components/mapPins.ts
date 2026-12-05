@@ -9,6 +9,8 @@ export interface MapPin {
   count?: number;
   // What VoiceOver reads for the pin, e.g. "Berlin, 164 concerts".
   accessibilityLabel: string;
+  // Opens the place's screen.
+  onPress?: () => void;
 }
 
 // The view to start from: centred on the first pin (the busiest place), wide enough for a

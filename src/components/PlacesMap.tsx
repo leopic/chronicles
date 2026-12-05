@@ -79,6 +79,7 @@ export default function PlacesMap({ pins }: Props) {
           accessibilityLabel={pin.accessibilityLabel}
           // Busier places on top: Berlin's pill must not hide under Neukölln's.
           zIndex={pin.count ?? 0}
+          onPress={pin.onPress}
         >
           <View
             testID={`map-pin-${pin.key}`}

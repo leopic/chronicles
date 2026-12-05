@@ -1,15 +1,8 @@
-import { fireEvent, screen, within } from 'expo-router/testing-library';
+import { screen, within } from 'expo-router/testing-library';
 import { dbOperations } from '@/database/operations';
-import { chronicleLight } from '@/utils/colors';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import {
-  findNativeHeader,
-  findScreen,
-  goBackThroughNativeBar,
-  launchApp,
-  openTab,
-} from '../../../test/screen';
+import { findNativeHeader, findScreen, launchApp, openTab } from '../../../test/screen';
 
 // Each test picks the layout; the mock reads the flag when the hook runs.
 let mockIsTablet = false;
@@ -101,9 +94,8 @@ describe('sections', () => {
     expect(stats.getByText('Friday')).toBeOnTheScreen();
     expect(stats.getByText('most common day · 3 shows')).toBeOnTheScreen();
 
-    // Places: the world map card and the top country and city cards
-    expect(stats.getByText('World Map')).toBeOnTheScreen();
-    expect(stats.getByText('3 countries · tap to explore')).toBeOnTheScreen();
+    // Places: the top country and city cards (the map opens from the Cities screen now)
+    expect(stats.queryByText('World Map')).not.toBeOnTheScreen();
     expect(stats.getByText('Germany')).toBeOnTheScreen();
     expect(stats.getByText('50% of shows')).toBeOnTheScreen();
     expect(stats.getByText('Berlin')).toBeOnTheScreen();
@@ -169,34 +161,6 @@ describe('sections', () => {
     const stats = await openStats();
     expect(stats.getByText('8')).toBeOnTheScreen();
     expect(stats.getByText('3')).toBeOnTheScreen();
-  });
-
-  // On a phone the map has the native bar and back button, like the other pushed screens.
-  it('opens the world map from the map card', async () => {
-    const stats = await openStats();
-    await fireEvent.press(stats.getByLabelText('Open world map'));
-    const map = await findScreen('map-screen');
-    expect(findNativeHeader('Cities Map')?.props).toMatchObject({
-      hidden: false,
-      hideBackButton: false,
-      largeTitle: false,
-      translucent: false,
-      // The back button in the theme accent, as on the other screens (tests run in light).
-      color: chronicleLight.accent,
-    });
-    expect(map.queryByTestId('back-button')).not.toBeOnTheScreen();
-    await goBackThroughNativeBar('map-screen');
-    expect(screen).toHaveSegments(['(tabs)', '(stats)']);
-  });
-
-  it('keeps the map header on the iPad', async () => {
-    mockIsTablet = true;
-    const stats = await openStats();
-    await fireEvent.press(stats.getByLabelText('Open world map'));
-    const map = await findScreen('map-screen');
-    expect(map.getByText('Cities Map')).toBeOnTheScreen();
-    expect(map.getByTestId('back-button')).toBeOnTheScreen();
-    expect(findNativeHeader('Cities Map')).toBeUndefined();
   });
 });
 

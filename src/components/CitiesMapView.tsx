@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Alert, ActivityIndicator } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { dbOperations } from '@/database/operations';
 import { useChronicleColors } from '@/utils/colors';
@@ -13,6 +14,7 @@ import type { MapPin } from './mapPins';
 export default function CitiesMapView() {
   const { t } = useTranslation();
   const colors = useChronicleColors();
+  const router = useRouter();
   const styles = StyleSheet.create({
     centered: {
       flex: 1,
@@ -48,6 +50,11 @@ export default function CitiesMapView() {
             label: city.city,
             count: city.concertCount,
             accessibilityLabel: `${city.city}, ${t('common.concert', { count: city.concertCount })}`,
+            onPress: () =>
+              router.push({
+                pathname: '/(venues)/city-detail',
+                params: { city: city.city, country: city.country },
+              }),
           })),
         );
       } catch (error) {
@@ -61,7 +68,7 @@ export default function CitiesMapView() {
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [t, router]);
 
   if (failed) {
     return (

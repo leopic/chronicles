@@ -314,6 +314,7 @@ export default {
   // Map
   map: {
     title: 'Cities Map',
+    openCities: 'Show cities on a map',
     subtitle: 'Every city you saw a concert in',
     loading: 'Loading the map...',
     loadFailed: 'Failed to load the map',
@@ -393,10 +394,6 @@ export default {
     busiestYear_other: 'busiest year · {{count}} shows',
     mostCommonDay_one: 'most common day · {{count}} show',
     mostCommonDay_other: 'most common day · {{count}} shows',
-    openWorldMap: 'Open world map',
-    worldMap: 'World Map',
-    worldMapHint_one: '{{count}} country · tap to explore',
-    worldMapHint_other: '{{count}} countries · tap to explore',
     topCountryShare: '{{pct}}% of shows',
     topCountry: 'top country',
     mostVisitedCity: 'most visited city',
