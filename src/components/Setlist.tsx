@@ -21,6 +21,11 @@ import { formatPlace } from '@/utils/place';
 import { openWebUrl, venuePageSlug } from '@/utils/links';
 import { IconSize } from '@/utils/iconSize';
 import type { ScrollTitle } from '@/utils/scrollTitle';
+import {
+  loadShowSongPlayCounts,
+  setShowSongPlayCounts,
+  useShowSongPlayCounts,
+} from '@/settings/songPlayCounts';
 
 // Intro and outro tapes, by the song's tape value.
 const TAPE_BADGES: Record<
@@ -94,6 +99,12 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
   const segments: string[] = useSegments();
   const tab = segments[1];
   const [songPlays, setSongPlays] = useState<SongPlays[]>([]);
+  // "heard 3×" next to the songs heard before: hidden until the bar button turns it on.
+  const showPlayCounts = useShowSongPlayCounts();
+
+  useEffect(() => {
+    void loadShowSongPlayCounts();
+  }, []);
 
   useEffect(() => {
     if (!setlist.id) return;
@@ -156,6 +167,14 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       justifyContent: 'center',
       marginRight: -(TOUCH_TARGET - BADGE_SIZE) / 2,
     },
+    // As the badge's target, but without its pull to the edge: the badge sits right of it, and
+    // their targets must not overlap.
+    playCountsTarget: {
+      width: TOUCH_TARGET,
+      height: TOUCH_TARGET,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
     // An exact radius: the glass view takes it as is, without React Native's cap.
     navBadgeShape: {
       width: BADGE_SIZE,
@@ -173,6 +192,10 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       backgroundColor: colors.surfaceRaised,
       borderWidth: 1,
       borderColor: colors.border,
+    },
+    headerButtons: {
+      flexDirection: 'row',
+      alignItems: 'center',
     },
     navBadgeLandmark: {
       backgroundColor: colors.goldSoft,
@@ -354,6 +377,12 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
     songPlays.map((row) => [`${row.setId}:${row.songOrder.toString()}`, row.plays]),
   );
 
+  // Only a setlist with a song heard before has counts to show, and so the button.
+  const hasPlayCounts = songPlays.some((row) => row.plays > 1);
+  const togglePlayCounts = () => void setShowSongPlayCounts(!showPlayCounts);
+  // The label says what a tap does, so VoiceOver tells the state too.
+  const playCountsLabel = t(showPlayCounts ? 'setlist.hidePlayCounts' : 'setlist.showPlayCounts');
+
   const openRecognition = () =>
     // A native form sheet (see TabStack). navigate, not push: a quick second tap
     // finds the sheet already open and doesn't stack another one.
@@ -379,6 +408,39 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
             md={isLandmark ? 'trophy' : 'sparkles-outline'}
             size={IconSize.subheadline}
             color={isLandmark ? colors.gold : accent}
+          />
+        </View>
+      )}
+    </Pressable>
+  );
+
+  // The play counts button where the bar is ours (the iPad pane, Android); iOS has a native one.
+  const playCountsButton = hasPlayCounts && (
+    <Pressable
+      testID="play-counts-button"
+      style={({ pressed }) => [styles.playCountsTarget, { opacity: pressed ? 0.7 : 1 }]}
+      onPress={togglePlayCounts}
+      accessibilityRole="button"
+      accessibilityLabel={playCountsLabel}
+      accessibilityState={{ selected: showPlayCounts }}
+    >
+      {heroPhoto ? (
+        // Over the photo, the button matches the back link's chip, as the badge does.
+        <PhotoChip style={styles.navBadgeShape}>
+          <Icon
+            sf="repeat"
+            md="repeat"
+            size={IconSize.subheadline}
+            color={showPlayCounts ? accent : colors.textMuted}
+          />
+        </PhotoChip>
+      ) : (
+        <View style={styles.navBadge}>
+          <Icon
+            sf="repeat"
+            md="repeat"
+            size={IconSize.subheadline}
+            color={showPlayCounts ? accent : colors.textMuted}
           />
         </View>
       )}
@@ -424,19 +486,42 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       {/* The color glow under the photo shows for an artist without one. */}
       {tint && <ArtistGlow tint={tint} />}
       {heroPhoto && <ArtistHero photoUrl={heroPhoto} />}
-      {scrollTitle && facts && Platform.OS === 'ios' && (
-        // A glass button in the bar, like the back button.
+      {scrollTitle && (facts || hasPlayCounts) && Platform.OS === 'ios' && (
+        // Glass buttons in the bar, like the back button.
         <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            icon={isLandmark ? 'trophy.fill' : 'sparkles'}
-            tintColor={isLandmark ? colors.gold : accent}
-            accessibilityLabel={t('recognition.badgeAccessibilityLabel')}
-            onPress={openRecognition}
-          />
+          {hasPlayCounts && (
+            <Stack.Toolbar.Button
+              icon="repeat"
+              selected={showPlayCounts}
+              tintColor={showPlayCounts ? accent : colors.textMuted}
+              accessibilityLabel={playCountsLabel}
+              onPress={togglePlayCounts}
+            />
+          )}
+          {facts && (
+            <Stack.Toolbar.Button
+              icon={isLandmark ? 'trophy.fill' : 'sparkles'}
+              tintColor={isLandmark ? colors.gold : accent}
+              accessibilityLabel={t('recognition.badgeAccessibilityLabel')}
+              onPress={openRecognition}
+            />
+          )}
         </Stack.Toolbar>
       )}
       {scrollTitle && Platform.OS !== 'ios' && (
-        <Stack.Screen options={{ headerRight: badge ? () => badge : undefined }} />
+        <Stack.Screen
+          options={{
+            headerRight:
+              badge || playCountsButton
+                ? () => (
+                    <View style={styles.headerButtons}>
+                      {playCountsButton}
+                      {badge}
+                    </View>
+                  )
+                : undefined,
+          }}
+        />
       )}
       {/* Back bar — hidden when used as an inline pane */}
       {!scrollTitle && (
@@ -449,6 +534,7 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
               <Text style={styles.artistName} numberOfLines={1}>
                 {setlist.artist?.name || t('common.unknownArtist')}
               </Text>
+              {playCountsButton}
               {badge}
             </View>
           </View>
@@ -501,7 +587,7 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
                         {song.name}
                         {song.info && ` (${song.info})`}
                       </Text>
-                      {heard !== undefined && heard > 1 && (
+                      {showPlayCounts && heard !== undefined && heard > 1 && (
                         <Text
                           style={styles.heardText}
                           accessibilityLabel={t('setlist.heardLabel', { count: heard })}

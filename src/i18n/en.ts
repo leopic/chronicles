@@ -375,6 +375,8 @@ export default {
     heard: 'heard {{count}}×',
     heardLabel_one: 'heard {{count}} time',
     heardLabel_other: 'heard {{count}} times',
+    showPlayCounts: 'Show play counts',
+    hidePlayCounts: 'Hide play counts',
     venuePage: 'setlist.fm · {{slug}}',
     venuePageLabel: 'Open the venue on setlist.fm',
   },
