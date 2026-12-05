@@ -29,8 +29,21 @@ function toScriptString(text: string): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
-// The Android map: Leaflet in a WebView, with the same pills as the iOS map.
-export function buildPlacesMapHtml(pins: MapPin[], start: Region, colors: PillColors): string {
+// The Android map: Leaflet in a WebView, with the same pills as the iOS map. With `fit`, the
+// map shows the whole of `start` (fitRegion) instead of a continent around its centre.
+export function buildPlacesMapHtml(
+  pins: MapPin[],
+  start: Region,
+  colors: PillColors,
+  fit = false,
+): string {
+  const south = Number(start.latitude) - Number(start.latitudeDelta) / 2;
+  const north = Number(start.latitude) + Number(start.latitudeDelta) / 2;
+  const west = Number(start.longitude) - Number(start.longitudeDelta) / 2;
+  const east = Number(start.longitude) + Number(start.longitudeDelta) / 2;
+  const view = fit
+    ? `.fitBounds([[${south},${west}],[${north},${east}]])`
+    : `.setView([${Number(start.latitude)},${Number(start.longitude)}],4)`;
   const markers = pins
     .map((pin) => {
       const badge =
@@ -60,7 +73,7 @@ export function buildPlacesMapHtml(pins: MapPin[], start: Region, colors: PillCo
 <body>
 <div id="map"></div>
 <script>
-var map=L.map('map',{zoomControl:true}).setView([${Number(start.latitude)},${Number(start.longitude)}],4);
+var map=L.map('map',{zoomControl:true})${view};
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
   maxZoom:19,
   attribution:'© OpenStreetMap'

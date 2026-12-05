@@ -15,7 +15,7 @@ import { Space } from '@/utils/spacing';
 import { Haptic } from '@/utils/haptics';
 import PlaceSortPills from '@/components/venues/PlaceSortPills';
 import { SortToolbar, type SortChoice } from '@/components/ui';
-import MapButton from '@/components/venues/MapButton';
+import MapButton from '@/components/MapButton';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { scrollViewToTop, useScrollViewTop } from '@/utils/scrollListToTop';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';

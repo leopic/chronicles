@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert, RefreshControl, Platform } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter, useLocalSearchParams, type Href } from 'expo-router';
@@ -23,6 +23,7 @@ import { formatPlace } from '@/utils/place';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
 import { playedWithCircle, type GuestLink } from '@/utils/playedWith';
+import MapButton from '@/components/MapButton';
 
 interface ConcertWithDetails extends SetlistWithDetails {
   artistName: string;
@@ -105,6 +106,7 @@ export default function ArtistConcertsListScreen() {
     backRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      justifyContent: 'space-between',
     },
     artistRow: {
       flexDirection: 'row',
@@ -317,10 +319,44 @@ export default function ArtistConcertsListScreen() {
       .sort((a, b) => parseInt(b.year) - parseInt(a.year));
   })();
 
+  // The cities you saw the artist in, on a map: worth it from the second concert on.
+  const showMap = concerts.length > 1;
+  const openMap = () =>
+    router.push({
+      pathname: '/(artists)/artist-map',
+      params: { artist: artistMbid, name: artistName },
+    });
+  // The map button where the bar is ours: the iPad's inline header and Android's bar.
+  const mapButton = showMap && (
+    <MapButton
+      testID="artist-map-button"
+      accessibilityLabel={t('map.openArtist')}
+      onPress={openMap}
+      color={tint?.accent}
+    />
+  );
+
   // Also while the concerts load. Header options outlive the branch that set them (an iPad
   // window can grow past the phone width), so each branch sets them.
+  const barOptions =
+    nativeHeader && Platform.OS !== 'ios' && showMap
+      ? { ...scrollTitle.options, headerRight: () => mapButton }
+      : scrollTitle.options;
   const bar = (
-    <Stack.Screen options={nativeHeader ? scrollTitle.options : { headerShown: false }} />
+    <>
+      <Stack.Screen options={nativeHeader ? barOptions : { headerShown: false }} />
+      {nativeHeader && showMap && Platform.OS === 'ios' && (
+        // A glass button in the bar, like the back button.
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button
+            icon="map"
+            tintColor={tint?.accent}
+            accessibilityLabel={t('map.openArtist')}
+            onPress={openMap}
+          />
+        </Stack.Toolbar>
+      )}
+    </>
   );
 
   if (loading) {
@@ -384,6 +420,7 @@ export default function ArtistConcertsListScreen() {
         <View style={styles.inlineHeader}>
           <View style={styles.backRow}>
             <BackButton onPress={() => router.back()} color={tint?.accent} onPhoto={!!heroPhoto} />
+            {mapButton}
           </View>
           {headerBody}
         </View>

@@ -324,6 +324,9 @@ export default {
     openCountries: 'Show countries on a map',
     countriesSubtitle: 'Every country you saw a concert in',
     noCountries: 'No countries with a location yet',
+    openArtist: 'Show where you saw them on a map',
+    artistSubtitle: 'Every city you saw {{name}} in',
+    noArtistCities: 'No cities with a location for this artist',
     noCountriesSubtitle:
       'A country needs a city with coordinates from setlist.fm to appear on the map',
   },

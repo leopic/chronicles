@@ -71,7 +71,7 @@ app/
   (tabs)/
     (home)/            ← dashboard + settings (username, sync, clear data)
     (concerts)/        ← concert list → setlist detail
-    (artists)/         ← artist list → artist's concerts
+    (artists)/         ← artist list → artist's concerts + their cities map
     (venues)/          ← venues → geographic hierarchy (continent/country/city) + cities and countries maps
     (stats)/           ← charts and insights
 ```

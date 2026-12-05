@@ -9,6 +9,8 @@ interface MapButtonProps {
   testID: string;
   accessibilityLabel: string;
   onPress: () => void;
+  // The artist's photo color on the artist screen; the theme accent elsewhere.
+  color?: string;
 }
 
 const styles = StyleSheet.create({
@@ -22,7 +24,7 @@ const styles = StyleSheet.create({
 
 // The map button where the bar is ours: the iPad's inline header and Android's bar. The iPhone
 // gets a Stack.Toolbar.Button with the same icon instead.
-export default function MapButton({ testID, accessibilityLabel, onPress }: MapButtonProps) {
+export default function MapButton({ testID, accessibilityLabel, onPress, color }: MapButtonProps) {
   const colors = useChronicleColors();
   return (
     <Pressable
@@ -32,7 +34,7 @@ export default function MapButton({ testID, accessibilityLabel, onPress }: MapBu
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
     >
-      <Icon sf="map" md="map-outline" size={IconSize.title3} color={colors.accent} />
+      <Icon sf="map" md="map-outline" size={IconSize.title3} color={color ?? colors.accent} />
     </Pressable>
   );
 }
