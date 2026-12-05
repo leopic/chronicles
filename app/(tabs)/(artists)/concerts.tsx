@@ -4,7 +4,7 @@ import type { StyleProp, TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { dbOperations } from '@/database/operations';
-import type { DBArtist, SetlistWithDetails } from '@/types/database';
+import type { SetlistWithDetails } from '@/types/database';
 import { parseSetlistDate, formatDate } from '@/utils/date';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
@@ -30,23 +30,6 @@ interface ConcertWithDetails extends SetlistWithDetails {
   cityName?: string;
   stateName?: string;
   countryName?: string;
-}
-
-// The letter the artist is filed under, from setlist.fm's sort name ("Strokes, The" → S).
-// The column is nullable, so a missing sort name files under no letter.
-function indexLetter({ sortName }: DBArtist): string {
-  return (sortName ?? '').charAt(0).toUpperCase();
-}
-
-const EDITED_FORMAT = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric' });
-
-// When the setlist was last edited on setlist.fm, e.g. "Jan 2024".
-function formatEdited(lastUpdated: string): string | null {
-  // setlist.fm stamps look like 2024-01-15T10:00:00.000+0000.
-  const [year, month] = lastUpdated.split('-').map(Number);
-  const date = new Date(year, month - 1);
-  // An unreadable stamp has no date to show; formatting it would throw.
-  return Number.isNaN(date.getTime()) ? null : EDITED_FORMAT.format(date);
 }
 
 // The first names in full, the rest as a count: "Played with Thom Yorke, Jonny Greenwood and
@@ -247,7 +230,6 @@ export default function ArtistConcertsListScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [artistName, setArtistName] = useState<string>('');
-  const [artist, setArtist] = useState<DBArtist | null>(null);
   const [artistImageUrl, setArtistImageUrl] = useState<string | undefined>(undefined);
   const [guestLinks, setGuestLinks] = useState<GuestLink[]>([]);
 
@@ -270,7 +252,6 @@ export default function ArtistConcertsListScreen() {
       try {
         const artistData = await dbOperations.getArtistByMbid(artistMbid);
         if (cancelled) return;
-        setArtist(artistData);
         if (artistData?.name) {
           setArtistName(artistData.name);
           setArtistImageUrl(artistData.imageUrl ?? undefined);
@@ -359,7 +340,7 @@ export default function ArtistConcertsListScreen() {
     t('common.country', { count: uniqueCountries }),
   ];
 
-  // The photo or avatar, the name, the counts and the letter it's filed under.
+  // The photo or avatar, the name, the counts and who it played with.
   const headerBody = (
     <View
       style={styles.artistRow}
@@ -384,11 +365,6 @@ export default function ArtistConcertsListScreen() {
           {artistName}
         </Text>
         <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>
-        {artist && indexLetter(artist) !== '' && (
-          <Text style={styles.headerSubtitle}>
-            {t('artists.filedUnder', { letter: indexLetter(artist) })}
-          </Text>
-        )}
         <PlayedWith artistMbid={artistMbid} links={guestLinks} style={styles.headerSubtitle} />
       </View>
     </View>
@@ -446,7 +422,6 @@ export default function ArtistConcertsListScreen() {
                     concert.stateName,
                     concert.countryName,
                   );
-                  const edited = concert.lastUpdated ? formatEdited(concert.lastUpdated) : null;
 
                   return (
                     <RowLink key={concert.id} href={concertHref(concert)}>
@@ -478,11 +453,6 @@ export default function ArtistConcertsListScreen() {
                             ) : null}
                             {concert.tour?.name && (
                               <Text style={[styles.entryTour, tinted]}>{concert.tour.name}</Text>
-                            )}
-                            {edited && (
-                              <Text style={styles.entrySecondary}>
-                                {t('artists.setlistEdited', { date: edited })}
-                              </Text>
                             )}
                           </View>
                           <Chevron style={styles.entryChevron} />

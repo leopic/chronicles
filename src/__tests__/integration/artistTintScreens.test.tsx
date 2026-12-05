@@ -90,7 +90,7 @@ it("drops one artist's color on the next artist's screen", async () => {
   );
 
   const next = await findScreen('artist-concerts-screen');
-  expect(await next.findByText('Filed under A')).toBeOnTheScreen();
+  expect(await next.findByTestId('artist-name')).toHaveTextContent('Arctic Monkeys');
   expect(next.queryByTestId('artist-glow')).not.toBeOnTheScreen();
   expect(nativeBackColor('Arctic Monkeys')).toBe(theme().accent);
 });
