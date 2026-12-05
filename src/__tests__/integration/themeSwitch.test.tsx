@@ -1,7 +1,7 @@
 import { act, screen } from 'expo-router/testing-library';
 import { chronicleDark, chronicleLight } from '@/utils/colors';
 import { seedDatabase } from '../../../test/database';
-import { findScreen, launchApp, layOutLists, openTab } from '../../../test/screen';
+import { findScreen, launchApp, layOutLists, openTab, pickSort } from '../../../test/screen';
 
 // The system theme, switchable while a screen is open, as when the user flips dark mode on.
 const mockSchemeListeners = new Set<() => void>();
@@ -52,4 +52,17 @@ it.each([
   await switchTheme('dark');
   await layOutLists();
   expectTextColor(text, chronicleDark.textPrimary);
+});
+
+it('redraws the concerts By Name rows in the new theme', async () => {
+  await launchApp();
+  await openTab('(concerts)');
+  await findScreen('concerts-screen');
+  await pickSort('Artist');
+  await layOutLists();
+  expectTextColor('Kraftwerk', chronicleLight.textPrimary);
+
+  await switchTheme('dark');
+  await layOutLists();
+  expectTextColor('Kraftwerk', chronicleDark.textPrimary);
 });
