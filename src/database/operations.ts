@@ -25,6 +25,14 @@ export interface CityMapPin {
   concertCount: number;
 }
 
+export interface CountryMapPin {
+  code: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  concertCount: number;
+}
+
 // Row types for SQL query results
 interface SetlistJoinRow {
   id: string;
@@ -1132,6 +1140,50 @@ export class DatabaseOperations {
         AND c.coordsLat IS NOT NULL AND c.coordsLong IS NOT NULL
       GROUP BY c.id
       ORDER BY concertCount DESC, c.name
+    `);
+  }
+
+  // One map pin per country, on the point of its busiest city (setlist.fm has no country
+  // coordinates). The count is every concert in the country, also those in a city without
+  // coordinates; a country with no city to stand on has no pin.
+  async getCountryMapPins(): Promise<CountryMapPin[]> {
+    return this.db.getAllAsync<CountryMapPin>(`
+      WITH per_city AS (
+        SELECT
+          co.code AS code,
+          co.name AS country,
+          c.id AS cityId,
+          c.name AS city,
+          c.coordsLat AS latitude,
+          c.coordsLong AS longitude,
+          COUNT(DISTINCT sl.id) AS concerts
+        FROM setlists sl
+        INNER JOIN venues v ON sl.venueId = v.id
+        INNER JOIN cities c ON v.cityId = c.id
+        INNER JOIN countries co ON c.countryCode = co.code
+        WHERE co.name IS NOT NULL
+        GROUP BY co.code, c.id
+      ),
+      totals AS (
+        SELECT code, SUM(concerts) AS concertCount FROM per_city GROUP BY code
+      ),
+      anchors AS (
+        SELECT
+          code,
+          country,
+          latitude,
+          longitude,
+          ROW_NUMBER() OVER (
+            PARTITION BY code ORDER BY concerts DESC, city, cityId
+          ) AS rank
+        FROM per_city
+        WHERE latitude IS NOT NULL AND longitude IS NOT NULL
+      )
+      SELECT a.code, a.country, a.latitude, a.longitude, t.concertCount
+      FROM anchors a
+      INNER JOIN totals t ON t.code = a.code
+      WHERE a.rank = 1
+      ORDER BY t.concertCount DESC, a.country
     `);
   }
 

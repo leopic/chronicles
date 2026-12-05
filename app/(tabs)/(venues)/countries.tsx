@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Text, StyleSheet, Alert, type ScrollViewInstance } from 'react-native';
+import { Text, StyleSheet, Alert, Platform, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -15,6 +15,7 @@ import { Space } from '@/utils/spacing';
 import { Haptic } from '@/utils/haptics';
 import PlaceSortPills from '@/components/venues/PlaceSortPills';
 import { SortToolbar, type SortChoice } from '@/components/ui';
+import MapButton from '@/components/venues/MapButton';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { scrollViewToTop, useScrollViewTop } from '@/utils/scrollListToTop';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
@@ -90,6 +91,18 @@ export default function CountriesScreen() {
     scrollViewToTop(listRef.current, listTop.top.current);
   };
 
+  // Every country on one map (the pills of CountriesMapView).
+  const openMap = () => router.push('/(venues)/countries-map');
+
+  // The map button where the bar is ours: the iPad's inline header and Android's bar.
+  const mapButton = (
+    <MapButton
+      testID="countries-map-button"
+      accessibilityLabel={t('map.openCountries')}
+      onPress={openMap}
+    />
+  );
+
   const sortOptions: { value: SortOption; label: string }[] = [
     { value: 'alphabetical', label: t('sort.byName') },
     { value: 'top', label: t('sort.top') },
@@ -105,9 +118,19 @@ export default function CountriesScreen() {
   // each branch sets them.
   const bar = nativeHeader ? (
     <>
-      <Stack.Screen options={largeTitle} />
+      <Stack.Screen
+        options={
+          Platform.OS === 'ios' ? largeTitle : { ...largeTitle, headerRight: () => mapButton }
+        }
+      />
       {nativeSort && (
-        <SortToolbar choices={sortChoices} selected={sortOption} onSelect={handleSortChange} />
+        <SortToolbar choices={sortChoices} selected={sortOption} onSelect={handleSortChange}>
+          <Stack.Toolbar.Button
+            icon="map"
+            accessibilityLabel={t('map.openCountries')}
+            onPress={openMap}
+          />
+        </SortToolbar>
       )}
     </>
   ) : (
@@ -143,7 +166,11 @@ export default function CountriesScreen() {
       {!nativeHeader && (
         <>
           {/* Inline header */}
-          <ListScreenHeader title={t('geo.countriesTitle')} subtitle={subtitle} />
+          <ListScreenHeader
+            title={t('geo.countriesTitle')}
+            subtitle={subtitle}
+            action={mapButton}
+          />
           {pills}
         </>
       )}

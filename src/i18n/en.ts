@@ -320,6 +320,12 @@ export default {
     loadFailed: 'Failed to load the map',
     noData: 'No cities with a location yet',
     noDataSubtitle: 'A city needs coordinates from setlist.fm to appear on the map',
+    countriesTitle: 'Countries Map',
+    openCountries: 'Show countries on a map',
+    countriesSubtitle: 'Every country you saw a concert in',
+    noCountries: 'No countries with a location yet',
+    noCountriesSubtitle:
+      'A country needs a city with coordinates from setlist.fm to appear on the map',
   },
 
   // Geographic
