@@ -63,6 +63,17 @@ describe('pinsToFit', () => {
     expect(keys(pinsToFit(pins))).toEqual(['nyc']);
   });
 
+  it('keeps pins exactly 45° apart together', () => {
+    const pins = [pin('west', 50, -20), pin('east', 50, 25)];
+    expect(pinsToFit(pins)).toBe(pins);
+  });
+
+  it('breaks a tie in concerts by more places, then the western stretch', () => {
+    const pins = [pin('a', 0, -100, 2), pin('b', 0, 0, 1), pin('c', 0, 10, 1)];
+    expect(keys(pinsToFit(pins))).toEqual(['b', 'c']);
+    expect(keys(pinsToFit([pin('w', 0, -100), pin('e', 0, 0)]))).toEqual(['w']);
+  });
+
   it('keeps an empty list empty', () => {
     expect(pinsToFit([])).toEqual([]);
   });

@@ -12,13 +12,15 @@ import { FIT_EDGE_PADDING, fitRegion, pinsToFit, startRegion, type MapPin } from
 interface Props {
   // The busiest place first: the map starts there.
   pins: MapPin[];
-  // Start with every pin in view instead (the artist map: a few places, all of them matter).
+  // Start with every pin in view instead (the artist map: a few places, all of them matter),
+  // or on iOS the busiest stretch of them when they don't fit (pinsToFit).
   fitAll?: boolean;
 }
 
 export default function PlacesMap({ pins, fitAll = false }: Props) {
   const colors = useChronicleColors();
-  // Too far apart to fit, the map starts on the busiest stretch of them (pinsToFit).
+  // Too far apart to fit, the iOS map starts on the busiest stretch of them (pinsToFit). Leaflet
+  // on Android has no such limit, so it shows them all (see the WebView below).
   const fitted = fitAll ? pinsToFit(pins) : pins;
   const start = fitAll ? fitRegion(fitted) : startRegion(pins);
   const mapRef = useRef<MapView>(null);
@@ -67,7 +69,9 @@ export default function PlacesMap({ pins, fitAll = false }: Props) {
     return (
       <WebView
         style={{ flex: 1 }}
-        source={{ html: buildPlacesMapHtml(pins, start, colors, fitAll) }}
+        source={{
+          html: buildPlacesMapHtml(pins, fitAll ? fitRegion(pins) : start, colors, fitAll),
+        }}
         originWhitelist={['*']}
         javaScriptEnabled
         domStorageEnabled

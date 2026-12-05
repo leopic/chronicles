@@ -6,8 +6,9 @@ import MapPinsView from './MapPinsView';
 import type { MapPin } from './mapPins';
 
 // Every city where you saw the artist, as a pill with the years: "Hamburg · 2024, 2026". No
-// count, and the map starts with every city in view. A pin opens nothing: the city's screen
-// lives in the Venues tab.
+// count, and the map starts with every city in view, or the busiest stretch of them when they
+// are too far apart for MapKit (pinsToFit). A pin opens nothing: the city's screen lives in the
+// Venues tab.
 export default function ArtistMapView({ artistMbid }: { artistMbid: string }) {
   const { t } = useTranslation();
 
