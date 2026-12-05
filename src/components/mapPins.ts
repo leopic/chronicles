@@ -11,6 +11,8 @@ export interface MapPin {
   accessibilityLabel: string;
   // Opens the place's screen.
   onPress?: () => void;
+  // How much the place counts when not every pin fits (pinsToFit): its concerts. Default 1.
+  weight?: number;
 }
 
 // The view to start from: centred on the first pin (the busiest place), wide enough for a
@@ -54,3 +56,33 @@ export function fitRegion(pins: MapPin[]): Region {
 // Room around the fitted pins, in points: half a long pill ("Hamburg · 2024, 2026") at the
 // sides, the see-through bar above and the tab bar below.
 export const FIT_EDGE_PADDING = { top: 140, right: 90, bottom: 140, left: 90 };
+
+// MapKit won't zoom a portrait phone out past about 89° of longitude from code (a pinch goes
+// further), and the edge padding takes about half of that. Pins wider apart than this can't
+// all show with their labels.
+const MAX_FIT_SPAN = 45;
+
+// The pins to start the map on: all of them when they fit, else the stretch of longitude
+// MAX_FIT_SPAN wide that holds the most concerts (Foo Fighters: the four European cities, not
+// an ocean with half pills at both edges). The rest are a pan away.
+export function pinsToFit(pins: MapPin[]): MapPin[] {
+  const byLongitude = [...pins].sort((a, b) => a.longitude - b.longitude);
+  const first = byLongitude[0];
+  const last = byLongitude[byLongitude.length - 1];
+  if (!first || last.longitude - first.longitude <= MAX_FIT_SPAN) return pins;
+
+  let best: MapPin[] = [];
+  let bestWeight = -1;
+  byLongitude.forEach((west, start) => {
+    const stretch = byLongitude
+      .slice(start)
+      .filter((pin) => pin.longitude - west.longitude <= MAX_FIT_SPAN);
+    const weight = stretch.reduce((sum, pin) => sum + (pin.weight ?? 1), 0);
+    // Ties go to more places, then to the stretch found first (the western one).
+    if (weight > bestWeight || (weight === bestWeight && stretch.length > best.length)) {
+      best = stretch;
+      bestWeight = weight;
+    }
+  });
+  return best;
+}
