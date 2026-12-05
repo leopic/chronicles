@@ -41,12 +41,16 @@ refused_paths() {
   done <<<"$1"
   # A new file that Metro would load in place of an existing module, or that matches a tracked
   # path (or another path here) but for case or Unicode normalization.
-  # HEAD, not the index: this runs again after the patch is staged.
-  git ls-tree -r -z --name-only HEAD | python3 -I -c '
-import os, sys, unicodedata
+  # The paths on stdin, not as an argument: Linux caps one argument at 128 KB, and a long list
+  # would stop the script with 126 instead of a refusal. HEAD, not the index: this runs again
+  # after the patch is staged.
+  python3 -I -c '
+import os, subprocess, sys, unicodedata
 
-tracked = set(sys.stdin.buffer.read().decode("utf-8", "replace").split("\0")) - {""}
-paths = [p for p in sys.argv[1].split("\n") if p]
+listing = subprocess.run(["git", "ls-tree", "-r", "-z", "--name-only", "HEAD"],
+                         check=True, capture_output=True).stdout
+tracked = set(listing.decode("utf-8", "replace").split("\0")) - {""}
+paths = [p for p in sys.stdin.read().split("\n") if p]
 
 
 def fold(path):
@@ -73,7 +77,7 @@ for path in paths:
     # Folded too: on a Mac, src/Utils/x.ts lands in the same folder as src/utils/x.tsx.
     if any(fold(other) in folded_tracked for other in taken if other != path):
         print(path)
-' "$1"
+' <<<"$1"
 }
 
 if [ ! -s "$patch" ]; then
