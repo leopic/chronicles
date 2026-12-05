@@ -8,18 +8,19 @@ import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import { BackButton } from '@/components/ui';
 import { Space } from '@/utils/spacing';
-import { usePlainBarOptions } from '@/utils/largeTitle';
+import { useMapBarOptions } from '@/utils/largeTitle';
 import { useTabletLayout } from '@/utils/tablet';
 
 export default function CitiesMapScreen() {
   const colors = useChronicleColors();
   const { t } = useTranslation();
   const router = useRouter();
-  // On a phone the native bar holds the back button and the title, as on the other screens; a
-  // swipe back then doesn't bring the Stats title in over the map. The iPad keeps this header.
+  // On a phone the native bar holds the back button and the title, over the map (see
+  // useMapBarOptions); a swipe back then doesn't bring the Cities title in over it. The iPad
+  // keeps this header.
   const { isTablet } = useTabletLayout();
   const nativeBar = !isTablet;
-  const barOptions = usePlainBarOptions(t('map.title'));
+  const barOptions = useMapBarOptions(t('map.title'));
 
   const styles = StyleSheet.create({
     container: {

@@ -56,20 +56,25 @@ export function useLargeTitleOptions(title: string): ScreenOptions {
 }
 
 /**
- * Header options for a pushed screen that doesn't scroll, such as the map: a plain, solid bar
- * with a small title and the back button in the theme accent. A large title would never
- * collapse there, and a transparent bar would sit on top of the content.
+ * Header options for a map, as in Apple Maps: a transparent bar with a small title and the
+ * glass back button, and the map running under them to the top edge. A large title would never
+ * collapse there (a map doesn't scroll). Android gets the plain, solid bar of a list.
  */
-export function usePlainBarOptions(title: string): ScreenOptions {
+export function useMapBarOptions(title: string): ScreenOptions {
   const colors = useChronicleColors();
-  return {
+  const solid: ScreenOptions = {
     headerShown: true,
     title,
-    headerLargeTitleEnabled: false,
-    headerTransparent: false,
     headerShadowVisible: false,
     headerTintColor: colors.accent,
     headerStyle: { backgroundColor: colors.background },
     headerTitleStyle: { fontFamily: Type.headline.fontFamily, color: colors.textPrimary },
+  };
+  if (Platform.OS !== 'ios') return solid;
+  return {
+    ...solid,
+    headerLargeTitleEnabled: false,
+    headerTransparent: true,
+    headerStyle: { backgroundColor: 'transparent' },
   };
 }
