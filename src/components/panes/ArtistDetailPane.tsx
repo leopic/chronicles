@@ -194,6 +194,10 @@ export default function ArtistDetailPane({ artistMbid }: Props) {
 
       {/* Timeline river */}
       <LegendList
+        // Rows read the screen's styles, and a list redraws a row only when
+        // its data or extraData changes: without this a theme switch keeps
+        // the old text colors.
+        extraData={colors}
         style={{ flex: 1 }}
         data={timelineRows}
         keyExtractor={(row) => row.key}

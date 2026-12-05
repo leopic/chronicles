@@ -19,6 +19,7 @@ import VenueGeoStrip from './VenueGeoStrip';
 import VenueToolbar from './VenueToolbar';
 import { geoMenuInHeader } from './geoMenuInHeader';
 import VenueRow from './VenueRow';
+import { useChronicleColors } from '@/utils/colors';
 import type { VenueStyles } from './venueStyles';
 import type { GeoStats, VenueWithStats } from './types';
 
@@ -57,6 +58,7 @@ export default function VenueListPane({
   underLargeTitle = false,
 }: Props) {
   const { t } = useTranslation();
+  const colors = useChronicleColors();
   // Counts the venues the list shows, so a search counts its matches.
   const count = filteredVenues.length;
   const subtitle =
@@ -126,6 +128,10 @@ export default function VenueListPane({
       )}
 
       <LegendList
+        // Rows read the screen's styles, and a list redraws a row only when
+        // its data or extraData changes: without this a theme switch keeps
+        // the old text colors.
+        extraData={colors}
         ref={listRef}
         testID="venues-list"
         style={{ flex: 1 }}
