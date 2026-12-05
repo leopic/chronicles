@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useChronicleColors } from '@/utils/colors';
 import { Stack, useRouter, useIsFocused } from 'expo-router';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { dbOperations } from '@/database/operations';
@@ -38,6 +39,7 @@ export default function ArtistsScreen() {
   const { t } = useTranslation();
   const { isTablet, sidebarWidth } = useTabletLayout();
   const styles = useArtistsStyles();
+  const colors = useChronicleColors();
   // Phone: the native large title, which collapses as the list scrolls. The iPad keeps its own
   // header above the sidebar list.
   const largeTitle = useLargeTitleOptions(t('artists.title'));
@@ -215,6 +217,10 @@ export default function ArtistsScreen() {
     sortOption === 'alphabetical' && hasLetterIndex(filteredArtists, artistName);
   const list = (largeTitleHeader?: React.ReactElement) => (
     <LegendList
+      // Rows read the screen's styles, and a list redraws a row only when
+      // its data or extraData changes: without this a theme switch keeps
+      // the old text colors.
+      extraData={colors}
       ref={listRef}
       testID="artists-list"
       style={{ flex: 1 }}

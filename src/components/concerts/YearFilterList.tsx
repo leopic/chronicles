@@ -91,6 +91,10 @@ export default function YearFilterList({
   );
   return (
     <FlatList
+      // Rows read the screen's styles, and a list redraws a row only when
+      // its data or extraData changes: without this a theme switch keeps
+      // the old text colors.
+      extraData={colors}
       data={data}
       keyExtractor={yearFilterKeyExtractor}
       keyboardShouldPersistTaps="handled"

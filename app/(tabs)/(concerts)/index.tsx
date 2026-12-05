@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { View, Text, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useChronicleColors } from '@/utils/colors';
 import { Stack, useIsFocused, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -137,6 +138,7 @@ export default function ConcertsScreen() {
   const { t } = useTranslation();
   const { isTablet, sidebarWidth } = useTabletLayout();
   const styles = useConcertsStyles();
+  const colors = useChronicleColors();
   // Phone: the native large title, which collapses as the list scrolls. The iPad and the
   // empty state keep their own header; header options outlive the branch that set them, so
   // each branch sets them.
@@ -352,6 +354,10 @@ export default function ConcertsScreen() {
   const showLetterIndex = sortOption === 'alphabetical' && hasLetterIndex(listData, artistOf);
   const list = (largeTitleHeader?: React.ReactElement) => (
     <LegendList
+      // Rows read the screen's styles, and a list redraws a row only when
+      // its data or extraData changes: without this a theme switch keeps
+      // the old text colors.
+      extraData={colors}
       ref={listRef}
       testID="concerts-list"
       style={{ flex: 1 }}
