@@ -7,7 +7,7 @@ import { Type } from '@/utils/typography';
 import { Space } from '@/utils/spacing';
 import { Radius } from '@/utils/radius';
 import { buildPlacesMapHtml } from './placesMapHtml';
-import { FIT_EDGE_PADDING, fitRegion, startRegion, type MapPin } from './mapPins';
+import { FIT_EDGE_PADDING, fitRegion, pinsToFit, startRegion, type MapPin } from './mapPins';
 
 interface Props {
   // The busiest place first: the map starts there.
@@ -18,15 +18,17 @@ interface Props {
 
 export default function PlacesMap({ pins, fitAll = false }: Props) {
   const colors = useChronicleColors();
-  const start = fitAll ? fitRegion(pins) : startRegion(pins);
+  // Too far apart to fit, the map starts on the busiest stretch of them (pinsToFit).
+  const fitted = fitAll ? pinsToFit(pins) : pins;
+  const start = fitAll ? fitRegion(fitted) : startRegion(pins);
   const mapRef = useRef<MapView>(null);
   // A region alone fits badly on a tall phone: MapKit keeps the latitude span and cuts the
   // sides, so the outer pills fall off. Once the map has its size, fit the pins themselves.
   const fitPins = () => {
     // One pin would zoom to its street: the start region already shows its city.
-    if (!fitAll || pins.length < 2) return;
+    if (!fitAll || fitted.length < 2) return;
     mapRef.current?.fitToCoordinates(
-      pins.map((pin) => ({ latitude: pin.latitude, longitude: pin.longitude })),
+      fitted.map((pin) => ({ latitude: pin.latitude, longitude: pin.longitude })),
       { edgePadding: FIT_EDGE_PADDING, animated: false },
     );
   };

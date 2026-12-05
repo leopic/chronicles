@@ -52,6 +52,13 @@ beforeAll(async () => {
            -- London without coordinates: no pin.
            ('set-rh-ldn', 'artist-1', 'venue-3', '01-07-2026', 'https://www.setlist.fm/setlist/rhldn.html');
     UPDATE cities SET coordsLat = NULL, coordsLong = NULL WHERE name = 'London';
+    -- Hamburg, close to Berlin: with New York too far west, the map starts on these two.
+    INSERT INTO cities (id, name, state, stateCode, countryCode, coordsLat, coordsLong)
+    VALUES ('city-ham', 'Hamburg', 'Hamburg', 'HH', 'DE', 53.55, 9.99);
+    INSERT INTO venues (id, name, cityId, url)
+    VALUES ('venue-ham', 'Docks', 'city-ham', 'https://www.setlist.fm/venue/ham.html');
+    INSERT INTO setlists (id, artistMbid, venueId, eventDate, url)
+    VALUES ('set-rh-ham', 'artist-1', 'venue-ham', '01-06-2023', 'https://www.setlist.fm/setlist/rhham.html');
   `);
 });
 
@@ -79,6 +86,7 @@ it('pins each city once, with the years and no count', async () => {
   const markers = await map.findAllByTestId('native-marker');
   expect(markers.map((marker) => marker.props.accessibilityLabel)).toEqual([
     'Berlin, 2025–2027',
+    'Hamburg, 2023',
     'New York, 2024',
   ]);
   const berlin = within(screen.getByTestId('map-pin-city-2'));
@@ -86,19 +94,22 @@ it('pins each city once, with the years and no count', async () => {
   expect(berlin.queryByText('3')).toBeNull();
 });
 
-it('starts with every city in view', async () => {
+// Berlin and Hamburg are 3.4° apart, New York 87° west of them: too wide for MapKit to show
+// with the labels, so the map starts on the stretch with the most concerts.
+it('starts on the busiest stretch of cities when they are too far apart', async () => {
   const map = await openMap();
   const region = (await map.findByTestId('native-map')).props.initialRegion;
-  expect(region.latitude).toBeCloseTo((40.7128 + 52.52) / 2);
-  expect(region.longitude).toBeCloseTo((-74.006 + 13.405) / 2);
-  // Wide enough for both, with a margin.
-  expect(region.longitudeDelta).toBeGreaterThan(13.405 + 74.006);
-  // Once the map has its size, it fits the pins themselves, with room for the pills.
+  expect(region.latitude).toBeCloseTo((53.55 + 52.52) / 2);
+  expect(region.longitude).toBeCloseTo((9.99 + 13.405) / 2);
+  expect(region.longitudeDelta).toBeLessThan(10);
+  // New York stays on the map, a pan away.
+  expect(await map.findAllByTestId('native-marker')).toHaveLength(3);
+  // Once the map has its size, it fits those pins themselves, with room for the pills.
   await act(async () => (await map.findByTestId('native-map')).props.onMapReady());
   expect(mockFitToCoordinates).toHaveBeenCalledWith(
     [
+      { latitude: 53.55, longitude: 9.99 },
       { latitude: 52.52, longitude: 13.405 },
-      { latitude: 40.7128, longitude: -74.006 },
     ],
     expect.objectContaining({ animated: false, edgePadding: expect.any(Object) }),
   );

@@ -22,6 +22,7 @@ export default function ArtistMapView({ artistMbid }: { artistMbid: string }) {
         longitude: city.longitude,
         label: years ? `${city.city} · ${years}` : city.city,
         accessibilityLabel: years ? `${city.city}, ${years}` : city.city,
+        weight: city.concertCount,
       };
     });
   }, [artistMbid]);
