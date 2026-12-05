@@ -6,13 +6,21 @@
 # or on EAS, or hide changes, before a human looks, so it fails. So does anything GitHub folds
 # shut in a PR's diff or that is hard to read there: files other than .ts/.tsx, generated or
 # vendored folders, binary content, very long lines, and a new platform file (colors.ios.ts),
-# which Metro would pick over the file every reviewer reads.
+# which Metro would pick over the file every reviewer reads. The same goes for any new file that
+# takes over an existing module (a new X.ts next to X.tsx or X/index.ts) or that differs from a
+# tracked path only in case (on a Mac, where the OTA ships from, one overwrites the other).
+# A patch also stays small (GitHub folds a big file diff shut), and added lines stay plain:
+# no characters that pass for others (a Cyrillic і reads like an i), no code pushed off screen.
 # Exits 0 when the patch is staged, 1 when it is refused, 3 when it is empty.
 set -euo pipefail
 
 patch=$1
 max_bytes=1000000
-max_line=500
+max_line=200
+# Agent fixes so far: 2 files and under 40 added lines each.
+max_files=10
+max_added=400
+max_added_per_file=200
 
 # Prints the paths that are not allowed. No `grep -q` in a pipe: with pipefail, a long list
 # makes the writer die of SIGPIPE once grep stops reading, and the check passes.
@@ -31,6 +39,41 @@ refused_paths() {
       echo "$path"
     fi
   done <<<"$1"
+  # A new file that Metro would load in place of an existing module, or that matches a tracked
+  # path (or another path here) but for case or Unicode normalization.
+  # HEAD, not the index: this runs again after the patch is staged.
+  git ls-tree -r -z --name-only HEAD | python3 -I -c '
+import os, sys, unicodedata
+
+tracked = set(sys.stdin.buffer.read().decode("utf-8", "replace").split("\0")) - {""}
+paths = [p for p in sys.argv[1].split("\n") if p]
+
+
+def fold(path):
+    return unicodedata.normalize("NFC", path).casefold()
+
+
+folded_tracked = {fold(p): p for p in tracked}
+seen = {}
+for path in paths:
+    if path in tracked:
+        continue
+    key = fold(path)
+    if key in folded_tracked or key in seen:
+        print(path)
+        continue
+    seen[key] = path
+    stem, ext = os.path.splitext(path)
+    if ext not in (".ts", ".tsx"):
+        continue
+    taken = [stem + ".ts", stem + ".tsx", stem + "/index.ts", stem + "/index.tsx"]
+    if os.path.basename(stem) == "index":
+        folder = os.path.dirname(stem)
+        taken += [folder + ".ts", folder + ".tsx"]
+    # Folded too: on a Mac, src/Utils/x.ts lands in the same folder as src/utils/x.tsx.
+    if any(fold(other) in folded_tracked for other in taken if other != path):
+        print(path)
+' "$1"
 }
 
 if [ ! -s "$patch" ]; then
@@ -46,7 +89,7 @@ fi
 paths=$(git apply --numstat -z "$patch" | tr '\0' '\n' | awk -F'\t' '(NF==3 || NF==1) && $NF!="" {print $NF}')
 refused=$(refused_paths "$paths")
 if [ -z "$paths" ] || [ -n "$refused" ]; then
-  echo "::error::The patch changes files the check refuses (outside src/ and app/, not .ts/.tsx, dotfiles, generated, new platform files):"
+  echo "::error::The patch changes files the check refuses (outside src/ and app/, not .ts/.tsx, dotfiles, generated, new platform files, a new file that takes over a module or matches a path but for case):"
   head -20 <<<"$refused" | sed 's/^/  /'
   exit 1
 fi
@@ -57,6 +100,20 @@ git apply --index --whitespace=nowarn "$patch"
 staged=$(git diff --cached --name-only --no-renames)
 if [ -z "$staged" ] || [ -n "$(refused_paths "$staged")" ]; then
   echo "::error::The staged change touches files the check refuses."
+  exit 1
+fi
+# Small enough to read in full: a large file diff is folded shut ("Load diff") or not shown, and
+# a long list of files hides the one that matters. Binary files count as too large ("-").
+if ! size_problem=$(git diff --cached --numstat --no-renames | LC_ALL=C awk -F'\t' \
+  -v files="$max_files" -v total="$max_added" -v per_file="$max_added_per_file" '
+  { n++; if ($1 == "-") { print "a binary file"; bad = 1; exit 1 }
+    if ($1 > per_file) { print "over " per_file " added lines in one file"; bad = 1; exit 1 }
+    sum += $1 }
+  END { if (bad) exit 1
+        if (n > files) { print "more than " files " files"; exit 1 }
+        if (sum > total) { print "over " total " added lines"; exit 1 } }'); then
+  echo "::error::The patch is too large to review: ${size_problem}."
+  git reset -q --hard HEAD
   exit 1
 fi
 # What the staged change adds, read from git's own diff, not the agent's patch text: after each
@@ -78,14 +135,24 @@ if [ "$nuls" -ne 0 ]; then
 fi
 # Each added line: valid UTF-8, at most $max_line characters (a longer one is minified or hides
 # code off screen), and nothing invisible or that reads differently than it runs: control
-# characters but tab (a lone CR ends a line for JavaScript, not for git), format characters
+# characters, tab among them (a lone CR ends a line for JavaScript, not for git), format characters
 # (zero-width, bidi, BOM, soft hyphen, tags), line and paragraph separators (U+2028 ends a //
 # comment), combining marks (variation selectors among them), odd spaces and blank-looking
-# characters. The repo's own code uses none of them.
+# characters. The repo's own code uses none of them. Also refused: a run of 40 spaces anywhere in
+# a line (the repo indents 30 at most), which pushes the rest off screen, and any other character
+# above ASCII but punctuation, symbols (emoji among them) and the letters of Latin-1 and Latin
+# Extended-A (ü, Ø, ł): a Cyrillic і, a Greek ο, a dotless ı or a Roman numeral Ⅰ reads like an
+# ASCII letter. An allow-list, so a script no one thought of is refused too.
 if ! problem=$(python3 -I - "$added" "$max_line" <<'PY'
-import sys, unicodedata
+import re, sys, unicodedata
 
 path, max_line = sys.argv[1], int(sys.argv[2])
+# Longer than any indent or aligned column in the repo's own code (up to 30).
+OFF_SCREEN = re.compile(r' {40,}')
+# Latin-1 and Latin Extended-A letters, but the ones that pass for an ASCII letter: dotless ı,
+# kra ĸ, long s ſ.
+LATIN_LETTERS = {cp for cp in range(0xC0, 0x180) if unicodedata.category(chr(cp)).startswith('L')}
+LATIN_LETTERS -= {0x131, 0x138, 0x17F}
 
 
 def refuse(message):
@@ -106,12 +173,20 @@ with open(path, 'rb') as f:
             refuse('The patch adds text that is not UTF-8.')
         if len(line) > max_line:
             refuse(f'The patch adds a line longer than {max_line} characters.')
+        if OFF_SCREEN.search(line):
+            refuse('The patch adds a long run of spaces.')
         for ch in line:
             cp = ord(ch)
-            if ch in ('\t', ' '):
+            if ch == ' ':
                 continue
             if unicodedata.category(ch) in REFUSED or cp in BLANKS:
                 refuse(f'The patch adds a hidden or control character (U+{cp:04X}).')
+            if cp > 0x7F and unicodedata.category(ch)[0] not in 'PS' and cp not in LATIN_LETTERS:
+                refuse(f'The patch adds a character that can pass for another (U+{cp:04X}).')
+            # Some symbols and punctuation are allowed in a name (℮ reads like e, ℘). The middle
+            # dot is too, but the app's copy uses it everywhere ("8 shows · 5 artists").
+            if cp > 0x7F and cp not in LATIN_LETTERS and cp != 0xB7 and ('_' + ch).isidentifier():
+                refuse(f'The patch adds a character that can pass for another (U+{cp:04X}).')
 PY
 ); then
   refuse_staged "${problem:-The check of the added lines failed.}"

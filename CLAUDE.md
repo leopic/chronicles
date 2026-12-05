@@ -221,8 +221,14 @@ it for an App's merge); its key (`TRIAGE_APP_PRIVATE_KEY`, `TRIAGE_APP_CLIENT_ID
 `observe`, `triage` and `agent-publish`. All three environments accept `main` only. The trust
 checks in `agent-fix.yml` and the close gate name these logins: renaming an App changes them.
 
+The agent's patch goes through `.github/scripts/apply-agent-patch.sh`, which keeps it small and
+plain: `.ts`/`.tsx` in `src/` and `app/`, at most 10 files and 400 added lines, no new file that
+takes over a module, and no characters outside ASCII but punctuation, symbols and Latin letters.
+So a fix that needs, say, a Cyrillic or Japanese test fixture is refused, and Leo adds it by hand.
+
 The fixer runs on Opus. A second model reviews each agent PR: the `review` job (Sonnet) reads
-the fix and posts Must fix / Can wait / Won't fix through Soundcheck. It has no shell, and its
+the fix, checks that the diff does only what the bug needs (the report can come from anyone), and
+posts Must fix / Can wait / Won't fix through Soundcheck. It has no shell, and its
 own claude.ai token (`REVIEW_OAUTH_TOKEN`, from `claude setup-token`, revocable on its own) in
 its own `review` environment (main only). A Must fix in round 1 dispatches `agent-fix.yml` once more
 with `round: 2` (the `round-two` job, `actions: write` only): the fixer works through the
