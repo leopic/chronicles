@@ -8,7 +8,7 @@ type Props = {
   choices: SortChoice[];
   selected: SortOption;
   onSelect: (option: SortOption) => void;
-  // Other bar buttons, left of the menu (the Cities map).
+  // Other bar buttons, left of the menu (the Cities and Countries maps).
   children?: ReactNode;
 };
 

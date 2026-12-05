@@ -1,12 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  Text,
-  StyleSheet,
-  Alert,
-  Platform,
-  Pressable,
-  type ScrollViewInstance,
-} from 'react-native';
+import { Text, StyleSheet, Alert, Platform, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -21,9 +14,8 @@ import ListScreenHeader from '@/components/ListScreenHeader';
 import { Space } from '@/utils/spacing';
 import { Haptic } from '@/utils/haptics';
 import PlaceSortPills from '@/components/venues/PlaceSortPills';
-import { Icon, SortToolbar, type SortChoice } from '@/components/ui';
-import { TOUCH_TARGET } from '@/utils/touchTarget';
-import { IconSize } from '@/utils/iconSize';
+import { SortToolbar, type SortChoice } from '@/components/ui';
+import MapButton from '@/components/venues/MapButton';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { scrollViewToTop, useScrollViewTop } from '@/utils/scrollListToTop';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
@@ -51,12 +43,6 @@ export default function CitiesScreen() {
       color: colors.textSecondary,
       paddingHorizontal: Space.edge,
       paddingBottom: Space.s4,
-    },
-    mapButton: {
-      width: TOUCH_TARGET,
-      height: TOUCH_TARGET,
-      alignItems: 'center',
-      justifyContent: 'center',
     },
   });
 
@@ -120,15 +106,11 @@ export default function CitiesScreen() {
 
   // The map button where the bar is ours: the iPad's inline header and Android's bar.
   const mapButton = (
-    <Pressable
+    <MapButton
       testID="cities-map-button"
-      style={({ pressed }) => [styles.mapButton, { opacity: pressed ? 0.7 : 1 }]}
-      onPress={openMap}
-      accessibilityRole="button"
       accessibilityLabel={t('map.openCities')}
-    >
-      <Icon sf="map" md="map-outline" size={IconSize.title3} color={colors.accent} />
-    </Pressable>
+      onPress={openMap}
+    />
   );
 
   const sortOptions: { value: SortOption; label: string }[] = [
