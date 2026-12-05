@@ -1161,7 +1161,7 @@ export class DatabaseOperations {
         INNER JOIN venues v ON sl.venueId = v.id
         INNER JOIN cities c ON v.cityId = c.id
         INNER JOIN countries co ON c.countryCode = co.code
-        WHERE co.name IS NOT NULL
+        WHERE co.name IS NOT NULL AND c.name IS NOT NULL
         GROUP BY co.code, c.id
       ),
       totals AS (

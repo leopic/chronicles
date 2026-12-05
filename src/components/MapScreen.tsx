@@ -21,8 +21,8 @@ export default function MapScreen({ title, subtitle, children }: MapScreenProps)
   const colors = useChronicleColors();
   const router = useRouter();
   // On a phone the native bar holds the back button and the title, over the map (see
-  // useMapBarOptions); a swipe back then doesn't bring the list's title (Cities, Countries) in over it. The iPad
-  // keeps this header.
+  // useMapBarOptions); a swipe back then doesn't bring the list's title (Cities, Countries) in
+  // over it. The iPad keeps this header.
   const { isTablet } = useTabletLayout();
   const nativeBar = !isTablet;
   const barOptions = useMapBarOptions(title);
