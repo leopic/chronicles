@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { View, Text, StyleSheet, Platform, ActivityIndicator } from 'react-native';
 import { WebView } from 'react-native-webview';
 import MapView, { Marker } from 'react-native-maps';
@@ -6,15 +7,29 @@ import { Type } from '@/utils/typography';
 import { Space } from '@/utils/spacing';
 import { Radius } from '@/utils/radius';
 import { buildPlacesMapHtml } from './placesMapHtml';
-import { startRegion, type MapPin } from './mapPins';
+import { FIT_EDGE_PADDING, fitRegion, startRegion, type MapPin } from './mapPins';
 
 interface Props {
   // The busiest place first: the map starts there.
   pins: MapPin[];
+  // Start with every pin in view instead (the artist map: a few places, all of them matter).
+  fitAll?: boolean;
 }
 
-export default function PlacesMap({ pins }: Props) {
+export default function PlacesMap({ pins, fitAll = false }: Props) {
   const colors = useChronicleColors();
+  const start = fitAll ? fitRegion(pins) : startRegion(pins);
+  const mapRef = useRef<MapView>(null);
+  // A region alone fits badly on a tall phone: MapKit keeps the latitude span and cuts the
+  // sides, so the outer pills fall off. Once the map has its size, fit the pins themselves.
+  const fitPins = () => {
+    // One pin would zoom to its street: the start region already shows its city.
+    if (!fitAll || pins.length < 2) return;
+    mapRef.current?.fitToCoordinates(
+      pins.map((pin) => ({ latitude: pin.latitude, longitude: pin.longitude })),
+      { edgePadding: FIT_EDGE_PADDING, animated: false },
+    );
+  };
   const styles = StyleSheet.create({
     pill: {
       flexDirection: 'row',
@@ -50,7 +65,7 @@ export default function PlacesMap({ pins }: Props) {
     return (
       <WebView
         style={{ flex: 1 }}
-        source={{ html: buildPlacesMapHtml(pins, startRegion(pins), colors) }}
+        source={{ html: buildPlacesMapHtml(pins, start, colors, fitAll) }}
         originWhitelist={['*']}
         javaScriptEnabled
         domStorageEnabled
@@ -66,8 +81,10 @@ export default function PlacesMap({ pins }: Props) {
 
   return (
     <MapView
+      ref={mapRef}
       style={{ flex: 1 }}
-      initialRegion={startRegion(pins)}
+      initialRegion={start}
+      onMapReady={fitPins}
       showsUserLocation={false}
       showsCompass
       showsScale

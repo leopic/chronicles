@@ -12,17 +12,17 @@ import { useTabletLayout } from '@/utils/tablet';
 interface MapScreenProps {
   title: string;
   subtitle: string;
-  // The map view (CitiesMapView, CountriesMapView).
+  // The map view (CitiesMapView, CountriesMapView, ArtistMapView).
   children: ReactNode;
 }
 
-// A map screen of the Venues tab: the map under a see-through bar, or the iPad's own header.
+// A map screen: the map under a see-through bar, or the iPad's own header.
 export default function MapScreen({ title, subtitle, children }: MapScreenProps) {
   const colors = useChronicleColors();
   const router = useRouter();
   // On a phone the native bar holds the back button and the title, over the map (see
-  // useMapBarOptions); a swipe back then doesn't bring the list's title (Cities, Countries) in
-  // over it. The iPad keeps this header.
+  // useMapBarOptions); a swipe back then doesn't bring the title of the screen below (Cities, an
+  // artist) in over it. The iPad keeps this header.
   const { isTablet } = useTabletLayout();
   const nativeBar = !isTablet;
   const barOptions = useMapBarOptions(title);

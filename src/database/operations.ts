@@ -25,6 +25,17 @@ export interface CityMapPin {
   concertCount: number;
 }
 
+export interface ArtistCityMapPin {
+  id: string;
+  city: string;
+  latitude: number;
+  longitude: number;
+  // The years of the artist's concerts there, e.g. "2026,2024" (in no order); null when none
+  // of them has a date.
+  years: string | null;
+  concertCount: number;
+}
+
 export interface CountryMapPin {
   code: string;
   country: string;
@@ -1141,6 +1152,31 @@ export class DatabaseOperations {
       GROUP BY c.id
       ORDER BY concertCount DESC, c.name
     `);
+  }
+
+  // One map pin per city where the artist played, with the years of those concerts. Grouped by
+  // the city row, as on the cities map; a city without coordinates has no pin. eventDate is
+  // dd-MM-yyyy, so the year is its last four characters.
+  async getArtistCityMapPins(artistMbid: string): Promise<ArtistCityMapPin[]> {
+    return this.db.getAllAsync<ArtistCityMapPin>(
+      `
+      SELECT
+        c.id AS id,
+        c.name AS city,
+        c.coordsLat AS latitude,
+        c.coordsLong AS longitude,
+        GROUP_CONCAT(DISTINCT substr(sl.eventDate, 7, 4)) AS years,
+        COUNT(DISTINCT sl.id) AS concertCount
+      FROM setlists sl
+      INNER JOIN venues v ON sl.venueId = v.id
+      INNER JOIN cities c ON v.cityId = c.id
+      WHERE sl.artistMbid = ? AND c.name IS NOT NULL
+        AND c.coordsLat IS NOT NULL AND c.coordsLong IS NOT NULL
+      GROUP BY c.id
+      ORDER BY concertCount DESC, c.name
+    `,
+      [artistMbid],
+    );
   }
 
   // One map pin per country, on the point of its busiest city (setlist.fm has no country

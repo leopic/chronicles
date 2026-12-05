@@ -13,10 +13,17 @@ interface MapPinsViewProps {
   // Shown when no place has a point to pin.
   emptyTitle: string;
   emptySubtitle: string;
+  // Start with every pin in view (see PlacesMap).
+  fitAll?: boolean;
 }
 
-// A places map with its loading, empty and error states, shared by the cities and countries maps.
-export default function MapPinsView({ loadPins, emptyTitle, emptySubtitle }: MapPinsViewProps) {
+// A places map with its loading, empty and error states, shared by the cities, countries and artist maps.
+export default function MapPinsView({
+  loadPins,
+  emptyTitle,
+  emptySubtitle,
+  fitAll = false,
+}: MapPinsViewProps) {
   const { t } = useTranslation();
   const colors = useChronicleColors();
   const styles = StyleSheet.create({
@@ -85,5 +92,5 @@ export default function MapPinsView({ loadPins, emptyTitle, emptySubtitle }: Map
     );
   }
 
-  return <PlacesMap pins={pins} />;
+  return <PlacesMap pins={pins} fitAll={fitAll} />;
 }

@@ -68,3 +68,11 @@ it('writes only numbers for the coordinates and the count', () => {
   expect(html).toContain('zIndexOffset:NaN');
   expect(pillOf(html)).toContain('<span class="badge">NaN</span>');
 });
+
+it('starts on a continent around the busiest place, or on all of the region with fit', () => {
+  const region = { latitude: 52, longitude: 12, latitudeDelta: 2, longitudeDelta: 4 };
+  expect(buildPlacesMapHtml([], region, pillColors)).toContain('.setView([52,12],4);');
+  expect(buildPlacesMapHtml([], region, pillColors, true)).toContain(
+    '.fitBounds([[51,10],[53,14]]);',
+  );
+});

@@ -23,7 +23,7 @@ An iOS and Android app for your concert history. It syncs the concerts you've ma
 
 - Concert timeline with full setlists, covers and guest appearances
 - How often you heard each song live, and "on this day" for past shows around today's date, on the Dashboard and in a Home Screen widget
-- Artists and venues, venues broken down by continent, country and city, and every city and country on a map
+- Artists and venues, venues broken down by continent, country and city, every city and country on a map, and the cities of each artist
 - Stats: shows per year, top artists over time, top day by era and milestones
 - Incremental sync: re-syncing only fetches what's new
 - Light and dark mode, phone and tablet layouts
