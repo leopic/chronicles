@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Alert, RefreshControl, Platform } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useRouter, useLocalSearchParams, type Href } from 'expo-router';
+import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { dbOperations } from '@/database/operations';
 import type { SetlistWithDetails } from '@/types/database';
 import { parseSetlistDate, formatDate } from '@/utils/date';
@@ -24,6 +24,7 @@ import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
 import { playedWithCircle, type GuestLink } from '@/utils/playedWith';
 import MapButton from '@/components/MapButton';
+import ArtistBar from '@/components/ArtistBar';
 
 interface ConcertWithDetails extends SetlistWithDetails {
   artistName: string;
@@ -338,25 +339,15 @@ export default function ArtistConcertsListScreen() {
 
   // Also while the concerts load. Header options outlive the branch that set them (an iPad
   // window can grow past the phone width), so each branch sets them.
-  const barOptions =
-    nativeHeader && Platform.OS !== 'ios' && showMap
-      ? { ...scrollTitle.options, headerRight: () => mapButton }
-      : scrollTitle.options;
   const bar = (
-    <>
-      <Stack.Screen options={nativeHeader ? barOptions : { headerShown: false }} />
-      {nativeHeader && showMap && Platform.OS === 'ios' && (
-        // A glass button in the bar, like the back button.
-        <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button
-            icon="map"
-            tintColor={tint?.accent}
-            accessibilityLabel={t('map.openArtist')}
-            onPress={openMap}
-          />
-        </Stack.Toolbar>
-      )}
-    </>
+    <ArtistBar
+      nativeHeader={nativeHeader}
+      options={scrollTitle.options}
+      mapButton={mapButton}
+      mapLabel={t('map.openArtist')}
+      tintColor={tint?.accent}
+      onOpenMap={openMap}
+    />
   );
 
   if (loading) {
