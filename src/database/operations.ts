@@ -16,6 +16,15 @@ import type {
   SetWithSongs,
 } from '@/types/database';
 
+export interface CityMapPin {
+  id: string;
+  city: string;
+  country: string;
+  latitude: number;
+  longitude: number;
+  concertCount: number;
+}
+
 // Row types for SQL query results
 interface SetlistJoinRow {
   id: string;
@@ -1101,6 +1110,29 @@ export class DatabaseOperations {
       lastConcertDate: row.lastConcertDate,
       venues: row.venueNames ? row.venueNames.split(',') : [],
     }));
+  }
+
+  // One map pin per city: setlist.fm gives coordinates per city, not per venue, so every venue
+  // in a city shares its point. Grouped by the city row, not its name: Portland, Oregon and
+  // Portland, Maine are two pins. A city without coordinates has no pin.
+  async getCityMapPins(): Promise<CityMapPin[]> {
+    return this.db.getAllAsync<CityMapPin>(`
+      SELECT
+        c.id AS id,
+        c.name AS city,
+        co.name AS country,
+        c.coordsLat AS latitude,
+        c.coordsLong AS longitude,
+        COUNT(DISTINCT sl.id) AS concertCount
+      FROM setlists sl
+      INNER JOIN venues v ON sl.venueId = v.id
+      INNER JOIN cities c ON v.cityId = c.id
+      INNER JOIN countries co ON c.countryCode = co.code
+      WHERE c.name IS NOT NULL AND co.name IS NOT NULL
+        AND c.coordsLat IS NOT NULL AND c.coordsLong IS NOT NULL
+      GROUP BY c.id
+      ORDER BY concertCount DESC, c.name
+    `);
   }
 
   // Get all venues with their concert counts and stats
