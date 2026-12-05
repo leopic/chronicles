@@ -4,7 +4,13 @@ import { act, fireEvent, screen, waitFor, within } from 'expo-router/testing-lib
 import { seedDatabase } from '../../../test/database';
 import { chronicleLight } from '@/utils/colors';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import { findNativeHeader, findScreen, launchApp, openTab } from '../../../test/screen';
+import {
+  findNativeHeader,
+  findScreen,
+  launchApp,
+  openTab,
+  pressHeaderButton,
+} from '../../../test/screen';
 
 beforeAll(async () => {
   await seedDatabase();
@@ -34,8 +40,12 @@ it('shows the tape, guests, month strip and repeat songs on a setlist', async ()
   const strip = `${'·'.repeat(14)}●${'·'.repeat(16)}`;
   expect(setlist.getByText(strip, { includeHiddenElements: true })).toBeOnTheScreen();
   expect(setlist.queryByText(strip)).not.toBeOnTheScreen();
+  // The play counts show once the bar button turns them on.
+  await pressHeaderButton('Show play counts');
   expect(await setlist.findByText('heard 2×')).toBeOnTheScreen();
   expect(setlist.getByLabelText('heard 2 times')).toBeOnTheScreen();
+  // Back to the default, so the next tests start with the counts hidden.
+  await pressHeaderButton('Hide play counts');
 });
 
 it('reads a song with its number', async () => {
