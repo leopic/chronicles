@@ -45,7 +45,6 @@ interface DemoConcertSpec {
   venueUrl?: string | null;
   place?: Place;
   eventDate: string;
-  lastUpdated?: string;
   songs: Song[];
 }
 
@@ -99,7 +98,7 @@ function toSql(spec: DemoConcertSpec): string {
             'https://www.setlist.fm/setlists/${id}.html');
     INSERT OR REPLACE INTO setlists (id, artistMbid, venueId, eventDate, lastUpdated, url)
     VALUES ('${id}', '${id}', '${id}', ${sqlValue(spec.eventDate)},
-            ${sqlValue(spec.lastUpdated ?? '2024-01-15T10:00:00.000+0000')},
+            '2024-01-15T10:00:00.000+0000',
             'https://www.setlist.fm/setlist/${id}.html');
     DELETE FROM songs WHERE setId IN (SELECT id FROM sets WHERE setlistId = '${id}');
     DELETE FROM sets WHERE setlistId = '${id}';
@@ -156,27 +155,6 @@ const SPECS: DemoConcertSpec[] = [
     songs: [{ name: 'First' }, { name: 'Second', order: null }, { name: 'Third' }],
   },
   {
-    // An artist without a name: setlist.fm always sends one.
-    number: 5,
-    artist: null,
-    label: 'Unnamed artist',
-    screen: 'artistConcerts',
-    target: 'Unknown Artist',
-    eventDate: '12-05-2023',
-    songs: SONGS,
-  },
-  {
-    // A last-updated stamp that is not a timestamp: setlist.fm always sends ISO 8601.
-    number: 6,
-    artist: 'Stack Overflow',
-    label: 'Stack Overflow',
-    screen: 'artistConcerts',
-    target: 'Stack Overflow',
-    eventDate: '21-06-2023',
-    lastUpdated: 'unknown',
-    songs: SONGS,
-  },
-  {
     // A venue without a setlist.fm link: setlist.fm always sends one.
     number: 7,
     artist: 'Segfault Sisters',
@@ -185,26 +163,6 @@ const SPECS: DemoConcertSpec[] = [
     target: 'Segfault Sisters Hall',
     venueUrl: null,
     eventDate: '07-07-2023',
-    songs: SONGS,
-  },
-  {
-    // A city with a latitude but no longitude: setlist.fm sends both or neither.
-    number: 8,
-    artist: 'Infinite Loop',
-    label: 'Infinite Loop',
-    screen: 'city',
-    target: 'Reykjavík',
-    place: {
-      cityId: 'demo-city-reykjavik',
-      city: 'Reykjavík',
-      state: 'Capital Region',
-      stateCode: '1',
-      countryCode: 'IS',
-      country: 'Iceland',
-      lat: 64.1466,
-      long: null,
-    },
-    eventDate: '18-08-2023',
     songs: SONGS,
   },
   {

@@ -244,8 +244,6 @@ export default {
     subtitleSorted: '{{count}} artist (sorted by concert count)',
     subtitleSorted_other: '{{count}} artists (sorted by concert count)',
     searchPlaceholder: 'Search artists...',
-    filedUnder: 'Filed under {{letter}}',
-    setlistEdited: 'Setlist edited {{date}}',
     playedWithOne: 'Played with {{name}}',
     playedWithTwo: 'Played with {{first}} and {{second}}',
     playedWithMore_one: 'Played with {{first}}, {{second}} and {{count}} more',

@@ -126,7 +126,6 @@ describe('city details', () => {
     const list = within((await findScreen('city-detail-screen')).getByTestId('city-venues-scroll'));
 
     expect(list.getByText('Germany · 2 venues')).toBeOnTheScreen();
-    expect(list.getByText(/°N/)).toBeOnTheScreen();
     expect(screen.getByTestId('city-venues-scroll')).toHaveProp(
       'contentInsetAdjustmentBehavior',
       'automatic',
@@ -141,7 +140,6 @@ describe('city details', () => {
     const list = within(detail.getByTestId('city-venues-scroll'));
 
     expect(detail.getByText('Germany · 2 venues')).toBeOnTheScreen();
-    expect(detail.getByText(/°N/)).toBeOnTheScreen();
     expect(list.queryByText('Germany · 2 venues')).not.toBeOnTheScreen();
   });
 });
@@ -273,7 +271,7 @@ describe('artist', () => {
     });
     expect(artist.queryByTestId('back-button')).not.toBeOnTheScreen();
     expect(within(timeline.getByTestId('artist-title')).getByText('Radiohead')).toBeOnTheScreen();
-    expect(timeline.getByText('Filed under R')).toBeOnTheScreen();
+    expect(timeline.getByText(/^\d+ concerts? · /)).toBeOnTheScreen();
     expect(screen.getByTestId('artist-concerts-scroll')).toHaveProp(
       'contentInsetAdjustmentBehavior',
       'automatic',
@@ -337,8 +335,8 @@ describe('artist', () => {
 
     expect(findNativeHeader('Radiohead')).toBeUndefined();
     expect(artist.getByTestId('back-button')).toBeOnTheScreen();
-    expect(artist.getByText('Filed under R')).toBeOnTheScreen();
-    expect(timeline.queryByText('Filed under R')).not.toBeOnTheScreen();
+    expect(artist.getByText(/^\d+ concerts? · /)).toBeOnTheScreen();
+    expect(timeline.queryByText(/^\d+ concerts? · /)).not.toBeOnTheScreen();
   });
 });
 

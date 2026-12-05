@@ -68,18 +68,15 @@ it('says a place once on the artist and venue concert lists', async () => {
   expect(venueConcerts.queryByText('Berlin, Berlin, Germany')).not.toBeOnTheScreen();
 });
 
-it('shows where an artist is filed and when a setlist was edited', async () => {
-  await openTab('(artists)');
-  const artists = await findScreen('artists-screen');
-  await fireEvent.press(artists.getByTestId('artist-artist-2'));
-
-  const artistConcerts = await findScreen('artist-concerts-screen');
-  expect(artistConcerts.getByText('Filed under S')).toBeOnTheScreen();
-
+// Both lines were dropped: the sort letter and the edit date told little about the concerts.
+it('shows neither the filing letter nor the setlist edit date on an artist', async () => {
   await act(async () =>
     router.navigate({ pathname: '/(artists)/concerts', params: { artist: 'artist-1' } }),
   );
-  expect(await screen.findByText('Setlist edited Mar 2024')).toBeOnTheScreen();
+  const artist = await findScreen('artist-concerts-screen');
+  expect(artist.getByText(/^\d+ concerts? · /)).toBeOnTheScreen();
+  expect(artist.queryByText(/^Filed under/)).not.toBeOnTheScreen();
+  expect(artist.queryByText(/^Setlist edited/)).not.toBeOnTheScreen();
 });
 
 it('shows the venue initials and its setlist.fm page', async () => {
@@ -92,14 +89,16 @@ it('shows the venue initials and its setlist.fm page', async () => {
   expect(venue.getByText('setlist.fm/venue/madison-square-garden.html')).toBeOnTheScreen();
 });
 
-it('shows city coordinates and the country flag', async () => {
+// The city keeps its coordinates in the database, but the screen no longer prints them.
+it('shows no city coordinates, and the country flag', async () => {
   await act(async () =>
     router.navigate({
       pathname: '/(venues)/city-detail',
       params: { city: 'New York', country: 'United States' },
     }),
   );
-  expect(await screen.findByText('40.71°N, 74.01°W')).toBeOnTheScreen();
+  expect(await screen.findByText(/^United States · /)).toBeOnTheScreen();
+  expect(screen.queryByText(/°[NS]/)).not.toBeOnTheScreen();
 
   await act(async () =>
     router.navigate({ pathname: '/(venues)/country-detail', params: { country: 'Germany' } }),

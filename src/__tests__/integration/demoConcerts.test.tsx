@@ -92,7 +92,7 @@ it('adds every demo concert, and adding one again changes nothing', async () => 
   await dbOperations.addDemoConcert(1);
 
   expect((await dbOperations.getAddedDemoConcerts()).sort((a, b) => a - b)).toEqual([
-    1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13,
+    1, 2, 3, 4, 7, 9, 10, 11, 12, 13,
   ]);
   expect(count("SELECT COUNT(*) AS n FROM setlists WHERE id LIKE 'demo-%'")).toBe(
     DEMO_CONCERTS.length,

@@ -25,18 +25,9 @@ interface VenueWithStats {
   stateCode?: string;
   countryCode?: string;
   countryName?: string;
-  coordsLat?: number;
-  coordsLong?: number;
   concertCount: number;
   lastConcertDate?: string;
   artists: string[];
-}
-
-// "52.52°N, 13.40°E"
-function formatCoordinates({ coordsLat = 0, coordsLong = 0 }: VenueWithStats): string {
-  const part = (value: number, positive: string, negative: string) =>
-    `${value.toFixed(2).replace('-', '')}°${value < 0 ? negative : positive}`;
-  return `${part(coordsLat, 'N', 'S')}, ${part(coordsLong, 'E', 'W')}`;
 }
 
 export default function CityDetailScreen() {
@@ -239,17 +230,12 @@ export default function CityDetailScreen() {
     );
   }
 
-  // The country, the venue count and the coordinates: under the iPad's title, or at the top of
-  // the list under the phone's native one.
+  // The country and the venue count: under the iPad's title, or at the top of the list under the
+  // phone's native one.
   const details = (
-    <>
-      <Text style={styles.subtitle}>
-        {`${country} · ${t('common.venue', { count: venues.length })}`}
-      </Text>
-      {venues[0]?.coordsLat != null && venues[0]?.coordsLong != null && (
-        <Text style={styles.subtitle}>{formatCoordinates(venues[0])}</Text>
-      )}
-    </>
+    <Text style={styles.subtitle}>
+      {`${country} · ${t('common.venue', { count: venues.length })}`}
+    </Text>
   );
 
   return (
