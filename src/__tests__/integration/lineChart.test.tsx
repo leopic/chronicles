@@ -32,6 +32,37 @@ it('centres the other year labels under their points', async () => {
   expect(anchorOf("'11")).toBe('middle');
 });
 
+const years = (count: number) =>
+  Array.from({ length: count }, (_, i) => `'${String(9 + i).padStart(2, '0')}`);
+
+async function renderYears(labels: string[]) {
+  await render(
+    <LineChart
+      series={[{ label: 'A', color: '#000', data: labels.map((_, i) => i) }]}
+      xLabels={labels}
+    />,
+  );
+  const frame = screen.container.queryAll((n) => typeof n.props.onLayout === 'function')[0];
+  await fireEvent(frame, 'layout', { nativeEvent: { layout: { width: 300, height: 120 } } });
+}
+
+const shownYears = (labels: string[]) => labels.filter((l) => svgTextOf(l) !== undefined);
+
+it('shows every year label when there are ten or fewer', async () => {
+  const labels = years(9);
+  await renderYears(labels);
+  expect(shownYears(labels)).toEqual(labels);
+});
+
+it('thins the year labels past ten but keeps the first and last', async () => {
+  const labels = years(16); // step 3: every third, plus the ends
+  await renderYears(labels);
+  const shown = shownYears(labels);
+  expect(shown[0]).toBe(labels[0]);
+  expect(shown[shown.length - 1]).toBe(labels[15]);
+  expect(shown).toEqual([labels[0], labels[3], labels[6], labels[9], labels[12], labels[15]]);
+});
+
 describe('end labels and dots', () => {
   const CHART_WIDTH = 300;
 
