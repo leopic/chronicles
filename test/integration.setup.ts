@@ -19,6 +19,20 @@ jest.mock('../node_modules/expo-app-metrics/build/module', () =>
   jest.requireActual('../node_modules/expo-app-metrics/build/module.web'),
 );
 
+// Apple Maps can't run under Jest: plain views stand in, holding the region and the pins. A
+// city's screen has a map card, so every screen test needs it; a test can mock its own.
+jest.mock('react-native-maps', () => {
+  const { createElement } = jest.requireActual('react');
+  const { View } = jest.requireActual('react-native');
+  const MapView = (props: object) => createElement(View, { testID: 'native-map', ...props });
+  const Marker = (props: object) =>
+    createElement(View, { testID: 'native-marker', accessible: true, ...props });
+  return { __esModule: true, default: MapView, Marker };
+});
+
+// The Android map's WebView has no native module under Jest; the iOS map is the one shown.
+jest.mock('react-native-webview', () => ({ WebView: () => null }));
+
 // The dev menu is a native module with no JS fallback.
 jest.mock('expo-dev-client', () => ({ registerDevMenuItems: jest.fn() }));
 

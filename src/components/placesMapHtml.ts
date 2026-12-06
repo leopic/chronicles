@@ -29,9 +29,13 @@ function toScriptString(text: string): string {
     .replace(/\u2029/g, '\\u2029');
 }
 
+const STILL_OPTIONS =
+  'zoomControl:false,dragging:false,touchZoom:false,doubleClickZoom:false,scrollWheelZoom:false,boxZoom:false,keyboard:false';
+
 // The Android map: Leaflet in a WebView, with the same pills as the iOS map. With `fit`, the
 // map shows the whole of `start` (fitRegion) instead of a continent around its centre. A
-// `still` map has no zoom buttons (the city's map card; its touches go to the card).
+// `still` map takes no touches and has no zoom buttons (the city's map card; a tap goes to the
+// card).
 export function buildPlacesMapHtml(
   pins: MapPin[],
   start: Region,
@@ -75,7 +79,7 @@ export function buildPlacesMapHtml(
 <body>
 <div id="map"></div>
 <script>
-var map=L.map('map',{zoomControl:${!still}})${view};
+var map=L.map('map',{${still ? STILL_OPTIONS : 'zoomControl:true'}})${view};
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
   maxZoom:19,
   attribution:'© OpenStreetMap'

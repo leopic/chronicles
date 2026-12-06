@@ -11,6 +11,18 @@ import PlacesMap from '../PlacesMap';
 import { cityRegion, type MapPin } from '../mapPins';
 import { toCityPins } from '../cityPins';
 
+// Only the cities the card can show, with a margin for a pill that hangs in from the edge: a
+// MapKit marker is a view, and a city's screen needs no marker for every city you've been to.
+const NEARBY_SPAN = 12;
+
+function nearby(pins: MapPin[], here: { latitude: number; longitude: number }) {
+  return pins.filter(
+    (pin) =>
+      Math.abs(pin.latitude - here.latitude) <= NEARBY_SPAN / 2 &&
+      Math.abs(pin.longitude - here.longitude) <= NEARBY_SPAN / 2,
+  );
+}
+
 // Tall enough for the city and a ring of neighbours, short enough that the venues start above
 // the fold.
 const MAP_CARD_HEIGHT = 180;
@@ -34,8 +46,11 @@ export default function CityMapCard({ city, country }: Props) {
     (async () => {
       try {
         const cities = await dbOperations.getCityMapPins();
+        // The screen lists every city of that name in the country (the two Portlands); the busiest
+        // one's point stands for them.
         const here = cities.find((c) => c.city === city && c.country === country);
-        if (!cancelled) setMap(here ? { cityId: here.id, pins: toCityPins(cities, t) } : null);
+        if (!cancelled)
+          setMap(here ? { cityId: here.id, pins: nearby(toCityPins(cities, t), here) } : null);
       } catch (error) {
         // The venues below still show; the card is extra.
         console.error('Failed to load the city map:', error);
@@ -67,7 +82,7 @@ export default function CityMapCard({ city, country }: Props) {
   return (
     <Pressable
       testID="city-map-card"
-      style={({ pressed }) => [styles.card, { opacity: pressed ? 0.8 : 1 }]}
+      style={({ pressed }) => [styles.card, { opacity: pressed ? 0.7 : 1 }]}
       onPress={() =>
         router.push({ pathname: '/(venues)/cities-map', params: { city: map.cityId } })
       }
@@ -75,7 +90,13 @@ export default function CityMapCard({ city, country }: Props) {
       accessibilityLabel={t('map.openCity', { city })}
     >
       {/* The map is a picture here: its pins and gestures don't take the touch from the card. */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden>
+      <View
+        testID="city-map-card-picture"
+        style={StyleSheet.absoluteFill}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
         <PlacesMap pins={map.pins} region={cityRegion(pin)} still />
       </View>
     </Pressable>

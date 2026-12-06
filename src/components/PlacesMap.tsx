@@ -77,7 +77,7 @@ export default function PlacesMap({ pins, fitAll = false, region, still = false 
         source={{
           html: buildPlacesMapHtml(
             pins,
-            region ?? (fitAll ? fitRegion(pins) : start),
+            fitAll && !region ? fitRegion(pins) : start,
             colors,
             // A given region is the view to show, so fit it like the artist map's.
             fitAll || !!region,
