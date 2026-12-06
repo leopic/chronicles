@@ -4,7 +4,13 @@ import {
   getArtistImageUri,
 } from '@/services/artistImageService';
 import { dbOperations } from '@/database/operations';
+import { storeArtistPhotoColor } from '@/services/artistColorService';
+import { Image } from 'expo-image';
 
+jest.mock('expo-image', () => ({ Image: { prefetch: jest.fn().mockResolvedValue(true) } }));
+jest.mock('@/services/artistColorService', () => ({
+  storeArtistPhotoColor: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('@/database/operations', () => ({
   dbOperations: {
     getArtistByMbid: jest.fn(),
@@ -59,9 +65,20 @@ it('finds no photo when Deezer gives its empty photo', async () => {
 });
 
 // A failed search tells nothing: saving "no photo" then would hide the artist's photo for good.
-it.each([
+it.each<[string, () => Promise<unknown>]>([
   ['no network', () => Promise.reject(new TypeError('Network request failed'))],
   ['an error status', () => Promise.resolve({ ok: false, status: 429 })],
+  // Deezer's quota answer: 200, with an error object and no artists.
+  [
+    'an error from Deezer',
+    () =>
+      Promise.resolve({
+        ok: true,
+        json: async () => ({
+          error: { type: 'Exception', message: 'Quota limit exceeded', code: 4 },
+        }),
+      }),
+  ],
 ])('saves nothing when the search fails (%s), so it searches again later', async (_, fail) => {
   global.fetch = jest.fn(fail) as unknown as typeof fetch;
   expect(await getArtistImageUri('a')).toBeNull();
@@ -87,4 +104,110 @@ it('saves nothing for the artists whose search fails during a sync, and still co
   );
   expect(dbOperations.updateArtistImageUrl).not.toHaveBeenCalled();
   expect(progress).toHaveBeenLastCalledWith(2, 2);
+});
+
+const artistsNamed = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({ mbid: `m${i}`, name: `Band ${i}` }));
+
+it('downloads each found photo and stores its color during a sync', async () => {
+  await fetchAndStoreArtistImages([{ mbid: 'a', name: 'Lagwagon' }]);
+
+  expect(dbOperations.updateArtistImageUrl).toHaveBeenCalledWith('a', PHOTO);
+  expect(Image.prefetch).toHaveBeenCalledWith(PHOTO, 'disk');
+  expect(storeArtistPhotoColor).toHaveBeenCalledWith('a', PHOTO);
+});
+
+it('still counts an artist whose photo download fails', async () => {
+  (Image.prefetch as jest.Mock).mockRejectedValueOnce(new Error('offline'));
+  const progress = jest.fn();
+  await fetchAndStoreArtistImages([{ mbid: 'a', name: 'Lagwagon' }], progress);
+  expect(progress).toHaveBeenLastCalledWith(1, 1);
+});
+
+describe('pacing', () => {
+  // Fake timers drive Date.now too, so the pacing is exact and the tests don't race the clock.
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const searchTaking = (ms: number) =>
+    jest.fn(async () => {
+      await new Promise((r) => setTimeout(r, ms));
+      return { ok: true, json: async () => ({ data: [] }) };
+    }) as unknown as typeof fetch;
+
+  it('searches at most 8 artists at a time', async () => {
+    let running = 0;
+    let mostRunning = 0;
+    const slow = searchTaking(5000);
+    global.fetch = jest.fn(async (...args: Parameters<typeof fetch>) => {
+      running++;
+      mostRunning = Math.max(mostRunning, running);
+      try {
+        return await slow(...args);
+      } finally {
+        running--;
+      }
+    }) as unknown as typeof fetch;
+
+    const sync = fetchAndStoreArtistImages(artistsNamed(12));
+    await jest.advanceTimersByTimeAsync(20000);
+    await sync;
+
+    expect(global.fetch).toHaveBeenCalledTimes(12);
+    // Searches outlast 8 starts, so the limit, not the gap, is what holds them at 8.
+    expect(mostRunning).toBe(8);
+  });
+
+  it('starts a search at most every 120 ms', async () => {
+    const starts: number[] = [];
+    const quick = searchTaking(10);
+    global.fetch = jest.fn((...args: Parameters<typeof fetch>) => {
+      starts.push(Date.now());
+      return quick(...args);
+    }) as unknown as typeof fetch;
+
+    const sync = fetchAndStoreArtistImages(artistsNamed(5));
+    await jest.advanceTimersByTimeAsync(2000);
+    await sync;
+
+    const gaps = starts.slice(1).map((at, i) => at - starts[i]);
+    expect(gaps).toEqual([120, 120, 120, 120]);
+  });
+
+  it('keeps going past a slow search instead of waiting for it', async () => {
+    let releaseSlow: () => void = () => {};
+    global.fetch = jest.fn((url: string) =>
+      url.includes('Slow')
+        ? new Promise((r) => {
+            releaseSlow = () => r({ ok: true, json: async () => ({ data: [] }) });
+          })
+        : Promise.resolve({ ok: true, json: async () => ({ data: [] }) }),
+    ) as unknown as typeof fetch;
+    const progress = jest.fn();
+
+    const sync = fetchAndStoreArtistImages(
+      [{ mbid: 's', name: 'Slow' }, ...artistsNamed(10)],
+      progress,
+    );
+    // The other 10 finish while the slow one still runs; in batches of 8, 3 would wait for it.
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(progress).toHaveBeenLastCalledWith(10, 11);
+
+    releaseSlow();
+    await jest.advanceTimersByTimeAsync(0);
+    await sync;
+    expect(progress).toHaveBeenLastCalledWith(11, 11);
+  });
+
+  it('gives up on a photo download that hangs, so the sync still ends', async () => {
+    (Image.prefetch as jest.Mock).mockReturnValueOnce(new Promise(() => {}));
+    const progress = jest.fn();
+
+    const sync = fetchAndStoreArtistImages([{ mbid: 'a', name: 'Lagwagon' }], progress);
+    await jest.advanceTimersByTimeAsync(10000);
+    await sync;
+
+    expect(Image.prefetch).toHaveBeenCalledWith(PHOTO, 'disk');
+    expect(progress).toHaveBeenLastCalledWith(1, 1);
+  });
 });
