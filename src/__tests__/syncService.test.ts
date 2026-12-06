@@ -27,6 +27,10 @@ jest.mock('@/services/artistImageService', () => ({
   fetchAndStoreArtistImages: jest.fn().mockResolvedValue(undefined),
 }));
 
+jest.mock('@/services/venuePointService', () => ({
+  locateVenues: jest.fn(),
+}));
+
 jest.mock('@/database/database', () => ({
   databaseManager: { getDatabase: jest.fn() },
 }));
@@ -35,6 +39,7 @@ import { syncConcertData, getStoredUsername, setStoredUsername } from '@/service
 import { SetlistApiService } from '@/services/setlistApi';
 import { DataProcessor } from '@/services/dataProcessor';
 import { dbOperations } from '@/database/operations';
+import { locateVenues } from '@/services/venuePointService';
 
 // syncService creates singletons at module load time via `new SetlistApiService()` and
 // `new DataProcessor()`. The factory returns a plain object literal, so the mock methods live
@@ -127,6 +132,30 @@ describe('syncConcertData', () => {
     await syncConcertData('leopic', onProgress);
 
     expect(onProgress).toHaveBeenCalled();
+  });
+});
+
+describe('venue points', () => {
+  const page = { setlist: [{ id: 'a' }], total: 1, itemsPerPage: 20, page: 1 } as never;
+
+  it('starts the venue search after a sync and does not wait for it', async () => {
+    apiInstance.getUserAttendedConcerts.mockResolvedValue(page);
+    processorInstance.importSetlistsFromResponse.mockResolvedValue(1);
+    // A search that never ends: the sync must still finish.
+    (locateVenues as jest.Mock).mockReturnValue(new Promise(() => {}));
+
+    const result = await syncConcertData('leopic');
+
+    expect(result.success).toBe(true);
+    expect(locateVenues).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not start it when the sync fails', async () => {
+    apiInstance.getUserAttendedConcerts.mockRejectedValue(new Error('User not found'));
+
+    await syncConcertData('leopic');
+
+    expect(locateVenues).not.toHaveBeenCalled();
   });
 });
 

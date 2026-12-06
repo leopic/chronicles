@@ -2,6 +2,7 @@ import { SetlistApiService } from '@/services/setlistApi';
 import { DataProcessor } from '@/services/dataProcessor';
 import { dbOperations } from '@/database/operations';
 import { fetchAndStoreArtistImages } from '@/services/artistImageService';
+import { locateVenues } from '@/services/venuePointService';
 import { generateSyncQuip, generatePhotoQuip } from '@/utils/quipGenerator';
 import type { Setlist } from '@/types/api';
 
@@ -179,6 +180,9 @@ export async function syncConcertData(
     }
 
     await dbOperations.updateLastFetchedAt();
+
+    // Venue points come from slow, paced map searches: they fill in after the sync, unawaited.
+    void locateVenues();
 
     onProgress?.({
       phase: 'done',
