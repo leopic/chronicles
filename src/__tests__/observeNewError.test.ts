@@ -71,7 +71,7 @@ it('starts observe-intake.yml on main with the fingerprint', () => {
   const { status, args, config } = run(FP);
   expect(status).toBe(0);
   expect(args).toContain(
-    'https://api.github.com/repos/leopic/my-setlisfm/actions/workflows/observe-intake.yml/dispatches',
+    'https://api.github.com/repos/leopic/chronicles/actions/workflows/observe-intake.yml/dispatches',
   );
   // The token only on stdin, never in the arguments (visible in ps).
   expect(config).toBe('header = "Authorization: Bearer fake-token"\n');

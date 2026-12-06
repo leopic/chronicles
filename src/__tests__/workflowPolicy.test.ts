@@ -507,7 +507,7 @@ describe('the review round', () => {
         PATH: `${dir}:${process.env.PATH}`,
         RUNNER_TEMP: dir,
         GITHUB_OUTPUT: output,
-        GITHUB_REPOSITORY: 'leopic/my-setlisfm',
+        GITHUB_REPOSITORY: 'leopic/chronicles',
         PR: '310',
         ROUND: String(round),
       },
@@ -537,9 +537,9 @@ describe('the review round', () => {
     expect(body).toContain('### Must fix');
     expect(body).not.toContain('VERDICT');
     expect(calls).toEqual([
-      'api repos/leopic/my-setlisfm/issues/310/comments -F body=@$RUNNER_TEMP/review.md',
-      'api repos/leopic/my-setlisfm/issues/310/labels -f labels[]=review:passed',
-      'api -X DELETE repos/leopic/my-setlisfm/issues/310/labels/review:changes-requested',
+      'api repos/leopic/chronicles/issues/310/comments -F body=@$RUNNER_TEMP/review.md',
+      'api repos/leopic/chronicles/issues/310/labels -f labels[]=review:passed',
+      'api -X DELETE repos/leopic/chronicles/issues/310/labels/review:changes-requested',
     ]);
     expect(out).toBe('');
   });
@@ -553,7 +553,7 @@ describe('the review round', () => {
   it('stops after round 2 and asks the human', () => {
     const { calls, out } = postReview('VERDICT: must-fix\n', 2);
     expect(calls[1]).toBe(
-      'api repos/leopic/my-setlisfm/issues/310/labels -f labels[]=review:changes-requested',
+      'api repos/leopic/chronicles/issues/310/labels -f labels[]=review:changes-requested',
     );
     expect(out).toBe('');
   });
@@ -644,7 +644,7 @@ describe('the review round', () => {
         ...process.env,
         PATH: `${dir}:${process.env.PATH}`,
         RUNNER_TEMP: dir,
-        GITHUB_REPOSITORY: 'leopic/my-setlisfm',
+        GITHUB_REPOSITORY: 'leopic/chronicles',
         GITHUB_REPOSITORY_OWNER: 'leopic',
         ISSUE: '42',
       },
@@ -975,7 +975,7 @@ describe('agent-close-issue.yml', () => {
     writeFileSync(
       join(dir, 'gh'),
       `#!/usr/bin/env bash
-[ "$*" = "api repos/leopic/my-setlisfm/commits/abc123/pulls" ] || exit 1
+[ "$*" = "api repos/leopic/chronicles/commits/abc123/pulls" ] || exit 1
 n=$(wc -l < "${calls}"); echo >> "${calls}"
 i=$(( n < ${answers.length - 1} ? n : ${answers.length - 1} ))
 cat "${dir}/pulls-$i.json"
@@ -989,7 +989,7 @@ cat "${dir}/pulls-$i.json"
         ...process.env,
         PATH: `${dir}:${process.env.PATH}`,
         SHA: 'abc123',
-        GITHUB_REPOSITORY: 'leopic/my-setlisfm',
+        GITHUB_REPOSITORY: 'leopic/chronicles',
         GITHUB_OUTPUT: output,
       },
     });
@@ -1004,7 +1004,7 @@ cat "${dir}/pulls-$i.json"
     number: 278,
     merged_at: '2026-12-02T21:41:00Z',
     user: { login: 'chronicles-roadie[bot]' },
-    head: { ref: 'agent/issue-277', repo: { full_name: 'leopic/my-setlisfm' } },
+    head: { ref: 'agent/issue-277', repo: { full_name: 'leopic/chronicles' } },
   };
 
   it("finds Roadie's merged agent PR for the commit", () => {
@@ -1066,7 +1066,7 @@ cat "${dir}/pulls-$i.json"
         PATH: `${dir}:${process.env.PATH}`,
         HEAD_REF: headRef,
         PR: '273',
-        GITHUB_REPOSITORY: 'leopic/my-setlisfm',
+        GITHUB_REPOSITORY: 'leopic/chronicles',
       },
     });
     const calls = existsSync(log)
@@ -1082,13 +1082,13 @@ cat "${dir}/pulls-$i.json"
   it('closes the open issue of the branch and links the PR', () => {
     const { status, calls } = runStep('agent/issue-272');
     expect(status).toBe(0);
-    expect(calls[0].slice(0, 2)).toEqual(['api', 'repos/leopic/my-setlisfm/issues/272']);
+    expect(calls[0].slice(0, 2)).toEqual(['api', 'repos/leopic/chronicles/issues/272']);
     expect(calls[1]).toEqual([
       'issue',
       'close',
       '272',
       '-R',
-      'leopic/my-setlisfm',
+      'leopic/chronicles',
       '--reason',
       'completed',
       '--comment',
