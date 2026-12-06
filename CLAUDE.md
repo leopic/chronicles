@@ -189,6 +189,22 @@ out of `package.json`. CLI and skills are pinned to the same version; bump them 
 
 ## Shipping
 
+### Releases
+
+Every push to `main` gets a GitHub release (`.github/workflows/release.yml`), versioned by
+`.github/scripts/next-version.mjs` from the commits since the last release:
+
+- **major**: the iOS native fingerprint changed (it needs a new build; older builds get no OTA
+  update of it)
+- **minor**: a `feat` commit
+- **patch**: anything else (`fix`, `docs`, `ci`, `chore`…)
+
+The biggest change wins. The version lives only in tags and releases (`main` takes no bot
+commits), and each release keeps its fingerprint in a hidden `<!-- fingerprint: … -->` line of
+its notes, which the next run compares with. Don't edit that line. `v1.0.0` is the baseline.
+
+### Shipping a change
+
 A merge to `main` doesn't ship. Every EAS run costs money, so ship from the Mac: JS-only
 changes go out as an OTA update to the `preview` channel, for the preview build with the same
 native fingerprint, with the command `.eas/workflows/ship-main.yml` runs (on a clean `main`,
