@@ -9,7 +9,7 @@ import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import type { SortOption } from '@/utils/sort';
 import { scrollListToTop, useListTop } from '@/utils/scrollListToTop';
 import { sortByOption } from '@/utils/sort';
-import { hasLetterIndex, letterOf } from '@/utils/letterIndex';
+import { hasLetterIndex } from '@/utils/letterIndex';
 import { useSyncContext } from '@/contexts/SyncContext';
 import {
   EmptyState,
@@ -23,6 +23,12 @@ import { useTranslation } from 'react-i18next';
 import ArtistDetailPane from '@/components/panes/ArtistDetailPane';
 import ArtistRow from '@/components/artists/ArtistRow';
 import ArtistTile from '@/components/artists/ArtistTile';
+import {
+  buildArtistGrid,
+  GRID_COLUMNS,
+  gridItemName,
+  type ArtistGridItem,
+} from '@/components/artists/artistGrid';
 import ArtistsControls from '@/components/artists/ArtistsControls';
 import ArtistsToolbar from '@/components/artists/ArtistsToolbar';
 import ArtistsHeader from '@/components/artists/ArtistsHeader';
@@ -36,10 +42,6 @@ import { useScreenReady } from '@/utils/useScreenReady';
 
 // The A–Z strip files an artist under its name.
 const artistName = (artist: ArtistWithStats) => artist.name;
-// A grid item files under its header's letter, or its first artist's.
-const gridItemName = (
-  item: { kind: 'header'; letter: string } | { kind: 'row'; artists: ArtistWithStats[] },
-) => (item.kind === 'header' ? item.letter : item.artists[0].name);
 
 export default function ArtistsScreen() {
   const { t } = useTranslation();
@@ -154,7 +156,6 @@ export default function ArtistsScreen() {
     />
   );
 
-  const COLS = 3;
   // `photo` tells the artist screen on its first frame that a hero is coming, so the tile's
   // photo has a place to zoom into before the large photo loads.
   const artistHref = (artist: ArtistWithStats): Href => ({
@@ -162,45 +163,22 @@ export default function ArtistsScreen() {
     params: artist.imageUrl ? { artist: artist.mbid, photo: '1' } : { artist: artist.mbid },
   });
 
-  // The phone grid as flat list items: a letter header (alphabetical sort only) then rows of up
-  // to three tiles. One list, so it still recycles and the large title still collapses on scroll.
-  type GridItem =
-    | { kind: 'header'; letter: string; key: string }
-    | { kind: 'row'; artists: ArtistWithStats[]; key: string };
-  const gridItems = useMemo<GridItem[]>(() => {
-    const items: GridItem[] = [];
-    const pushRows = (arr: ArtistWithStats[], prefix: string) => {
-      for (let i = 0; i < arr.length; i += COLS) {
-        const slice = arr.slice(i, i + COLS);
-        items.push({ kind: 'row', artists: slice, key: `${prefix}-${slice[0].mbid}` });
-      }
-    };
-    if (sortOption === 'alphabetical') {
-      let letter: string | null = null;
-      let bucket: ArtistWithStats[] = [];
-      const flush = () => {
-        if (bucket.length && letter) pushRows(bucket, letter);
-        bucket = [];
-      };
-      for (const artist of filteredArtists) {
-        const l = letterOf(artist.name);
-        if (l !== letter) {
-          flush();
-          letter = l;
-          items.push({ kind: 'header', letter: l, key: `h-${l}` });
-        }
-        bucket.push(artist);
-      }
-      flush();
-    } else {
-      pushRows(filteredArtists, 'g');
-    }
-    return items;
-  }, [filteredArtists, sortOption]);
+  const gridItems = useMemo(
+    () => buildArtistGrid(filteredArtists, sortOption === 'alphabetical'),
+    [filteredArtists, sortOption],
+  );
 
-  const renderGridItem = ({ item }: { item: GridItem }) => {
+  const renderGridItem = ({ item }: { item: ArtistGridItem }) => {
     if (item.kind === 'header') {
-      return <Text style={styles.sectionHeader}>{item.letter}</Text>;
+      return (
+        <Text
+          style={styles.sectionHeader}
+          accessibilityRole="header"
+          testID={`letter-heading-${item.letter}`}
+        >
+          {item.letter}
+        </Text>
+      );
     }
     return (
       <View style={styles.gridRow}>
@@ -213,7 +191,7 @@ export default function ArtistsScreen() {
             href={artistHref(artist)}
           />
         ))}
-        {Array.from({ length: COLS - item.artists.length }).map((_, i) => (
+        {Array.from({ length: GRID_COLUMNS - item.artists.length }).map((_, i) => (
           <View key={`spacer-${i}`} style={{ flex: 1 }} />
         ))}
       </View>

@@ -7,6 +7,15 @@ import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
 import { findScreen, launchApp, openTab } from '../../../test/screen';
 
+// The artist list's rows, with their photo ring, are the iPad's; a phone shows a photo grid.
+let mockIsTablet = false;
+jest.mock('@/utils/tablet', () => ({
+  useTabletLayout: () => ({ isTablet: mockIsTablet, sidebarWidth: 360 }),
+}));
+afterEach(() => {
+  mockIsTablet = false;
+});
+
 const PHOTO = 'https://cdn.example/artist/x/250x250-000000-80-0-0.jpg';
 const WINE = '#942130';
 const TEAL = '#0f4458';
@@ -62,7 +71,8 @@ it("colors a timeline date with the artist's photo color", async () => {
   );
 });
 
-it('rings the photo of an artist with a photo color in the artist list', async () => {
+it('rings the photo of an artist with a photo color in the artist list on an iPad', async () => {
+  mockIsTablet = true;
   await openTab('(artists)');
   const artists = await findScreen('artists-screen');
 
