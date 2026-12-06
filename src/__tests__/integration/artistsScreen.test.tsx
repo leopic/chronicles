@@ -73,7 +73,7 @@ describe('with the fixture', () => {
     const artists = await openArtists();
     // The title is the native large title, which collapses into the bar on scroll.
     expect(findNativeHeader('Artists')?.props).toMatchObject({ largeTitle: true, hidden: false });
-    expect(artists.getByText('5 artists')).toBeOnTheScreen();
+    expect(artists.getByText('5 artists (sorted by most recent)')).toBeOnTheScreen();
     // Without the automatic inset the list starts under the bar and the title never collapses.
     // Without overflow scrolling React Native stops a scroll to the list's top at 0.
     const list = artists.getByTestId('artists-list');
@@ -144,7 +144,7 @@ describe('with the fixture', () => {
   it('counts the artists the search leaves', async () => {
     const artists = await openArtists();
     await typeInHeaderSearch('Search artists...', 'strokes');
-    expect(await artists.findByText('1 artist')).toBeOnTheScreen();
+    expect(await artists.findByText('1 artist (sorted by most recent)')).toBeOnTheScreen();
     await pickSort('Most Concerts');
     expect(await artists.findByText('1 artist (sorted by concert count)')).toBeOnTheScreen();
   });
@@ -165,7 +165,7 @@ describe('with the fixture', () => {
   });
 
   // On an iPhone the order is picked from the Sort By menu in the bar, not from pills.
-  it('checks the order in the Sort By menu and rewords the subtitle for the top sort', async () => {
+  it('checks the order in the Sort By menu and names it in the subtitle', async () => {
     const artists = await openArtists();
     expect(artists.queryByLabelText('Most Recent')).not.toBeOnTheScreen();
     const checked = () =>
@@ -187,11 +187,12 @@ describe('with the fixture', () => {
     await pickSort('Name');
 
     expect(checked()).toEqual(['Name']);
-    expect(artists.getByText('5 artists')).toBeOnTheScreen();
+    expect(artists.getByText('5 artists (sorted by name)')).toBeOnTheScreen();
 
     await pickSort('Most Recent');
 
     expect(checked()).toEqual(['Most Recent']);
+    expect(artists.getByText('5 artists (sorted by most recent)')).toBeOnTheScreen();
   });
 
   it('opens the artist concerts on a phone', async () => {

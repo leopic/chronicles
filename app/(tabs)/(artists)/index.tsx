@@ -33,6 +33,12 @@ import { searchInHeader } from '@/utils/searchInHeader';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
 import { useScreenReady } from '@/utils/useScreenReady';
 
+const SUBTITLE_BY_SORT = {
+  recent: 'artists.subtitleRecent',
+  top: 'artists.subtitleSorted',
+  alphabetical: 'artists.subtitleAlphabetical',
+} as const satisfies Record<SortOption, string>;
+
 // The A–Z strip files an artist under its name.
 const artistName = (artist: ArtistWithStats) => artist.name;
 
@@ -198,11 +204,8 @@ export default function ArtistsScreen() {
     );
   }
 
-  // Counts the artists the list shows, so a search counts its matches.
-  const subtitle =
-    sortOption === 'top'
-      ? t('artists.subtitleSorted', { count: filteredArtists.length })
-      : t('artists.subtitle', { count: filteredArtists.length });
+  // Counts the artists the list shows, so a search counts its matches, and names the order.
+  const subtitle = t(SUBTITLE_BY_SORT[sortOption], { count: filteredArtists.length });
 
   // Search + sort (on an iPhone both are in the native bar)
   const controls = (
