@@ -1,3 +1,4 @@
+import { router } from 'expo-router';
 import { act, screen, within } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
@@ -25,9 +26,11 @@ jest.mock('@/components/CitiesMapView', () => () => null);
 beforeAll(seedDatabase);
 beforeEach(async () => {
   getTestDatabase().exec(`
-    DELETE FROM setlists WHERE id = 'set-new';
+    DELETE FROM setlists WHERE id IN ('set-new', 'set-tokyo');
     DELETE FROM artists WHERE mbid = 'artist-new';
-    DELETE FROM venues WHERE id = 'venue-new';
+    DELETE FROM venues WHERE id IN ('venue-new', 'venue-tokyo');
+    DELETE FROM cities WHERE id = 'city-tokyo';
+    DELETE FROM countries WHERE code = 'JP';
   `);
   await launchApp();
 });
@@ -92,3 +95,62 @@ it.each(cases)('reloads %s when it gets focus again', async (tab, testID, added)
   expect(screen.getByTestId(testID)).toBeVisible();
   expect(await showsNew(testID, added)).toBe(true);
 });
+
+// Only the dashboard syncs on a pull, so the screens a tab opens reload when a sync ends.
+// What a sync writes for them: a show by an artist we know, and a show in a new continent.
+function addSyncedShowsForDetails() {
+  getTestDatabase().exec(`
+    INSERT INTO venues (id, name, cityId) VALUES ('venue-new', 'Tempodrom', 'city-2');
+    INSERT INTO setlists (id, artistMbid, venueId, eventDate) VALUES ('set-new', 'artist-1', 'venue-new', '01-06-2025');
+    INSERT INTO countries (code, name) VALUES ('JP', 'Japan');
+    INSERT INTO cities (id, name, stateCode, countryCode) VALUES ('city-tokyo', 'Tokyo', '13', 'JP');
+    INSERT INTO venues (id, name, cityId) VALUES ('venue-tokyo', 'Budokan', 'city-tokyo');
+    INSERT INTO setlists (id, artistMbid, venueId, eventDate) VALUES ('set-tokyo', 'artist-2', 'venue-tokyo', '02-06-2025');
+  `);
+}
+
+const detailCases = [
+  [
+    "an artist's concerts",
+    { pathname: '/(artists)/concerts', params: { artist: 'artist-1' } },
+    'artist-concerts-screen',
+    'Tempodrom',
+  ],
+  [
+    "a city's venues",
+    { pathname: '/(venues)/city-detail', params: { city: 'Berlin', country: 'Germany' } },
+    'city-detail-screen',
+    'Tempodrom',
+  ],
+  ['the continents', { pathname: '/(venues)/continents', params: {} }, 'continents-screen', 'Asia'],
+] as const;
+
+describe('detail screens', () => {
+  it.each(detailCases)('reloads %s when a sync ends', async (_name, href, testID, added) => {
+    await act(async () => router.navigate(href));
+    const detail = await findScreen(testID);
+    expect(detail.queryByText(added)).not.toBeOnTheScreen();
+
+    addSyncedShowsForDetails();
+    await endSync();
+
+    await act(async () => {});
+    expect(await detail.findByText(added)).toBeOnTheScreen();
+  });
+
+  it.each(detailCases)('has no pull to refresh on %s', async (_name, href, testID) => {
+    await act(async () => router.navigate(href));
+    await findScreen(testID);
+    expect(screen.getByTestId(testID).queryAll((n) => !!n.props.refreshControl)).toHaveLength(0);
+  });
+});
+
+// Stats never had one.
+it.each(cases.filter(([tab]) => tab !== '(stats)').map(([tab, testID]) => [tab, testID] as const))(
+  'has no pull to refresh on %s: the dashboard is the one place that syncs',
+  async (tab, testID) => {
+    await openTab(tab);
+    await findScreen(testID);
+    expect(screen.getByTestId(testID).queryAll((n) => !!n.props.refreshControl)).toHaveLength(0);
+  },
+);

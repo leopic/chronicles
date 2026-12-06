@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert } from 'react-native';
 import type { StyleProp, TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
@@ -25,6 +25,7 @@ import { useTabletLayout } from '@/utils/tablet';
 import { playedWithCircle, type GuestLink } from '@/utils/playedWith';
 import MapButton from '@/components/MapButton';
 import ArtistBar from '@/components/ArtistBar';
+import { useSyncContext } from '@/contexts/SyncContext';
 
 interface ConcertWithDetails extends SetlistWithDetails {
   artistName: string;
@@ -231,7 +232,6 @@ export default function ArtistConcertsListScreen() {
 
   const [concerts, setConcerts] = useState<ConcertWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
   const [artistName, setArtistName] = useState<string>('');
   const [artistImageUrl, setArtistImageUrl] = useState<string | undefined>(undefined);
   const [guestLinks, setGuestLinks] = useState<GuestLink[]>([]);
@@ -254,6 +254,8 @@ export default function ArtistConcertsListScreen() {
   const nativeHeader = !isTablet;
   const scrollTitle = useScrollTitle(artistName, tint?.accent);
 
+  // Load again when a sync ends, also when the sync ran from another tab.
+  const { lastSyncTimestamp } = useSyncContext();
   useEffect(() => {
     if (!artistMbid) return;
     let cancelled = false;
@@ -283,25 +285,7 @@ export default function ArtistConcertsListScreen() {
     return () => {
       cancelled = true;
     };
-  }, [artistMbid, t]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    try {
-      const artistData = await dbOperations.getArtistByMbid(artistMbid);
-      if (artistData?.name) {
-        setArtistName(artistData.name);
-        setArtistImageUrl(artistData.imageUrl ?? undefined);
-      }
-      const rawConcerts = await dbOperations.getSetlistsByArtist(artistMbid);
-      setConcerts(transformConcerts(rawConcerts, t));
-      setGuestLinks(await dbOperations.getGuestLinks());
-    } catch (error) {
-      console.error('Failed to load artist concerts:', error);
-      Alert.alert(t('common.error'), t('artists.failedToLoadConcerts'));
-    }
-    setRefreshing(false);
-  };
+  }, [artistMbid, lastSyncTimestamp, t]);
 
   // A row opens the setlist through a Link (RowLink), which gives the long-press preview.
   const concertHref = (concert: ConcertWithDetails): Href => ({
@@ -428,7 +412,6 @@ export default function ArtistConcertsListScreen() {
         testID="artist-concerts-scroll"
         style={styles.scrollView}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
         onScroll={nativeHeader ? scrollTitle.onScroll : undefined}
         scrollEventThrottle={16}

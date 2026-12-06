@@ -29,7 +29,6 @@ export type SharedListProps = Pick<
   | 'recycleItems'
   | 'ListHeaderComponent'
   | 'ListEmptyComponent'
-  | 'refreshControl'
   | 'showsVerticalScrollIndicator'
 >;
 

@@ -41,7 +41,6 @@ export default function VenuesScreen() {
   useScreenReady(!loading);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOption, setSortOption] = useState<SortOption>('recent');
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedVenue, setSelectedVenue] = useState<VenueWithStats | null>(null);
 
   const venues = sortByOption(rawVenues, sortOption, undefined, (v) => v.concertCount);
@@ -93,22 +92,6 @@ export default function VenuesScreen() {
     } else {
       router.push({ pathname: '/(venues)/concerts', params: { venue: venue.id } });
     }
-  };
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    try {
-      const [venuesWithStats, geoData] = await Promise.all([
-        dbOperations.getVenuesWithStats(),
-        dbOperations.getGeographicBreakdown(),
-      ]);
-      setRawVenues(venuesWithStats);
-      setGeoStats(geoData);
-    } catch (error) {
-      console.error('Failed to load venues:', error);
-      Alert.alert(t('common.error'), t('venues.failedToLoad'));
-    }
-    setRefreshing(false);
   };
 
   if (loading) {
@@ -169,8 +152,6 @@ export default function VenuesScreen() {
       onSearchChange={setSearchQuery}
       sortOption={sortOption}
       onSortChange={setSortOption}
-      refreshing={refreshing}
-      onRefresh={onRefresh}
       selectedVenueId={isTablet ? selectedVenue?.id : undefined}
       onPressVenue={handleViewConcerts}
       underLargeTitle={!isTablet}

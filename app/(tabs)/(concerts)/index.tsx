@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Alert, RefreshControl } from 'react-native';
+import { View, Text, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useIsFocused, type Href } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -154,7 +154,6 @@ export default function ConcertsScreen() {
   const listRef = useRef<LegendListRef>(null);
   const listTop = useListTop(listRef);
   const [searchQuery, setSearchQuery] = useState('');
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedConcertId, setSelectedConcertId] = useState<string | null>(null);
   const [yearFilter, setYearFilter] = useState<string | null>(null);
   const [yearDropdownOpen, setYearDropdownOpen] = useState(false);
@@ -198,17 +197,6 @@ export default function ConcertsScreen() {
   const handleSearchChange = (query: string) => {
     setSearchQuery(query);
     scrollListToTop(listRef.current, listTop.top.current);
-  };
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    try {
-      setRawConcerts(withDetails(await dbOperations.getAllSetlists(), t));
-    } catch (error) {
-      console.error('Failed to load concerts:', error);
-      Alert.alert(t('common.error'), t('concerts.failedToLoad'));
-    }
-    setRefreshing(false);
   };
 
   // A picked year that a sync took away counts as All Years, so the list, the subtitle and the
@@ -375,7 +363,6 @@ export default function ConcertsScreen() {
           subtitle={searchQuery.trim() ? t('common.tryDifferentSearch') : undefined}
         />
       }
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
       showsVerticalScrollIndicator={false}
     />
   );

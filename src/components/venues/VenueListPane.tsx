@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { View, Text, RefreshControl } from 'react-native';
+import { View, Text } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import type { SortOption } from '@/utils/sort';
@@ -31,8 +31,6 @@ type Props = {
   onSearchChange: (query: string) => void;
   sortOption: SortOption;
   onSortChange: (option: SortOption) => void;
-  refreshing: boolean;
-  onRefresh: () => void;
   selectedVenueId: string | undefined;
   onPressVenue: (venue: VenueWithStats) => void;
   // Under the screen's native large title (phone): no title of its own, and the subtitle,
@@ -51,8 +49,6 @@ export default function VenueListPane({
   onSearchChange,
   sortOption,
   onSortChange,
-  refreshing,
-  onRefresh,
   selectedVenueId,
   onPressVenue,
   underLargeTitle = false,
@@ -171,7 +167,6 @@ export default function VenueListPane({
             body={t('common.tryDifferentSearch')}
           />
         }
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         showsVerticalScrollIndicator={false}
       />
       {/* By name, the A–Z strip on the right jumps to a letter */}
