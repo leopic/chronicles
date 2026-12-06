@@ -20,7 +20,8 @@ on:
 permissions:
   contents: read
 
-# Runs are started deliberately and are expensive; never cancel one in flight.
+# A run started by hand is never cancelled in flight. On a PR, a newer push cancels the run
+# for the old commit (native-fingerprint.yml's own concurrency group).
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: false
@@ -150,6 +151,11 @@ jobs:
           name: chronicles-app
           path: ${{ runner.temp }}/chronicles-app.tgz
           retention-days: 1
+          # A re-run uploads it again; a missing file is a broken build, not "no app".
+          overwrite: true
+          if-no-files-found: error
+          # Already gzipped.
+          compression-level: 0
 
   maestro:
     name: Maestro (iOS)

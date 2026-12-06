@@ -45,7 +45,7 @@ process.stdout.write(`### Native fingerprint changed
 
 This PR changes the iOS native fingerprint (\`${base.hash.slice(0, 7)}\` → \`${head.hash.slice(0, 7)}\`), which the headless tests can't see. Per CLAUDE.md, Maestro must pass before merging:
 
-- On CI: it runs on this PR by itself, as the **Native fingerprint / E2E** check
+- On CI: it runs on this PR by itself, as the **E2E / Maestro (iOS)** check
 - Locally: \`yarn test:e2e\`
 
 <details><summary>Changed native sources (${changes.length})</summary>

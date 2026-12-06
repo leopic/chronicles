@@ -1,12 +1,12 @@
 name: Native fingerprint
 
-# Maestro only runs on demand, and CLAUDE.md requires it for native changes.
-# This compares the PR's iOS fingerprint (computed like the E2E workflow's cache
-# key) with its base and comments when they differ, so a native change — a
-# Dependabot Expo bump, say — can't slip through unnoticed. It never fails the
-# PR. No path filter on purpose: native sources come from many places
-# (package.json, lockfile, config, plugins), and a missed one would silently
-# skip the reminder.
+# CLAUDE.md requires Maestro for native changes. This compares the PR's iOS
+# fingerprint (computed like the E2E workflow's cache key) with its base. When
+# they differ, it comments and runs E2E on the PR, so a native change — a
+# Dependabot Expo bump, say — can't slip through unnoticed. Only a failed E2E
+# run turns the PR red; the fingerprint and the comment never do. No path
+# filter on purpose: native sources come from many places (package.json,
+# lockfile, config, plugins), and a missed one would silently skip the run.
 on:
   pull_request:
     branches: [main]

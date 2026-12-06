@@ -137,7 +137,7 @@ build that won't launch or crashes natively, so **any native change must pass Ma
 locally and on CI before merging**: Expo SDK or `expo-*` bumps, React Native, dependencies
 with native code, `app.config.js` and its plugins, including Dependabot PRs for any of
 these. On such a PR the `Native fingerprint` workflow comments and runs E2E by itself, as
-the `Native fingerprint / E2E` check. It isn't a required check: a flaky run doesn't block
+the `E2E / Maestro (iOS)` check. It isn't a required check: a flaky run doesn't block
 merging, so read it before you merge. E2E builds and tests on two runners, because Maestro's
 driver failed far more often on the runner that had just built the app.
 

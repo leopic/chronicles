@@ -43,7 +43,7 @@ it('says nothing when the fingerprint is unchanged', () => {
 
 it('says the E2E check runs on the PR and lists the changed sources', () => {
   const body = comment('abc1234', 'def5678');
-  expect(body).toContain('**Native fingerprint / E2E** check');
+  expect(body).toContain('**E2E / Maestro (iOS)** check');
   expect(body).toContain('`abc1234` → `def5678`');
   expect(body).toContain('`app.config.js`');
   expect(body).not.toContain('gh workflow run');
