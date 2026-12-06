@@ -165,6 +165,36 @@ export function useArtistsStyles() {
       ...Type.footnote,
       color: colors.textOnAccent,
     },
+    // ── Phone grid ───────────────────────────────────────────────────
+    // One row of up to three square tiles; a short last row is padded with empty spacers.
+    gridRow: {
+      flexDirection: 'row',
+      gap: Space.s12,
+      paddingHorizontal: Space.edge,
+      paddingBottom: Space.s16,
+    },
+    tile: {
+      gap: Space.s8,
+    },
+    tilePressed: {
+      opacity: 0.7,
+    },
+    tileName: {
+      ...Type.subheadline,
+      color: colors.textPrimary,
+    },
+    tileCount: {
+      ...Type.caption,
+      color: colors.textMuted,
+    },
+    // A letter heading above the artists filed under it (alphabetical sort only).
+    sectionHeader: {
+      ...Type.title3,
+      color: colors.textPrimary,
+      paddingHorizontal: Space.edge,
+      paddingTop: Space.s12,
+      paddingBottom: Space.s8,
+    },
     // ── Tablet master-detail ─────────────────────────────────────────
     masterDetail: { flex: 1, flexDirection: 'row' },
     sidebar: { borderRightWidth: 1, borderRightColor: colors.border },

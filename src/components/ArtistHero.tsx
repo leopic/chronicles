@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { StyleSheet, View, useColorScheme } from 'react-native';
+import { Link } from 'expo-router';
 import { Image } from 'expo-image';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { getArtistImageUri } from '@/services/artistImageService';
@@ -38,44 +39,57 @@ export function useArtistHeroPhoto(mbid: string | undefined): string | null {
  * thickens towards the bottom, so the text on it stays readable and the photo fades into the
  * screen. Place it first inside the screen's container, so the content draws on top.
  */
-export default function ArtistHero({ photoUrl }: { photoUrl: string }) {
+export default function ArtistHero({
+  photoUrl,
+  bgColor,
+}: {
+  photoUrl?: string | null;
+  bgColor?: string;
+}) {
   const colors = useChronicleColors();
   const veil = heroVeil(useColorScheme() === 'dark' ? 'dark' : 'light');
 
   return (
-    <View
-      style={styles.hero}
-      pointerEvents="none"
-      testID="artist-hero"
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-    >
-      <Image
-        source={{ uri: photoUrl }}
-        testID="artist-hero-photo"
-        style={StyleSheet.absoluteFill}
-        contentFit="cover"
-        contentPosition="top"
-        cachePolicy="disk"
-        transition={300}
-        blurRadius={3}
-      />
-      <Svg style={StyleSheet.absoluteFill}>
-        <Defs>
-          <LinearGradient id="heroVeil" x1="0" y1="0" x2="0" y2="1">
-            {veil.map(({ offset, opacity }) => (
-              <Stop
-                key={offset}
-                offset={offset}
-                stopColor={colors.background}
-                stopOpacity={opacity}
-              />
-            ))}
-          </LinearGradient>
-        </Defs>
-        <Rect width="100%" height="100%" fill="url(#heroVeil)" />
-      </Svg>
-    </View>
+    // Where a grid tile's photo lands when it zooms into this screen (iOS). It mounts from the
+    // first frame, filled with the artist's color, so the zoom has a target before the large
+    // photo loads; the photo then fades in. Opened any other way, it is just the hero.
+    <Link.AppleZoomTarget>
+      <View
+        style={[styles.hero, bgColor ? { backgroundColor: bgColor } : null]}
+        pointerEvents="none"
+        testID="artist-hero"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {photoUrl && (
+          <Image
+            source={{ uri: photoUrl }}
+            testID="artist-hero-photo"
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            contentPosition="top"
+            cachePolicy="disk"
+            transition={300}
+            blurRadius={3}
+          />
+        )}
+        <Svg style={StyleSheet.absoluteFill}>
+          <Defs>
+            <LinearGradient id="heroVeil" x1="0" y1="0" x2="0" y2="1">
+              {veil.map(({ offset, opacity }) => (
+                <Stop
+                  key={offset}
+                  offset={offset}
+                  stopColor={colors.background}
+                  stopOpacity={opacity}
+                />
+              ))}
+            </LinearGradient>
+          </Defs>
+          <Rect width="100%" height="100%" fill="url(#heroVeil)" />
+        </Svg>
+      </View>
+    </Link.AppleZoomTarget>
   );
 }
 

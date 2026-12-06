@@ -241,6 +241,9 @@ export default function ArtistConcertsListScreen() {
   // The artist's photo color replaces the theme accent on this screen.
   const tint = useArtistTint(artistMbid);
   const heroPhoto = useArtistHeroPhoto(artistMbid);
+  // A grid tile with a photo says so in the link, so the hero (the zoom's landing spot) is there
+  // from the first frame; the photo fades in when it loads.
+  const showHero = !!heroPhoto || params.photo === '1';
   const tinted = tint ? { color: tint.accent } : null;
   const { isTablet } = useTabletLayout();
   // Phone: the native bar and back button, like the list it opens from, with the name in the
@@ -375,7 +378,7 @@ export default function ArtistConcertsListScreen() {
       testID="artist-title"
     >
       {/* The photo behind the header already shows who it is, as on the setlist. */}
-      {!heroPhoto && (
+      {!showHero && (
         <ArtistImage mbid={artistMbid} imageUrl={artistImageUrl} size="header" name={artistName} />
       )}
       <View
@@ -405,12 +408,12 @@ export default function ArtistConcertsListScreen() {
     >
       {bar}
       {tint && <ArtistGlow tint={tint} />}
-      {heroPhoto && <ArtistHero photoUrl={heroPhoto} />}
+      {showHero && <ArtistHero photoUrl={heroPhoto} bgColor={tint?.accent} />}
       {/* Inline header */}
       {!nativeHeader && (
         <View style={styles.inlineHeader}>
           <View style={styles.backRow}>
-            <BackButton onPress={() => router.back()} color={tint?.accent} onPhoto={!!heroPhoto} />
+            <BackButton onPress={() => router.back()} color={tint?.accent} onPhoto={showHero} />
             {mapButton}
           </View>
           {headerBody}

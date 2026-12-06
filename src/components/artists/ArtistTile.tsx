@@ -1,0 +1,52 @@
+import { Text, Pressable } from 'react-native';
+import { useTranslation } from 'react-i18next';
+import { Link, type Href } from 'expo-router';
+import ArtistImage from '@/components/ArtistImage';
+import { ZoomSource, ZoomLinkContext } from '@/components/ui';
+import type { ArtistWithStats } from './types';
+import type { ArtistsStyles } from './useArtistsStyles';
+
+type Props = {
+  styles: ArtistsStyles;
+  artist: ArtistWithStats;
+  /** Square photo size in pixels. */
+  size: number;
+  /** The artist screen this tile opens; its photo zooms into that screen's hero (iOS). */
+  href: Href;
+};
+
+/** One square photo in the Artists grid. Tapping it zooms the photo into the artist screen. */
+export default function ArtistTile({ styles, artist, size, href }: Props) {
+  const { t } = useTranslation();
+  return (
+    <ZoomLinkContext value>
+      <Link href={href} asChild>
+        <Pressable
+          style={({ pressed }) => [styles.tile, { width: size }, pressed && styles.tilePressed]}
+          testID={`artist-${artist.mbid}`}
+          accessibilityRole="button"
+          accessibilityLabel={`${artist.name}, ${t('common.show', { count: artist.concertCount })}`}
+          accessibilityHint={t('artists.viewConcertsHint')}
+        >
+          {/* The photo grows into the artist screen's hero. */}
+          <ZoomSource>
+            <ArtistImage
+              mbid={artist.mbid}
+              imageUrl={artist.imageUrl}
+              name={artist.name}
+              tile
+              tileSize={size}
+            />
+          </ZoomSource>
+          {/* Sized like the photo: the link's child can drop the Pressable's width. */}
+          <Text style={[styles.tileName, { width: size }]} numberOfLines={1}>
+            {artist.name}
+          </Text>
+          <Text style={[styles.tileCount, { width: size }]}>
+            {t('common.show', { count: artist.concertCount })}
+          </Text>
+        </Pressable>
+      </Link>
+    </ZoomLinkContext>
+  );
+}

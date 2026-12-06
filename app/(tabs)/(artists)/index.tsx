@@ -1,15 +1,15 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Alert, RefreshControl } from 'react-native';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { View, Text, Alert, RefreshControl, useWindowDimensions } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChronicleColors } from '@/utils/colors';
-import { Stack, useRouter, useIsFocused } from 'expo-router';
+import { Stack, useRouter, useIsFocused, type Href } from 'expo-router';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { dbOperations } from '@/database/operations';
 import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import type { SortOption } from '@/utils/sort';
 import { scrollListToTop, useListTop } from '@/utils/scrollListToTop';
 import { sortByOption } from '@/utils/sort';
-import { hasLetterIndex } from '@/utils/letterIndex';
+import { hasLetterIndex, letterOf } from '@/utils/letterIndex';
 import { useSyncContext } from '@/contexts/SyncContext';
 import {
   EmptyState,
@@ -21,6 +21,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import ArtistDetailPane from '@/components/panes/ArtistDetailPane';
 import ArtistRow from '@/components/artists/ArtistRow';
+import ArtistTile from '@/components/artists/ArtistTile';
 import ArtistsControls from '@/components/artists/ArtistsControls';
 import ArtistsToolbar from '@/components/artists/ArtistsToolbar';
 import ArtistsHeader from '@/components/artists/ArtistsHeader';
@@ -39,6 +40,9 @@ export default function ArtistsScreen() {
   const { t } = useTranslation();
   const { isTablet, sidebarWidth } = useTabletLayout();
   const styles = useArtistsStyles();
+  const { width: windowWidth } = useWindowDimensions();
+  // 3 tiles across: window minus the two edge gutters (16) and the two 12px gaps between tiles.
+  const tileSize = Math.floor((windowWidth - 32 - 24) / 3);
   const colors = useChronicleColors();
   // Phone: the native large title, which collapses as the list scrolls. The iPad keeps its own
   // header above the sidebar list.
@@ -137,6 +141,72 @@ export default function ArtistsScreen() {
       onPress={handleViewConcerts}
     />
   );
+
+  const COLS = 3;
+  // `photo` tells the artist screen on its first frame that a hero is coming, so the tile's
+  // photo has a place to zoom into before the large photo loads.
+  const artistHref = (artist: ArtistWithStats): Href => ({
+    pathname: '/(artists)/concerts',
+    params: artist.imageUrl ? { artist: artist.mbid, photo: '1' } : { artist: artist.mbid },
+  });
+
+  // The phone grid as flat list items: a letter header (alphabetical sort only) then rows of up
+  // to three tiles. One list, so it still recycles and the large title still collapses on scroll.
+  type GridItem =
+    | { kind: 'header'; letter: string; key: string }
+    | { kind: 'row'; artists: ArtistWithStats[]; key: string };
+  const gridItems = useMemo<GridItem[]>(() => {
+    const items: GridItem[] = [];
+    const pushRows = (arr: ArtistWithStats[], prefix: string) => {
+      for (let i = 0; i < arr.length; i += COLS) {
+        const slice = arr.slice(i, i + COLS);
+        items.push({ kind: 'row', artists: slice, key: `${prefix}-${slice[0].mbid}` });
+      }
+    };
+    if (sortOption === 'alphabetical') {
+      let letter: string | null = null;
+      let bucket: ArtistWithStats[] = [];
+      const flush = () => {
+        if (bucket.length && letter) pushRows(bucket, letter);
+        bucket = [];
+      };
+      for (const artist of filteredArtists) {
+        const l = letterOf(artist.name);
+        if (l !== letter) {
+          flush();
+          letter = l;
+          items.push({ kind: 'header', letter: l, key: `h-${l}` });
+        }
+        bucket.push(artist);
+      }
+      flush();
+    } else {
+      pushRows(filteredArtists, 'g');
+    }
+    return items;
+  }, [filteredArtists, sortOption]);
+
+  const renderGridItem = ({ item }: { item: GridItem }) => {
+    if (item.kind === 'header') {
+      return <Text style={styles.sectionHeader}>{item.letter}</Text>;
+    }
+    return (
+      <View style={styles.gridRow}>
+        {item.artists.map((artist) => (
+          <ArtistTile
+            key={artist.mbid}
+            styles={styles}
+            artist={artist}
+            size={tileSize}
+            href={artistHref(artist)}
+          />
+        ))}
+        {Array.from({ length: COLS - item.artists.length }).map((_, i) => (
+          <View key={`spacer-${i}`} style={{ flex: 1 }} />
+        ))}
+      </View>
+    );
+  };
 
   // On an iPhone the search field is in the native bar, from the first render on.
   const nativeSearch = searchInHeader(!isTablet);
@@ -248,6 +318,36 @@ export default function ArtistsScreen() {
     />
   );
 
+  // The phone grid: the same list, rendering letter headers and tile rows.
+  const gridList = (largeTitleHeader?: React.ReactElement) => (
+    <LegendList
+      extraData={colors}
+      ref={listRef}
+      testID="artists-list"
+      style={{ flex: 1 }}
+      contentInsetAdjustmentBehavior={largeTitleHeader ? 'automatic' : undefined}
+      onScroll={largeTitleHeader ? listTop.onScroll : undefined}
+      scrollToOverflowEnabled={!!largeTitleHeader}
+      contentContainerStyle={tabBarRoom(!!largeTitleHeader)}
+      keyboardShouldPersistTaps="handled"
+      data={gridItems}
+      keyExtractor={(item) => item.key}
+      renderItem={renderGridItem}
+      estimatedItemSize={150}
+      recycleItems={false}
+      ListHeaderComponent={largeTitleHeader}
+      ListEmptyComponent={
+        <EmptyState
+          variant="inline"
+          title={t('artists.noMatch')}
+          body={t('common.tryDifferentSearch')}
+        />
+      }
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+      showsVerticalScrollIndicator={false}
+    />
+  );
+
   // By name, the A–Z strip on the right jumps to a letter.
   const letterIndex = showLetterIndex && (
     <ListLetterIndex list={listRef} items={filteredArtists} nameOf={artistName} top={listTop.top} />
@@ -281,13 +381,12 @@ export default function ArtistsScreen() {
       <Stack.Screen options={largeTitle} />
       {nativeSearch && searchBar}
       {toolbar}
-      {list(
+      {gridList(
         <>
           <Text style={[styles.headerSubtitle, styles.largeTitleSubtitle]}>{subtitle}</Text>
           {controls}
         </>,
       )}
-      {letterIndex}
     </SafeAreaView>
   );
 }

@@ -14,6 +14,9 @@ interface ArtistImageProps {
   name?: string;
   /** Pre-loaded URL from a DB query — skips the async lookup entirely. */
   imageUrl?: string | null;
+  /** A grid tile: a rounded square of this pixel size instead of a fixed circle. */
+  tile?: boolean;
+  tileSize?: number;
 }
 
 export default function ArtistImage({
@@ -21,6 +24,8 @@ export default function ArtistImage({
   size: sizeName = 'row',
   name,
   imageUrl: preloaded,
+  tile = false,
+  tileSize = 0,
 }: ArtistImageProps) {
   const colors = useChronicleColors();
   const size = PhotoSize[sizeName];
@@ -36,20 +41,28 @@ export default function ArtistImage({
   const loaded = hasPreloaded || fetchedLoaded;
 
   const styles = StyleSheet.create({
-    container: {
-      width: size,
-      height: size,
-      borderRadius: Radius.full,
-      backgroundColor: colors.surfaceRaised,
-      overflow: 'hidden',
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    image: {
-      width: size,
-      height: size,
-    },
+    container: tile
+      ? {
+          width: tileSize,
+          height: tileSize,
+          borderRadius: Radius.lg,
+          backgroundColor: colors.surfaceRaised,
+          overflow: 'hidden',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }
+      : {
+          width: size,
+          height: size,
+          borderRadius: Radius.full,
+          backgroundColor: colors.surfaceRaised,
+          overflow: 'hidden',
+          alignItems: 'center',
+          justifyContent: 'center',
+        },
+    image: tile ? { width: tileSize, height: tileSize } : { width: size, height: size },
   });
+  const iconSize = tile ? 40 : size * 0.5;
 
   useEffect(() => {
     if (hasPreloaded) return;
@@ -85,7 +98,7 @@ export default function ArtistImage({
           cachePolicy="disk"
         />
       ) : loaded ? (
-        <Ionicons name="person" size={size * 0.5} color={colors.textMuted} />
+        <Ionicons name="person" size={iconSize} color={colors.textMuted} />
       ) : null}
     </View>
   );
