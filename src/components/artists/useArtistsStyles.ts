@@ -4,6 +4,7 @@ import { Type } from '@/utils/typography';
 import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { Space } from '@/utils/spacing';
 import { Corner, Radius } from '@/utils/radius';
+import { GRID_GAP } from './gridGap';
 
 const ACCENT_WIDTH = 2.5;
 const TILE_BADGE_HEIGHT = 24;
@@ -170,7 +171,7 @@ export function useArtistsStyles() {
     // One row of up to three square tiles; a short last row is padded with empty spacers.
     gridRow: {
       flexDirection: 'row',
-      gap: Space.s12,
+      gap: GRID_GAP,
       paddingHorizontal: Space.edge,
       paddingBottom: Space.s16,
     },

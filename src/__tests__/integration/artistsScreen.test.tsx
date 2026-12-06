@@ -1,4 +1,6 @@
+import { Dimensions, StyleSheet } from 'react-native';
 import { fireEvent, screen, within } from 'expo-router/testing-library';
+import { Space } from '@/utils/spacing';
 import { render, renderHook } from '@testing-library/react-native';
 import { useChronicleColors } from '@/utils/colors';
 import ArtistRow from '@/components/artists/ArtistRow';
@@ -98,6 +100,19 @@ describe('with the fixture', () => {
     expect(twice.getByTestId('artist-tile-count')).toHaveTextContent('2');
     const once = within(artists.getByTestId('artist-artist-3'));
     expect(once.queryByTestId('artist-tile-count')).not.toBeOnTheScreen();
+  });
+
+  it('sizes the tiles three across, and makes room for the A–Z strip while it shows', async () => {
+    const artists = await openArtists();
+    const room = Dimensions.get('window').width - 2 * Space.edge - 2 * Space.s12;
+    const photoWidth = () =>
+      StyleSheet.flatten(
+        within(artists.getByTestId('artist-artist-1')).getByTestId('artist-photo').props.style,
+      ).width;
+    expect(photoWidth()).toBe(Math.floor(room / 3));
+    await pickSort('Name');
+    await layOutLists();
+    expect(photoWidth()).toBe(Math.floor((room - 20) / 3));
   });
 
   it('files the tiles under a letter heading when sorted by name', async () => {

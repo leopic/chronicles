@@ -25,6 +25,8 @@ jest.mock('expo-router', () => {
 const PHOTO = 'https://cdn.example/artist/x/250x250-000000-80-0-0.jpg';
 
 beforeAll(async () => {
+  // ZoomSource reads this once, when it loads, and the app's modules load with launchApp: a
+  // static import of a route above would load it too early.
   (globalThis as { RN$Bridgeless?: boolean }).RN$Bridgeless = true;
   await seedDatabase();
   getTestDatabase().exec(`

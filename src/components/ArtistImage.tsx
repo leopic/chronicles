@@ -6,6 +6,7 @@ import { getArtistImageUri } from '@/services/artistImageService';
 import { storeArtistPhotoColor } from '@/services/artistColorService';
 import { useChronicleColors } from '@/utils/colors';
 import { Radius } from '@/utils/radius';
+import { IconSize } from '@/utils/iconSize';
 import { PhotoSize, type PhotoSizeName } from '@/utils/photoSize';
 
 interface ArtistImageProps {
@@ -51,7 +52,8 @@ export default function ArtistImage({
     },
     image: { width: size, height: size },
   });
-  const iconSize = tile ? 40 : size * 0.5;
+  // A tile's placeholder is the large lone icon, a circle's half the photo.
+  const iconSize = tile ? IconSize.feature : size * 0.5;
 
   useEffect(() => {
     if (hasPreloaded) return;

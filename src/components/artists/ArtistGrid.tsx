@@ -5,6 +5,7 @@ import { ListLetterIndex } from '@/components/ui';
 import { LETTER_INDEX_WIDTH } from '@/components/ui/letterIndexRoom';
 import { Space } from '@/utils/spacing';
 import ArtistGridEntry from './ArtistGridEntry';
+import { GRID_GAP } from './gridGap';
 import {
   buildArtistGrid,
   GRID_COLUMNS,
@@ -43,9 +44,6 @@ type Props = {
   listTop: RefObject<number>;
 };
 
-// Between tiles, as in the row style (gridRow's gap).
-const TILE_GAP = Space.s12;
-
 /** The phone's Artists tab: photo tiles three across, and the A–Z strip when sorted by name. */
 export default function ArtistGrid({
   styles,
@@ -59,7 +57,7 @@ export default function ArtistGrid({
   const { width } = useWindowDimensions();
   // The window minus the two edge gutters, the gaps between tiles and, while it shows, the
   // strip's room.
-  const room = width - 2 * Space.edge - (GRID_COLUMNS - 1) * TILE_GAP;
+  const room = width - 2 * Space.edge - (GRID_COLUMNS - 1) * GRID_GAP;
   const photoSize = Math.floor((room - (showLetterIndex ? LETTER_INDEX_WIDTH : 0)) / GRID_COLUMNS);
   const items = useMemo(() => buildArtistGrid(artists, byName), [artists, byName]);
 
