@@ -44,8 +44,9 @@ jobs:
     # Standard arm64 runner: free on public repos. Do not switch to
     # macos-26-xlarge or another larger runner — those are billed even here.
     runs-on: macos-26
-    # Caps the cost of a hung build.
-    timeout-minutes: 40
+    # Caps the cost of a hung build. A full build usually takes ~22 min, but a slow runner
+    # took 41 (2026-12-06).
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
