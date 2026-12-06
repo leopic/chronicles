@@ -76,3 +76,12 @@ it('starts on a continent around the busiest place, or on all of the region with
     '.fitBounds([[51,10],[53,14]]);',
   );
 });
+
+// A city's map card: a picture of the map, its tap goes to the card.
+it('takes no touches and has no zoom buttons when still', () => {
+  const still = buildPlacesMapHtml([hostile], start, pillColors, true, true);
+  expect(still).toContain('zoomControl:false,dragging:false,touchZoom:false,doubleClickZoom:false');
+  const moving = buildPlacesMapHtml([hostile], start, pillColors, true);
+  expect(moving).toContain("L.map('map',{zoomControl:true})");
+  expect(moving).not.toContain('dragging:false');
+});

@@ -29,6 +29,19 @@ export function startRegion(pins: MapPin[]): Region {
   };
 }
 
+// The view around one city: wide enough for its neighbours (Berlin with Potsdam and Leipzig),
+// close enough that their pills don't pile up.
+const CITY_SPAN = 3;
+
+export function cityRegion(pin: MapPin): Region {
+  return {
+    latitude: pin.latitude,
+    longitude: pin.longitude,
+    latitudeDelta: CITY_SPAN,
+    longitudeDelta: CITY_SPAN,
+  };
+}
+
 // The view that shows every pin, with a margin so the edge pills aren't cut off. One pin (or
 // pins close together) still gets a city-wide view, not a street. Used by the artist map, where
 // every place matters as much as the busiest one. It does not wrap the date line: pins in
