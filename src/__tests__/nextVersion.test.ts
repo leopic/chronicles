@@ -65,15 +65,36 @@ describe('release.yml', () => {
   type Job = {
     permissions?: Record<string, string>;
     environment?: string;
+    if?: string;
+    needs?: string;
     steps: { uses?: string; run?: string; with?: object }[];
   };
   const workflow = parse(
     readFileSync(join(__dirname, '../../.github/workflows/release.yml'), 'utf8'),
   ) as { permissions: unknown; on: object; jobs: Record<string, Job> };
 
-  it('runs on pushes to main only, with no default permissions', () => {
-    expect(workflow.on).toEqual({ push: { branches: ['main'] } });
+  it('runs after CI on main, with no default permissions', () => {
+    expect(workflow.on).toEqual({
+      workflow_run: { workflows: ['CI'], types: ['completed'], branches: ['main'] },
+    });
     expect(workflow.permissions).toEqual({});
+  });
+
+  // A fork's PR from a branch named main also matches `branches: [main]`.
+  it('releases only after a green CI run of a push to this repo, at the commit CI tested', () => {
+    const gate = workflow.jobs.fingerprint.if ?? '';
+    expect(gate).toContain("github.event.workflow_run.conclusion == 'success'");
+    expect(gate).toContain("github.event.workflow_run.event == 'push'");
+    expect(gate).toContain(
+      'github.event.workflow_run.head_repository.full_name == github.repository',
+    );
+    expect(workflow.jobs.release.needs).toBe('fingerprint');
+    const checkouts = Object.values(workflow.jobs).flatMap((job) =>
+      job.steps.filter((s) => s.uses?.startsWith('actions/checkout@')),
+    );
+    for (const step of checkouts)
+      expect(step.with).toMatchObject({ ref: '${{ github.event.workflow_run.head_sha }}' });
+    expect(JSON.stringify(workflow)).not.toContain('GITHUB_SHA');
   });
 
   it('gives no job a write token of its own', () => {

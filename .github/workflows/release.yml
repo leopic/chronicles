@@ -1,12 +1,18 @@
 name: Release
 
-# A GitHub release for every push to main, versioned by Leo's rules (next-version.mjs):
+# A GitHub release for every push to main whose CI passed, versioned by Leo's rules (next-version.mjs):
 # a changed iOS native fingerprint is a major, a feat a minor, anything else a patch. Each
 # release stores its fingerprint in a hidden line of its notes; the next run compares with it.
 # The version lives only in tags and releases: main takes changes only through approved PRs,
 # so nothing here commits a version bump.
+#
+# It starts when CI ends on main, not on the push, so a release always comes after green
+# checks. A red CI makes no release; the next green one releases every commit since the last
+# release, the red one's too.
 on:
-  push:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
     branches: [main]
 
 # Job 1 installs and runs project tooling with a read-only token. Job 2 runs no install, only
@@ -24,6 +30,12 @@ concurrency:
 jobs:
   fingerprint:
     name: Native fingerprint
+    # `branches: [main]` above matches a branch's name, and a fork's PR can come from a branch
+    # named main: only a green CI run of a push to this repo releases.
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -32,8 +44,10 @@ jobs:
       hash: ${{ steps.fingerprint.outputs.hash }}
 
     steps:
+      # The commit CI tested, not main's newest one.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -76,6 +90,7 @@ jobs:
       # Full history and tags, to list the commits since the last release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -86,12 +101,15 @@ jobs:
           GH_TOKEN: ${{ steps.encore.outputs.token }}
           REPO: ${{ github.repository }}
           FINGERPRINT: ${{ needs.fingerprint.outputs.hash }}
+          # The commit CI tested. A slower CI run of an older commit can end after a newer one
+          # released; then nothing is new and it stops.
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           last=$(gh release view --repo "$REPO" --json tagName -q .tagName)
           # tr: notes edited in the web UI can end their lines in CRLF.
           last_fingerprint=$(gh release view "$last" --repo "$REPO" --json body -q .body \
             | tr -d '\r' | sed -n 's/^<!-- fingerprint: \([0-9a-f]\{40\}\) -->$/\1/p')
-          git log "$last..$GITHUB_SHA" --format=%s > subjects.txt
+          git log "$last..$HEAD_SHA" --format=%s > subjects.txt
           if [ ! -s subjects.txt ]; then
             echo "Nothing new since $last." >> "$GITHUB_STEP_SUMMARY"
             exit 0
@@ -107,6 +125,6 @@ jobs:
             echo
             echo "<!-- fingerprint: $FINGERPRINT -->"
           } > notes.md
-          gh release create "$version" --repo "$REPO" --target "$GITHUB_SHA" --title "$version" \
+          gh release create "$version" --repo "$REPO" --target "$HEAD_SHA" --title "$version" \
             --notes-file notes.md
           echo "Released $version (after $last)." >> "$GITHUB_STEP_SUMMARY"
