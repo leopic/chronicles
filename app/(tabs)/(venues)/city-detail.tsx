@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Alert, RefreshControl } from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -14,6 +14,7 @@ import { Space } from '@/utils/spacing';
 import { formatPlace } from '@/utils/place';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { useTabletLayout } from '@/utils/tablet';
+import { useSyncContext } from '@/contexts/SyncContext';
 
 interface VenueWithStats {
   id: string;
@@ -124,8 +125,9 @@ export default function CityDetailScreen() {
 
   const [venues, setVenues] = useState<VenueWithStats[]>([]);
   const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
 
+  // Load again when a sync ends, also when the sync ran from another tab.
+  const { lastSyncTimestamp } = useSyncContext();
   useEffect(() => {
     if (!city || !country) return;
     let cancelled = false;
@@ -150,22 +152,7 @@ export default function CityDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [city, country, t]);
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    try {
-      const allVenues = await dbOperations.getVenuesWithStats();
-      const cityVenues = allVenues.filter(
-        (venue) => venue.cityName === city && venue.countryName === country,
-      );
-      setVenues(cityVenues);
-    } catch (error) {
-      console.error('Failed to load venues for city:', error);
-      Alert.alert(t('common.error'), t('geo.failedToLoadVenues'));
-    }
-    setRefreshing(false);
-  };
+  }, [city, country, lastSyncTimestamp, t]);
 
   const handleVenuePress = (venue: VenueWithStats) => {
     router.push({
@@ -257,7 +244,6 @@ export default function CityDetailScreen() {
         testID="city-venues-scroll"
         style={styles.venuesList}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
         scrollToOverflowEnabled={nativeHeader}
       >

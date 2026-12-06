@@ -1,13 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  Pressable,
-  Alert,
-  RefreshControl,
-  type ScrollViewInstance,
-} from 'react-native';
+import { View, Text, StyleSheet, Pressable, Alert, type ScrollViewInstance } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -28,6 +20,7 @@ import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { scrollViewToTop, useScrollViewTop } from '@/utils/scrollListToTop';
 import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
 import { useTabletLayout } from '@/utils/tablet';
+import { useSyncContext } from '@/contexts/SyncContext';
 
 interface ContinentWithStats {
   name: string;
@@ -127,10 +120,11 @@ export default function ContinentsScreen() {
   const [sortOption, setSortOption] = useState<SortOption>('recent');
   // The order (pills, or the Sort By menu) sits above the list, so a new one starts at the top.
   const listRef = useRef<ScrollViewInstance>(null);
-  const [refreshing, setRefreshing] = useState(false);
 
   const continents = sortByOption(rawContinents, sortOption, undefined, (c) => c.venueCount);
 
+  // Load again when a sync ends, also when the sync ran from another tab.
+  const { lastSyncTimestamp } = useSyncContext();
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -151,7 +145,7 @@ export default function ContinentsScreen() {
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [lastSyncTimestamp, t]);
 
   const handleSortChange = (newSortOption: SortOption) => {
     // The pills tick here; iOS ticks on a pick from the Sort By menu by itself.
@@ -169,8 +163,8 @@ export default function ContinentsScreen() {
     });
   };
 
-  const onRefresh = async () => {
-    setRefreshing(true);
+  // The empty state's Refresh button.
+  const reloadContinents = async () => {
     try {
       const continentsWithStats = await dbOperations.getContinentsWithStats();
       setRawContinents(continentsWithStats);
@@ -178,7 +172,6 @@ export default function ContinentsScreen() {
       console.error('Failed to load continents:', error);
       Alert.alert(t('common.error'), t('geo.failedToLoadContinents'));
     }
-    setRefreshing(false);
   };
 
   const sortOptions: { value: SortOption; label: string }[] = [
@@ -280,7 +273,6 @@ export default function ContinentsScreen() {
       <TabScrollView
         ref={listRef}
         showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         // Under the native large title: see useLargeTitleOptions and useScrollViewTop.
         contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
         scrollToOverflowEnabled={nativeHeader}
@@ -298,7 +290,7 @@ export default function ContinentsScreen() {
             <Text style={styles.emptyStateText}>{t('geo.noContinentsFound')}</Text>
             <Pressable
               style={({ pressed }) => [styles.refreshButton, { opacity: pressed ? 0.7 : 1 }]}
-              onPress={onRefresh}
+              onPress={reloadContinents}
               accessibilityRole="button"
             >
               <Text style={styles.refreshButtonText}>{t('common.refresh')}</Text>

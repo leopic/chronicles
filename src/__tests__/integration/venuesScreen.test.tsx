@@ -138,43 +138,6 @@ it('filters rows by the search text and says so when nothing matches', async () 
   expect(await venues.findByText('No venues match your search')).toBeOnTheScreen();
 });
 
-it('reloads the list when the list is pulled to refresh', async () => {
-  await openTab('(venues)');
-  const venues = await findScreen('venues-screen');
-  expect(venues.queryByText('Refresh Hall')).not.toBeOnTheScreen();
-
-  // Other tabs stay mounted with their own RefreshControl, so take the scroll view that holds venue rows.
-  // The scroll view holds its RefreshControl element as a prop.
-  const onRefresh = () => {
-    const scrollView = screen.container.queryAll(
-      (n) =>
-        !!n.props.refreshControl &&
-        n.queryAll((child) => child.props.testID === 'venue-venue-1').length > 0,
-    )[0];
-    if (!scrollView) throw new Error('No RefreshControl on the venue list');
-    return scrollView.props.refreshControl.props.onRefresh as () => Promise<void>;
-  };
-
-  const db = getTestDatabase();
-  db.exec(`
-    INSERT INTO venues (id, name, cityId, url) VALUES ('venue-refresh', 'Refresh Hall', 'city-2', 'https://www.setlist.fm/venue/refresh-hall.html');
-    INSERT INTO setlists (id, artistMbid, venueId, eventDate, url) VALUES ('set-refresh', 'artist-1', 'venue-refresh', '01-01-2025', 'https://www.setlist.fm/setlist/set-refresh.html');
-  `);
-  try {
-    await act(async () => {
-      await onRefresh()();
-    });
-    await layOutLists();
-    expect(await venues.findByText('Refresh Hall')).toBeOnTheScreen();
-    expect(venues.getByText('5 venues (sorted by most recent)')).toBeOnTheScreen();
-  } finally {
-    db.exec(`
-      DELETE FROM setlists WHERE id = 'set-refresh';
-      DELETE FROM venues WHERE id = 'venue-refresh';
-    `);
-  }
-});
-
 describe('the large title', () => {
   it('is the native large title on a phone, with the list under it', async () => {
     await openTab('(venues)');

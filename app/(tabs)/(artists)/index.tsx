@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Alert, RefreshControl } from 'react-native';
+import { View, Text, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChronicleColors } from '@/utils/colors';
 import { Stack, useRouter, useIsFocused } from 'expo-router';
@@ -63,7 +63,6 @@ export default function ArtistsScreen() {
   // (see HeaderSearchBar).
   const listRef = useRef<LegendListRef>(null);
   const listTop = useListTop(listRef);
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedArtistMbid, setSelectedArtistMbid] = useState<string | null>(null);
 
   const artists = sortByOption(rawArtists, sortOption, undefined, (a) => a.concertCount);
@@ -125,18 +124,6 @@ export default function ArtistsScreen() {
   const handleSearchChange = (query: string) => {
     setSearchQuery(query);
     scrollListToTop(listRef.current, listTop.top.current);
-  };
-
-  const onRefresh = async () => {
-    setRefreshing(true);
-    try {
-      const artistsWithStats = await dbOperations.getArtistsWithStats();
-      setRawArtists(artistsWithStats);
-    } catch (error) {
-      console.error('Failed to load artists:', error);
-      Alert.alert(t('common.error'), t('artists.failedToLoad'));
-    }
-    setRefreshing(false);
   };
 
   const renderArtist = ({ item: artist, index }: { item: ArtistWithStats; index: number }) => (
@@ -244,7 +231,6 @@ export default function ArtistsScreen() {
         body={t('common.tryDifferentSearch')}
       />
     ),
-    refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />,
     showsVerticalScrollIndicator: false,
   });
 
