@@ -45,6 +45,18 @@ export interface CountryMapPin {
 }
 
 // Row types for SQL query results
+// A venue not yet searched on Apple Maps, with its city's point to search near.
+export interface VenueToLocate {
+  id: string;
+  name: string;
+  cityName: string;
+  cityLat: number;
+  cityLong: number;
+}
+
+export type VenuePoint =
+  { status: 'found'; lat: number; long: number; matchedName: string } | { status: 'none' };
+
 interface SetlistJoinRow {
   id: string;
   versionId?: string;
@@ -333,6 +345,53 @@ export class DatabaseOperations {
       'INSERT OR REPLACE INTO venues (id, name, cityId, url) VALUES (?, ?, ?, ?)',
       [venue.id, venue.name || null, venue.cityId || null, venue.url || null],
     );
+  }
+
+  // Venues never searched on Apple Maps whose city has a point to search near.
+  async getVenuesToLocate(): Promise<VenueToLocate[]> {
+    return this.db.getAllAsync<VenueToLocate>(
+      `SELECT v.id, v.name, c.name AS cityName, c.coordsLat AS cityLat, c.coordsLong AS cityLong
+       FROM venues v
+       JOIN cities c ON c.id = v.cityId
+       LEFT JOIN venue_points p ON p.venueId = v.id
+       WHERE p.venueId IS NULL
+         AND v.name IS NOT NULL AND v.name != ''
+         AND c.coordsLat IS NOT NULL AND c.coordsLong IS NOT NULL
+       -- Random order: a few venues whose search always fails can't block the rest every sync.
+       ORDER BY RANDOM()`,
+    );
+  }
+
+  async storeVenuePoint(venueId: string, point: VenuePoint): Promise<void> {
+    const found = point.status === 'found' ? point : null;
+    await this.db.runAsync(
+      // Only for a venue still there: "Clear all data" during a search run removes it.
+      `INSERT OR REPLACE INTO venue_points (venueId, status, lat, long, matchedName, checkedAt)
+       SELECT ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM venues WHERE id = ?)`,
+      [
+        venueId,
+        point.status,
+        found?.lat ?? null,
+        found?.long ?? null,
+        found?.matchedName ?? null,
+        new Date().toISOString(),
+        venueId,
+      ],
+    );
+  }
+
+  async getVenuePoint(venueId: string): Promise<VenuePoint | null> {
+    const row = await this.db.getFirstAsync<{
+      status: 'found' | 'none';
+      lat: number | null;
+      long: number | null;
+      matchedName: string | null;
+    }>(`SELECT status, lat, long, matchedName FROM venue_points WHERE venueId = ?`, [venueId]);
+    if (!row) return null;
+    if (row.status === 'found' && row.lat !== null && row.long !== null) {
+      return { status: 'found', lat: row.lat, long: row.long, matchedName: row.matchedName ?? '' };
+    }
+    return { status: 'none' };
   }
 
   // Tour operations
@@ -2371,6 +2430,7 @@ export class DatabaseOperations {
         DELETE FROM songs;
         DELETE FROM sets;
         DELETE FROM setlists;
+        DELETE FROM venue_points;
         DELETE FROM venues;
         DELETE FROM artists;
       `);

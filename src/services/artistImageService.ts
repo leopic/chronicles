@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { dbOperations } from '@/database/operations';
 import { storeArtistPhotoColor } from '@/services/artistColorService';
+import { forEachPaced } from '@/utils/forEachPaced';
 
 const FETCH_TIMEOUT_MS = 5000;
 // Deezer allows 50 searches per 5 seconds. At most 8 artists at a time, and a search starts at
@@ -88,8 +89,6 @@ export function forgetArtistImageUri(mbid: string): Promise<void> {
   return dbOperations.clearArtistImageUrl(mbid);
 }
 
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-
 // `work`, or `fallback` once `ms` pass; the timer is cleared as soon as either wins.
 function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -97,38 +96,6 @@ function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
     timer = setTimeout(() => r(fallback), ms);
   });
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
-}
-
-/**
- * Runs `work` on each item, at most `limit` at a time, starting one at most every `gapMs`. A slot
- * takes the next item as soon as it is free, so one slow item doesn't hold the others back.
- */
-async function forEachPaced<T>(
-  items: readonly T[],
-  limit: number,
-  gapMs: number,
-  work: (item: T) => Promise<void>,
-): Promise<void> {
-  let next = 0;
-  let lastStart = -Infinity;
-  // Starts queue up here, one after another, so two slots never start in the same gap.
-  let starts = Promise.resolve();
-  const waitForTurn = () => {
-    starts = starts.then(async () => {
-      const wait = lastStart + gapMs - Date.now();
-      if (wait > 0) await sleep(wait);
-      lastStart = Date.now();
-    });
-    return starts;
-  };
-  const slot = async () => {
-    while (next < items.length) {
-      const item = items[next++];
-      await waitForTurn();
-      await work(item).catch(() => {});
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, slot));
 }
 
 /**

@@ -40,9 +40,9 @@ yarn-error.*
 # typescript
 *.tsbuildinfo
 
-# Native build output
-ios/
-android/
+# Native build output (root only: modules/*/ios holds our own native code)
+/ios/
+/android/
 
 # Skills / agents (installed locally)
 .agents/

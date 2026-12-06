@@ -89,6 +89,18 @@ export const CREATE_TABLES_SQL = `
     UNIQUE(setId, name, songOrder)
   );
 
+  -- Where Apple Maps puts a venue: one row per venue searched. 'none' means no good match, so
+  -- the venue keeps its city's point and isn't searched again. Its own table, because a sync
+  -- rewrites venue rows (INSERT OR REPLACE) and would wipe extra columns there.
+  CREATE TABLE IF NOT EXISTS venue_points (
+    venueId TEXT PRIMARY KEY,
+    status TEXT NOT NULL CHECK (status IN ('found', 'none')),
+    lat REAL,
+    long REAL,
+    matchedName TEXT,
+    checkedAt TEXT NOT NULL
+  );
+
   -- App metadata (key-value store for settings and sync state)
   CREATE TABLE IF NOT EXISTS metadata (
     key TEXT PRIMARY KEY,
