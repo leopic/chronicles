@@ -84,6 +84,8 @@ describe('with the fixture', () => {
     const tile = artists.getByTestId('artist-artist-1');
     expect(tile).toHaveAccessibleName('Radiohead, 2 shows');
     expect(tile.props.accessibilityHint).toBe('View concerts for this artist');
+    // A button, like the rows, not the link role the Link gives it.
+    expect(tile).toHaveProp('role', 'button');
     // A long name gets a second line.
     expect(within(tile).getByText('Radiohead').props.numberOfLines).toBe(2);
     // The rows' details stay on the iPad.

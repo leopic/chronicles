@@ -71,3 +71,11 @@ it('holds the place of the photo from the first frame when a grid tile with a ph
   expect(screen.queryByTestId('artist-hero-photo', { includeHiddenElements: true })).toBeNull();
   expect(screen.queryByLabelText('Radiohead')).not.toBeOnTheScreen();
 });
+
+it('brings the small photo back when the large one for a grid tile does not come', async () => {
+  jest.spyOn(artistImageService, 'getArtistImageUri').mockResolvedValue(null);
+  const screen = await openArtist('artist-1');
+
+  expect(await screen.findByLabelText('Radiohead')).toBeOnTheScreen();
+  expect(screen.queryByTestId('artist-hero', { includeHiddenElements: true })).toBeNull();
+});

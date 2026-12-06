@@ -1,3 +1,4 @@
+import type { Href } from 'expo-router';
 import { letterOf } from '@/utils/letterIndex';
 import type { ArtistWithStats } from './types';
 
@@ -45,3 +46,12 @@ export function buildArtistGrid(artists: ArtistWithStats[], byName: boolean): Ar
 /** What the A–Z strip files a grid item under: a heading its letter, a row its first artist. */
 export const gridItemName = (item: ArtistGridItem) =>
   item.kind === 'header' ? item.letter : item.artists[0].name;
+
+/**
+ * The artist screen a tile opens. `photo` tells that screen on its first frame that a hero is
+ * coming, so the tile's photo has a place to zoom into before the large photo loads.
+ */
+export const artistScreenHref = (artist: ArtistWithStats): Href => ({
+  pathname: '/(artists)/concerts',
+  params: artist.imageUrl ? { artist: artist.mbid, photo: '1' } : { artist: artist.mbid },
+});

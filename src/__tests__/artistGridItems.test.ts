@@ -1,4 +1,8 @@
-import { buildArtistGrid, gridItemName } from '@/components/artists/artistGrid';
+import {
+  artistScreenHref,
+  buildArtistGrid,
+  gridItemName,
+} from '@/components/artists/artistGridItems';
 import type { ArtistWithStats } from '@/components/artists/types';
 import { buildLetterIndex } from '@/utils/letterIndex';
 
@@ -61,4 +65,16 @@ it('keeps every key unique, also when a letter comes back later in the order', (
 it('makes no rows for no artists', () => {
   expect(buildArtistGrid([], true)).toEqual([]);
   expect(buildArtistGrid([], false)).toEqual([]);
+});
+
+// The artist screen holds the hero's place from its first frame only when told a photo comes.
+it('tells the artist screen when the tile has a photo', () => {
+  expect(artistScreenHref({ ...artist('AFI'), imageUrl: 'https://cdn.example/afi.jpg' })).toEqual({
+    pathname: '/(artists)/concerts',
+    params: { artist: 'afi', photo: '1' },
+  });
+  expect(artistScreenHref(artist('AFI'))).toEqual({
+    pathname: '/(artists)/concerts',
+    params: { artist: 'afi' },
+  });
 });

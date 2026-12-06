@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
-import { View, Text, Alert, RefreshControl, useWindowDimensions } from 'react-native';
+import React, { useState, useEffect, useRef } from 'react';
+import { View, Text, Alert, RefreshControl } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useChronicleColors } from '@/utils/colors';
-import { Stack, useRouter, useIsFocused, type Href } from 'expo-router';
+import { Stack, useRouter, useIsFocused } from 'expo-router';
 import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { dbOperations } from '@/database/operations';
 import ListSkeleton from '@/components/skeletons/ListSkeleton';
@@ -18,17 +18,10 @@ import {
   letterIndexRoom,
   tabBarRoom,
 } from '@/components/ui';
-import { LETTER_INDEX_WIDTH } from '@/components/ui/letterIndexRoom';
 import { useTranslation } from 'react-i18next';
 import ArtistDetailPane from '@/components/panes/ArtistDetailPane';
 import ArtistRow from '@/components/artists/ArtistRow';
-import ArtistTile from '@/components/artists/ArtistTile';
-import {
-  buildArtistGrid,
-  GRID_COLUMNS,
-  gridItemName,
-  type ArtistGridItem,
-} from '@/components/artists/artistGrid';
+import ArtistGrid, { type SharedListProps } from '@/components/artists/ArtistGrid';
 import ArtistsControls from '@/components/artists/ArtistsControls';
 import ArtistsToolbar from '@/components/artists/ArtistsToolbar';
 import ArtistsHeader from '@/components/artists/ArtistsHeader';
@@ -47,7 +40,6 @@ export default function ArtistsScreen() {
   const { t } = useTranslation();
   const { isTablet, sidebarWidth } = useTabletLayout();
   const styles = useArtistsStyles();
-  const { width: windowWidth } = useWindowDimensions();
   const colors = useChronicleColors();
   // Phone: the native large title, which collapses as the list scrolls. The iPad keeps its own
   // header above the sidebar list.
@@ -82,11 +74,6 @@ export default function ArtistsScreen() {
   // By name, the A–Z strip on the right jumps to a letter.
   const showLetterIndex =
     sortOption === 'alphabetical' && hasLetterIndex(filteredArtists, artistName);
-  // 3 tiles across: window minus the two edge gutters (16) and the two 12px gaps between tiles,
-  // and the strip's room while it shows.
-  const tileSize = Math.floor(
-    (windowWidth - 32 - 24 - (showLetterIndex ? LETTER_INDEX_WIDTH : 0)) / 3,
-  );
 
   // Load on focus, and again when a sync ends while the screen is open. Not
   // useFocusEffect(useCallback(…)): React Compiler keeps only the useCallback deps the
@@ -155,48 +142,6 @@ export default function ArtistsScreen() {
       onPress={handleViewConcerts}
     />
   );
-
-  // `photo` tells the artist screen on its first frame that a hero is coming, so the tile's
-  // photo has a place to zoom into before the large photo loads.
-  const artistHref = (artist: ArtistWithStats): Href => ({
-    pathname: '/(artists)/concerts',
-    params: artist.imageUrl ? { artist: artist.mbid, photo: '1' } : { artist: artist.mbid },
-  });
-
-  const gridItems = useMemo(
-    () => buildArtistGrid(filteredArtists, sortOption === 'alphabetical'),
-    [filteredArtists, sortOption],
-  );
-
-  const renderGridItem = ({ item }: { item: ArtistGridItem }) => {
-    if (item.kind === 'header') {
-      return (
-        <Text
-          style={styles.sectionHeader}
-          accessibilityRole="header"
-          testID={`letter-heading-${item.letter}`}
-        >
-          {item.letter}
-        </Text>
-      );
-    }
-    return (
-      <View style={styles.gridRow}>
-        {item.artists.map((artist) => (
-          <ArtistTile
-            key={artist.mbid}
-            styles={styles}
-            artist={artist}
-            size={tileSize}
-            href={artistHref(artist)}
-          />
-        ))}
-        {Array.from({ length: GRID_COLUMNS - item.artists.length }).map((_, i) => (
-          <View key={`spacer-${i}`} style={{ flex: 1 }} />
-        ))}
-      </View>
-    );
-  };
 
   // On an iPhone the search field is in the native bar, from the first render on.
   const nativeSearch = searchInHeader(!isTablet);
@@ -272,67 +217,42 @@ export default function ArtistsScreen() {
     />
   );
 
-  // On a phone the subtitle and controls scroll with the list, under the large title.
-  const list = (largeTitleHeader?: React.ReactElement) => (
+  // What the iPad's rows and the phone's grid share. On a phone the subtitle and controls
+  // scroll with the list, under the large title.
+  const listProps = (largeTitleHeader?: React.ReactElement): SharedListProps => ({
+    // Rows read the screen's styles, and a list redraws a row only when
+    // its data or extraData changes: without this a theme switch keeps
+    // the old text colors.
+    extraData: colors,
+    testID: 'artists-list',
+    style: { flex: 1 },
+    contentInsetAdjustmentBehavior: largeTitleHeader ? ('automatic' as const) : undefined,
+    onScroll: largeTitleHeader ? listTop.onScroll : undefined,
+    scrollToOverflowEnabled: !!largeTitleHeader,
+    // Room on the right for the A–Z strip.
+    contentContainerStyle: [tabBarRoom(!!largeTitleHeader), showLetterIndex && letterIndexRoom],
+    keyboardShouldPersistTaps: 'handled' as const,
+    recycleItems: false,
+    ListHeaderComponent: largeTitleHeader,
+    ListEmptyComponent: (
+      <EmptyState
+        variant="inline"
+        title={t('artists.noMatch')}
+        body={t('common.tryDifferentSearch')}
+      />
+    ),
+    refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />,
+    showsVerticalScrollIndicator: false,
+  });
+
+  const list = () => (
     <LegendList
-      // Rows read the screen's styles, and a list redraws a row only when
-      // its data or extraData changes: without this a theme switch keeps
-      // the old text colors.
-      extraData={colors}
+      {...listProps()}
       ref={listRef}
-      testID="artists-list"
-      style={{ flex: 1 }}
-      contentInsetAdjustmentBehavior={largeTitleHeader ? 'automatic' : undefined}
-      onScroll={largeTitleHeader ? listTop.onScroll : undefined}
-      scrollToOverflowEnabled={!!largeTitleHeader}
-      // Room on the right for the A–Z strip.
-      contentContainerStyle={[tabBarRoom(!!largeTitleHeader), showLetterIndex && letterIndexRoom]}
-      keyboardShouldPersistTaps="handled"
       data={filteredArtists}
       keyExtractor={(item) => item.mbid}
       renderItem={renderArtist}
       estimatedItemSize={72}
-      recycleItems={false}
-      ListHeaderComponent={largeTitleHeader}
-      ListEmptyComponent={
-        <EmptyState
-          variant="inline"
-          title={t('artists.noMatch')}
-          body={t('common.tryDifferentSearch')}
-        />
-      }
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      showsVerticalScrollIndicator={false}
-    />
-  );
-
-  // The phone grid: the same list, rendering letter headers and tile rows.
-  const gridList = (largeTitleHeader?: React.ReactElement) => (
-    <LegendList
-      extraData={colors}
-      ref={listRef}
-      testID="artists-list"
-      style={{ flex: 1 }}
-      contentInsetAdjustmentBehavior={largeTitleHeader ? 'automatic' : undefined}
-      onScroll={largeTitleHeader ? listTop.onScroll : undefined}
-      scrollToOverflowEnabled={!!largeTitleHeader}
-      contentContainerStyle={[tabBarRoom(!!largeTitleHeader), showLetterIndex && letterIndexRoom]}
-      keyboardShouldPersistTaps="handled"
-      data={gridItems}
-      keyExtractor={(item) => item.key}
-      renderItem={renderGridItem}
-      estimatedItemSize={150}
-      recycleItems={false}
-      ListHeaderComponent={largeTitleHeader}
-      ListEmptyComponent={
-        <EmptyState
-          variant="inline"
-          title={t('artists.noMatch')}
-          body={t('common.tryDifferentSearch')}
-        />
-      }
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      showsVerticalScrollIndicator={false}
     />
   );
 
@@ -368,16 +288,20 @@ export default function ArtistsScreen() {
       <Stack.Screen options={largeTitle} />
       {nativeSearch && searchBar}
       {toolbar}
-      {gridList(
-        <>
-          <Text style={[styles.headerSubtitle, styles.largeTitleSubtitle]}>{subtitle}</Text>
-          {controls}
-        </>,
-      )}
-      {/* On the grid, a letter jumps to its header. */}
-      {showLetterIndex && (
-        <ListLetterIndex list={listRef} items={gridItems} nameOf={gridItemName} top={listTop.top} />
-      )}
+      <ArtistGrid
+        styles={styles}
+        artists={filteredArtists}
+        byName={sortOption === 'alphabetical'}
+        showLetterIndex={showLetterIndex}
+        listProps={listProps(
+          <>
+            <Text style={[styles.headerSubtitle, styles.largeTitleSubtitle]}>{subtitle}</Text>
+            {controls}
+          </>,
+        )}
+        listRef={listRef}
+        listTop={listTop.top}
+      />
     </SafeAreaView>
   );
 }

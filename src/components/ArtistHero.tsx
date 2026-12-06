@@ -13,25 +13,39 @@ export const HERO_HEIGHT = 280;
 // veil hide the small upscale.
 const HERO_PHOTO_SIZE = 1000;
 
-/** The large photo URL for the hero, or null while it loads or for an artist without a photo. */
-export function useArtistHeroPhoto(mbid: string | undefined): string | null {
+/**
+ * The large photo URL for the hero (null while it loads, or for an artist without a photo), and
+ * whether the lookup has ended.
+ */
+export function useArtistHeroPhotoLookup(mbid: string | undefined): {
+  url: string | null;
+  settled: boolean;
+} {
   // Kept with its mbid, so another artist's photo never shows while the new one loads.
-  const [photo, setPhoto] = useState<{ mbid: string; url: string } | null>(null);
+  const [photo, setPhoto] = useState<{ mbid: string; url: string | null } | null>(null);
 
   useEffect(() => {
     if (!mbid) return;
     let cancelled = false;
     getArtistImageUri(mbid)
       .then((url) => {
-        if (!cancelled && url) setPhoto({ mbid, url: deezerPhotoUrl(url, HERO_PHOTO_SIZE) });
+        if (!cancelled) setPhoto({ mbid, url: url ? deezerPhotoUrl(url, HERO_PHOTO_SIZE) : null });
       })
-      .catch(() => {}); // no photo is fine
+      .catch(() => {
+        if (!cancelled) setPhoto({ mbid, url: null }); // no photo is fine
+      });
     return () => {
       cancelled = true;
     };
   }, [mbid]);
 
-  return photo && photo.mbid === mbid ? photo.url : null;
+  const current = photo && photo.mbid === mbid ? photo : null;
+  return { url: current?.url ?? null, settled: current !== null };
+}
+
+/** The large photo URL for the hero, or null while it loads or for an artist without a photo. */
+export function useArtistHeroPhoto(mbid: string | undefined): string | null {
+  return useArtistHeroPhotoLookup(mbid).url;
 }
 
 /**

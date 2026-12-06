@@ -10,21 +10,28 @@ type Props = {
   styles: ArtistsStyles;
   artist: ArtistWithStats;
   /** Square photo size in pixels. */
-  size: number;
+  photoSize: number;
   /** The artist screen this tile opens; its photo zooms into that screen's hero (iOS). */
   href: Href;
 };
 
 /** One square photo in the Artists grid. Tapping it zooms the photo into the artist screen. */
-export default function ArtistTile({ styles, artist, size, href }: Props) {
+export default function ArtistTile({ styles, artist, photoSize, href }: Props) {
   const { t } = useTranslation();
   return (
     <ZoomLinkContext value>
       <Link href={href} asChild>
         <Pressable
-          style={({ pressed }) => [styles.tile, { width: size }, pressed && styles.tilePressed]}
+          style={({ pressed }) => [
+            styles.tile,
+            { width: photoSize },
+            pressed && styles.tilePressed,
+          ]}
           testID={`artist-${artist.mbid}`}
           accessibilityRole="button"
+          // Link sets role="link", which wins over accessibilityRole; tiles that open a screen
+          // are buttons, like the rows.
+          role="button"
           accessibilityLabel={`${artist.name}, ${t('common.show', { count: artist.concertCount })}`}
           accessibilityHint={t('artists.viewConcertsHint')}
         >
@@ -35,8 +42,7 @@ export default function ArtistTile({ styles, artist, size, href }: Props) {
                 mbid={artist.mbid}
                 imageUrl={artist.imageUrl}
                 name={artist.name}
-                tile
-                tileSize={size}
+                tileSize={photoSize}
               />
             </ZoomSource>
             {/* Shows seen, on the photo's corner; outside the zoom, so it stays behind. One show
@@ -48,7 +54,7 @@ export default function ArtistTile({ styles, artist, size, href }: Props) {
             )}
           </View>
           {/* Sized like the photo: the link's child can drop the Pressable's width. */}
-          <Text style={[styles.tileName, { width: size }]} numberOfLines={2}>
+          <Text style={[styles.tileName, { width: photoSize }]} numberOfLines={2}>
             {artist.name}
           </Text>
         </Pressable>

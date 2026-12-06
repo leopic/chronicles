@@ -15,7 +15,6 @@ interface ArtistImageProps {
   /** Pre-loaded URL from a DB query — skips the async lookup entirely. */
   imageUrl?: string | null;
   /** A grid tile: a rounded square of this pixel size instead of a fixed circle. */
-  tile?: boolean;
   tileSize?: number;
 }
 
@@ -24,11 +23,11 @@ export default function ArtistImage({
   size: sizeName = 'row',
   name,
   imageUrl: preloaded,
-  tile = false,
-  tileSize = 0,
+  tileSize,
 }: ArtistImageProps) {
   const colors = useChronicleColors();
-  const size = PhotoSize[sizeName];
+  const tile = tileSize !== undefined;
+  const size = tileSize ?? PhotoSize[sizeName];
 
   // Only treat a string as pre-resolved: '' = tried, no image; 'https://...' = valid URL.
   // undefined and null both mean "not yet fetched" — resolve lazily via getArtistImageUri.
@@ -41,26 +40,16 @@ export default function ArtistImage({
   const loaded = hasPreloaded || fetchedLoaded;
 
   const styles = StyleSheet.create({
-    container: tile
-      ? {
-          width: tileSize,
-          height: tileSize,
-          borderRadius: Radius.lg,
-          backgroundColor: colors.surfaceRaised,
-          overflow: 'hidden',
-          alignItems: 'center',
-          justifyContent: 'center',
-        }
-      : {
-          width: size,
-          height: size,
-          borderRadius: Radius.full,
-          backgroundColor: colors.surfaceRaised,
-          overflow: 'hidden',
-          alignItems: 'center',
-          justifyContent: 'center',
-        },
-    image: tile ? { width: tileSize, height: tileSize } : { width: size, height: size },
+    container: {
+      width: size,
+      height: size,
+      borderRadius: tile ? Radius.lg : Radius.full,
+      backgroundColor: colors.surfaceRaised,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    image: { width: size, height: size },
   });
   const iconSize = tile ? 40 : size * 0.5;
 

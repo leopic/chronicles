@@ -174,6 +174,9 @@ export function useArtistsStyles() {
       paddingHorizontal: Space.edge,
       paddingBottom: Space.s16,
     },
+    gridSpacer: {
+      flex: 1,
+    },
     tile: {
       gap: Space.s8,
     },
