@@ -1,7 +1,14 @@
+import { Image } from 'expo-image';
 import { dbOperations } from '@/database/operations';
+import { storeArtistPhotoColor } from '@/services/artistColorService';
 
 const FETCH_TIMEOUT_MS = 5000;
-const BATCH_SIZE = 8;
+// Deezer allows 50 searches per 5 seconds. At most 8 artists at a time, and a search starts at
+// most every 120 ms (about 8 a second), so a sync's own searches stay under it.
+const MAX_IN_FLIGHT = 8;
+const MIN_SEARCH_GAP_MS = 120;
+// A photo download that hangs gives up its slot after this, so it can't hold up a sync.
+const PHOTO_TIMEOUT_MS = 10000;
 const IMAGE_SOURCE_VERSION = 'deezer-v1';
 
 // Deezer's photo path for an artist without a photo: the MD5 of an empty string. A removed photo
@@ -25,6 +32,8 @@ async function fetchImageUrlFromDeezer(artistName: string): Promise<string | nul
     clearTimeout(timer);
     if (!resp.ok) return undefined;
     const data = await resp.json();
+    // Deezer answers an error (its quota, say) with 200 and an `error` object: the search failed.
+    if (data?.error) return undefined;
     const artist = data?.data?.[0];
     if (!artist) return null;
     // picture_medium is 250×250 — plenty for our circular avatars
@@ -79,29 +88,79 @@ export function forgetArtistImageUri(mbid: string): Promise<void> {
   return dbOperations.clearArtistImageUrl(mbid);
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// `work`, or `fallback` once `ms` pass; the timer is cleared as soon as either wins.
+function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<T>((r) => {
+    timer = setTimeout(() => r(fallback), ms);
+  });
+  return Promise.race([work, late]).finally(() => clearTimeout(timer));
+}
+
 /**
- * Batch-fetches and stores Deezer images for the given artists.
- * Calls onBatchDone with a running (done, total) count after each batch.
+ * Runs `work` on each item, at most `limit` at a time, starting one at most every `gapMs`. A slot
+ * takes the next item as soon as it is free, so one slow item doesn't hold the others back.
+ */
+async function forEachPaced<T>(
+  items: readonly T[],
+  limit: number,
+  gapMs: number,
+  work: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  let lastStart = -Infinity;
+  // Starts queue up here, one after another, so two slots never start in the same gap.
+  let starts = Promise.resolve();
+  const waitForTurn = () => {
+    starts = starts.then(async () => {
+      const wait = lastStart + gapMs - Date.now();
+      if (wait > 0) await sleep(wait);
+      lastStart = Date.now();
+    });
+    return starts;
+  };
+  const slot = async () => {
+    while (next < items.length) {
+      const item = items[next++];
+      await waitForTurn();
+      await work(item).catch(() => {});
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, slot));
+}
+
+/**
+ * Finds, downloads and colors the photos of the given artists: the Deezer link is stored, the
+ * photo goes into the image cache and its color is stored, so the screens show them at once.
+ * Calls onProgress with a running (done, total) count after each artist.
  */
 export async function fetchAndStoreArtistImages(
   artists: Array<{ mbid: string; name: string }>,
-  onBatchDone?: (done: number, total: number) => void,
+  onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
   let done = 0;
-  for (let i = 0; i < artists.length; i += BATCH_SIZE) {
-    const batch = artists.slice(i, i + BATCH_SIZE);
-    await Promise.all(
-      batch.map(async ({ mbid, name }) => {
-        const url = await fetchImageUrlFromDeezer(name);
-        if (url !== undefined) await dbOperations.updateArtistImageUrl(mbid, url ?? '');
-        done++;
-      }),
-    );
-    onBatchDone?.(done, artists.length);
-    if (i + BATCH_SIZE < artists.length) {
-      await new Promise((r) => setTimeout(r, 150));
+  await forEachPaced(artists, MAX_IN_FLIGHT, MIN_SEARCH_GAP_MS, async ({ mbid, name }) => {
+    try {
+      const url = await fetchImageUrlFromDeezer(name);
+      if (url !== undefined) await dbOperations.updateArtistImageUrl(mbid, url ?? '');
+      if (url) {
+        // Both are best effort: a screen fetches what is missing when it shows the photo.
+        await Promise.all([
+          withTimeout(
+            Image.prefetch(url, 'disk').catch(() => false),
+            PHOTO_TIMEOUT_MS,
+            false,
+          ),
+          storeArtistPhotoColor(mbid, url),
+        ]);
+      }
+    } finally {
+      done++;
+      onProgress?.(done, artists.length);
     }
-  }
+  });
 }
 
 /**
