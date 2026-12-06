@@ -9,8 +9,10 @@ on:
   push:
     branches: [main]
 
-# Job 1 installs and runs project tooling with a read-only token. Job 2 holds the write token
-# and runs no install, only main's own version script.
+# Job 1 installs and runs project tooling with a read-only token. Job 2 runs no install, only
+# main's own version script, and writes as Chronicles Encore: a GitHub App with contents rights
+# on this repo only, whose key lives in the main-only `release` environment. It is the one actor
+# besides the owner that the "tags: owner only" ruleset lets create tags.
 permissions: {}
 
 # One release at a time, in push order. A run that waits behind another and is replaced by a
@@ -58,10 +60,19 @@ jobs:
     needs: fingerprint
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    environment: release
     permissions:
-      contents: write
+      contents: read
 
     steps:
+      - name: Encore token
+        id: encore
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+
       # Full history and tags, to list the commits since the last release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,20 +80,24 @@ jobs:
           persist-credentials: false
 
       - name: Create the release
+        # bash, not GitHub's default sh -e: pipefail, so a failed gh call in a pipe stops the run.
+        shell: bash
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.encore.outputs.token }}
           REPO: ${{ github.repository }}
           FINGERPRINT: ${{ needs.fingerprint.outputs.hash }}
         run: |
           last=$(gh release view --repo "$REPO" --json tagName -q .tagName)
+          # tr: notes edited in the web UI can end their lines in CRLF.
           last_fingerprint=$(gh release view "$last" --repo "$REPO" --json body -q .body \
-            | sed -n 's/^<!-- fingerprint: \([0-9a-f]\{40\}\) -->$/\1/p')
+            | tr -d '\r' | sed -n 's/^<!-- fingerprint: \([0-9a-f]\{40\}\) -->$/\1/p')
           git log "$last..$GITHUB_SHA" --format=%s > subjects.txt
           if [ ! -s subjects.txt ]; then
             echo "Nothing new since $last." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           version=v$(node .github/scripts/next-version.mjs "$last" "$last_fingerprint" "$FINGERPRINT" subjects.txt)
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad version: $version" >&2; exit 1; }
           {
             if [ "$FINGERPRINT" != "$last_fingerprint" ]; then
               echo "**Native change:** needs a new build; earlier builds get no OTA update of this."

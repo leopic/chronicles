@@ -6,20 +6,26 @@
 //
 // Usage: node next-version.mjs <last version> <last fingerprint> <fingerprint> <subjects file>
 // Prints the next version, e.g. 2.0.0. The subjects file has one commit subject per line.
+// Fails, rather than guess, when an input is missing or not in the expected shape.
 import { readFileSync } from 'node:fs';
+import process from 'node:process';
 
-export function nextVersion(last, lastFingerprint, fingerprint, subjects) {
-  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(last);
-  if (!match) throw new Error(`Not a version: ${last}`);
-  if (!lastFingerprint || !fingerprint) throw new Error('Missing a fingerprint');
-  const [major, minor, patch] = match.slice(1).map(Number);
-  if (fingerprint !== lastFingerprint) return `${major + 1}.0.0`;
-  if (subjects.some((s) => /^feat(\([^)]*\))?!?:/.test(s))) return `${major}.${minor + 1}.0`;
-  return `${major}.${minor}.${patch + 1}`;
+function fail(reason) {
+  process.stderr.write(`${reason}\n`);
+  process.exit(1);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
-  const [last, lastFingerprint, fingerprint, subjectsFile] = process.argv.slice(2);
-  const subjects = readFileSync(subjectsFile, 'utf8').split('\n').filter(Boolean);
-  console.log(nextVersion(last, lastFingerprint, fingerprint, subjects));
-}
+const [last, lastFingerprint, fingerprint, subjectsFile] = process.argv.slice(2);
+const match = /^v(\d+)\.(\d+)\.(\d+)$/.exec(last ?? '');
+if (!match) fail(`Not a version: ${last}`);
+const hex = /^[0-9a-f]{40}$/;
+if (!hex.test(lastFingerprint ?? '')) fail(`Not a fingerprint (last release): ${lastFingerprint}`);
+if (!hex.test(fingerprint ?? '')) fail(`Not a fingerprint: ${fingerprint}`);
+const subjects = readFileSync(subjectsFile, 'utf8').split('\n').filter(Boolean);
+
+const [major, minor, patch] = match.slice(1).map(Number);
+let next;
+if (fingerprint !== lastFingerprint) next = `${major + 1}.0.0`;
+else if (subjects.some((s) => /^feat(\([^)]*\))?!?:/.test(s))) next = `${major}.${minor + 1}.0`;
+else next = `${major}.${minor}.${patch + 1}`;
+process.stdout.write(`${next}\n`);
