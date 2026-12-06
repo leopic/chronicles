@@ -118,6 +118,12 @@ jobs:
     # writes), with the isolation installed below.
     env:
       CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: 1
+      # Claude Code reads its config (the user settings file for --setting-sources user, session
+      # state, plugins) from here instead of ~/.claude. The lock step makes this dir's parent
+      # root-owned and the settings file inside immutable, so the agent's subprocess can neither
+      # replace the file nor rename the dir. The action still writes its own ~/.claude/settings.json
+      # (it hardcodes homedir()), which this dir makes Claude Code ignore, so the action still runs.
+      CLAUDE_CONFIG_DIR: /etc/claude-config/claude
 
     steps:
       # Round 2 starts from the PR branch: the first fix is already in. All history, so the
@@ -174,6 +180,22 @@ jobs:
       #   directory; a deny wins over any allow, also through a symlink)
       # - no hooks from other files (they would run commands from the Claude process)
       # - the env scrub, so no file can turn it off
+      #
+      # The user file is the one settings source --setting-sources user reads besides managed. The
+      # agent's own file tools can't write it (it is outside the working tree), but a test the
+      # agent writes and runs through `yarn test` is an ordinary subprocess, which the file-tool
+      # block does not stop. A credential helper there (apiKeyHelper, and awsCredentialExport,
+      # gcpAuthRefresh, otelHeadersHelper, statusLine, fileSuggestion) outranks the OAuth token
+      # this job logs in with, and Claude Code reloads it mid-session, so a reloaded helper runs a
+      # command of the agent's choosing to mint the next request's credential, outside the
+      # sandbox. Managed settings cannot veto it (these keys read from any file). So Claude Code
+      # reads its config from CLAUDE_CONFIG_DIR (the job env), and the guard file there is
+      # pre-written, root-owned, read-only, and immutable; its parents (/etc/claude-config, /etc)
+      # are root-owned, so the runner cannot rename the config dir to swap in its own file either.
+      # The dir itself is the runner's, so Claude Code still writes its runtime files; a test can
+      # still drop other config there (.claude.json mcpServers, agent/skill/command files), which
+      # loads at startup, before the agent runs and before any such write — a residual tracked
+      # separately. The action's own write lands in the ignored ~/.claude, so it still runs.
 
       # Then root goes: it lets code leave the isolation and read the Claude process, through
       # sudo or Docker (root containers). sudo also leaves the PATH, so the action's own
@@ -185,6 +207,9 @@ jobs:
           echo '{"permissions": {"blockReadsOutsideWorkingDirectories": true, "blockWritesOutsideWorkingDirectories": true, "deny": ["Read(//proc/**)", "Edit(//proc/**)"]}, "allowManagedHooksOnly": true, "env": {"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"}}' \
             | sudo tee /etc/claude-code/managed-settings.json >/dev/null
           sudo chmod 644 /etc/claude-code/managed-settings.json
+          # The config dir Claude Code reads (CLAUDE_CONFIG_DIR): lock its settings file while sudo
+          # still works. ci.yml runs this same script on a plain runner, so the lock is proven.
+          bash .github/scripts/lock-settings.sh lock "$CLAUDE_CONFIG_DIR"
           sudo chmod 600 /var/run/docker.sock
           # One call: once the sudoers files are gone, sudo can't move itself.
           sudo sh -c 'find /etc/sudoers.d -type f -delete && mv /usr/bin/sudo /usr/local/lib/sudo.off'
@@ -202,6 +227,9 @@ jobs:
           if [ -w /etc/claude-code/managed-settings.json ] || [ -w /etc/claude-code ]; then
             echo "::error::The managed settings are writable."; exit 1
           fi
+          # The config-dir lock, now from the runner's own privilege (sudo is gone): the probes run
+          # at the agent's level.
+          bash .github/scripts/lock-settings.sh verify "$CLAUDE_CONFIG_DIR"
 
       # The report, in a file and not in the prompt: the agent reads it as data. From the label
       # event, it is the issue as it was when the label went on. From a call, it is read here,
@@ -266,7 +294,9 @@ jobs:
           classify_inline_comments: 'false'
           # File tools stay in the project and agent-io: the Claude process's own files
           # (/proc/self/environ holds the Claude token) are out of reach. The managed settings
-          # above enforce it; this copy keeps it if they ever go missing.
+          # above and the locked CLAUDE_CONFIG_DIR file enforce it; the action writes this copy to
+          # ~/.claude, which CLAUDE_CONFIG_DIR makes Claude Code ignore, so it is a fallback only
+          # if that dir is ever unset.
           settings: |
             {"permissions": {"blockReadsOutsideWorkingDirectories": true,
                              "blockWritesOutsideWorkingDirectories": true}}

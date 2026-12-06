@@ -79,3 +79,18 @@ jobs:
       - name: Bundle
         if: ${{ !cancelled() }}
         run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/export"
+
+  # Runs the agent-fix settings lock on a plain runner (no secrets), so the lock and its probes
+  # are proven to execute here on every PR, not only on the first real agent run on main. The
+  # agent job's `agent` environment is main-only, so that path can't run on a branch; this can.
+  lock-settings:
+    name: Settings lock
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lock the config settings file and verify it holds
+        run: |
+          bash .github/scripts/lock-settings.sh lock /etc/claude-config/claude
+          bash .github/scripts/lock-settings.sh verify /etc/claude-config/claude

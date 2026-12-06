@@ -216,6 +216,59 @@ it('locks the file-tool block in managed settings before the agent starts', () =
   expect(lock).toBeLessThan(agentIndex);
 });
 
+const lockScript = () =>
+  readFileSync(join(__dirname, '../../.github/scripts/lock-settings.sh'), 'utf8');
+
+it('locks the config settings file out of the agent before it starts', () => {
+  const lock = fix.steps.findIndex((step) =>
+    step.run?.includes('/etc/claude-code/managed-settings.json'),
+  );
+  const agentIndex = fix.steps.findIndex((step) => step === agentStep);
+  const run = fix.steps[lock]?.run ?? '';
+  const sudoGone = run.indexOf('/etc/sudoers.d');
+
+  // Claude Code reads its config from a dir the agent can't tamper with, not ~/.claude.
+  expect(fix.env?.CLAUDE_CONFIG_DIR).toBe('/etc/claude-config/claude');
+
+  // The lock runs while sudo works; the probes run after root is gone, at the agent's own level.
+  const lockCall = run.indexOf('lock-settings.sh lock "$CLAUDE_CONFIG_DIR"');
+  const verifyCall = run.indexOf('lock-settings.sh verify "$CLAUDE_CONFIG_DIR"');
+  expect(lockCall).toBeGreaterThan(-1);
+  expect(lockCall).toBeLessThan(sudoGone);
+  expect(verifyCall).toBeGreaterThan(sudoGone);
+  expect(lock).toBeGreaterThan(-1);
+  expect(lock).toBeLessThan(agentIndex);
+
+  // The script makes the file root-owned, read-only and immutable, with a root-owned parent so
+  // the config dir can't be renamed.
+  const script = lockScript();
+  expect(script).toContain('sudo install -d -o root -g root -m 755 "$parent"');
+  expect(script).toContain('sudo chown root:root "$file"');
+  expect(script).toContain('sudo chmod 444 "$file"');
+  expect(script).toContain('sudo chattr +i "$file"');
+  // The probes: not writable, no parent renamable, no overwrite, no delete, guards intact.
+  expect(script).toContain('[ -w "$file" ] && fail');
+  expect(script).toContain('[ -w "$parent" ] && fail');
+  expect(script).toContain('[ -w "$grandparent" ] && fail');
+  expect(script).toContain('>"$file") 2>/dev/null && fail');
+  expect(script).toContain('rm -f "$file" 2>/dev/null && fail');
+  expect(script).toContain('mv "$dir" "$dir.probe" 2>/dev/null && fail');
+  expect(script).toContain('mv "$parent" "$parent.probe" 2>/dev/null && fail');
+  expect(script).toContain('grep -q blockWritesOutsideWorkingDirectories "$file" || fail');
+
+  // The guard file carries the same guards as the managed file.
+  const managed = JSON.parse(run.match(/echo '(\{.*\})'/)?.[1] ?? '{}');
+  const guards = JSON.parse(script.match(/GUARDS='(\{.*\})'/)?.[1] ?? '{}');
+  expect(guards).toEqual(managed);
+});
+
+it('proves the settings lock on a plain runner in CI', () => {
+  const job = read('ci.yml').jobs['lock-settings'];
+  const run = job.steps.map((step) => step.run ?? '').join('\n');
+  expect(run).toContain('bash .github/scripts/lock-settings.sh lock /etc/claude-config/claude');
+  expect(run).toContain('bash .github/scripts/lock-settings.sh verify /etc/claude-config/claude');
+});
+
 it('allows no tool that writes outside the project or to GitHub', () => {
   const args = String(agentStep?.with?.claude_args ?? '');
   const allowed = args.match(/--allowedTools "([^"]*)"/)?.[1].split(',') ?? [];
