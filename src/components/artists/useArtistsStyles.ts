@@ -4,8 +4,10 @@ import { Type } from '@/utils/typography';
 import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { Space } from '@/utils/spacing';
 import { Corner, Radius } from '@/utils/radius';
+import { GRID_GAP } from './gridGap';
 
 const ACCENT_WIDTH = 2.5;
+const TILE_BADGE_HEIGHT = 24;
 
 // One StyleSheet for the whole screen: the screen calls this once and passes the result
 // down to its sections.
@@ -164,6 +166,53 @@ export function useArtistsStyles() {
     refreshButtonText: {
       ...Type.footnote,
       color: colors.textOnAccent,
+    },
+    // ── Phone grid ───────────────────────────────────────────────────
+    // One row of up to three square tiles; a short last row is padded with empty spacers.
+    gridRow: {
+      flexDirection: 'row',
+      gap: GRID_GAP,
+      paddingHorizontal: Space.edge,
+      paddingBottom: Space.s16,
+    },
+    gridSpacer: {
+      flex: 1,
+    },
+    tile: {
+      gap: Space.s8,
+    },
+    tilePressed: {
+      opacity: 0.7,
+    },
+    tileName: {
+      ...Type.subheadline,
+      color: colors.textPrimary,
+    },
+    // The count of shows on the photo's corner: a solid chip in the screen color, which reads on
+    // any photo (glass went dark on dark photos).
+    tileBadge: {
+      backgroundColor: colors.background,
+      position: 'absolute',
+      right: Space.s8,
+      bottom: Space.s8,
+      minWidth: TILE_BADGE_HEIGHT,
+      height: TILE_BADGE_HEIGHT,
+      paddingHorizontal: Space.s8,
+      borderRadius: TILE_BADGE_HEIGHT / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tileBadgeText: {
+      ...Type.captionStrong,
+      color: colors.textPrimary,
+    },
+    // A letter heading above the artists filed under it (alphabetical sort only).
+    sectionHeader: {
+      ...Type.title3,
+      color: colors.textPrimary,
+      paddingHorizontal: Space.edge,
+      paddingTop: Space.s12,
+      paddingBottom: Space.s8,
     },
     // ── Tablet master-detail ─────────────────────────────────────────
     masterDetail: { flex: 1, flexDirection: 'row' },

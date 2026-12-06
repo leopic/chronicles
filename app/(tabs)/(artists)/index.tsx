@@ -21,6 +21,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import ArtistDetailPane from '@/components/panes/ArtistDetailPane';
 import ArtistRow from '@/components/artists/ArtistRow';
+import ArtistGrid, { type SharedListProps } from '@/components/artists/ArtistGrid';
 import ArtistsControls from '@/components/artists/ArtistsControls';
 import ArtistsToolbar from '@/components/artists/ArtistsToolbar';
 import ArtistsHeader from '@/components/artists/ArtistsHeader';
@@ -69,6 +70,10 @@ export default function ArtistsScreen() {
           artist.disambiguation?.toLowerCase().includes(searchQuery.toLowerCase()),
       )
     : artists;
+
+  // By name, the A–Z strip on the right jumps to a letter.
+  const showLetterIndex =
+    sortOption === 'alphabetical' && hasLetterIndex(filteredArtists, artistName);
 
   // Load on focus, and again when a sync ends while the screen is open. Not
   // useFocusEffect(useCallback(…)): React Compiler keeps only the useCallback deps the
@@ -212,43 +217,45 @@ export default function ArtistsScreen() {
     />
   );
 
-  // On a phone the subtitle and controls scroll with the list, under the large title.
-  const showLetterIndex =
-    sortOption === 'alphabetical' && hasLetterIndex(filteredArtists, artistName);
-  const list = (largeTitleHeader?: React.ReactElement) => (
+  // What the iPad's rows and the phone's grid share. On a phone the subtitle and controls
+  // scroll with the list, under the large title.
+  const listProps = (largeTitleHeader?: React.ReactElement): SharedListProps => ({
+    // Rows read the screen's styles, and a list redraws a row only when
+    // its data or extraData changes: without this a theme switch keeps
+    // the old text colors.
+    extraData: colors,
+    testID: 'artists-list',
+    style: { flex: 1 },
+    contentInsetAdjustmentBehavior: largeTitleHeader ? ('automatic' as const) : undefined,
+    onScroll: largeTitleHeader ? listTop.onScroll : undefined,
+    scrollToOverflowEnabled: !!largeTitleHeader,
+    // Room on the right for the A–Z strip.
+    contentContainerStyle: [tabBarRoom(!!largeTitleHeader), showLetterIndex && letterIndexRoom],
+    keyboardShouldPersistTaps: 'handled' as const,
+    recycleItems: false,
+    ListHeaderComponent: largeTitleHeader,
+    ListEmptyComponent: (
+      <EmptyState
+        variant="inline"
+        title={t('artists.noMatch')}
+        body={t('common.tryDifferentSearch')}
+      />
+    ),
+    refreshControl: <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />,
+    showsVerticalScrollIndicator: false,
+  });
+
+  const list = () => (
     <LegendList
-      // Rows read the screen's styles, and a list redraws a row only when
-      // its data or extraData changes: without this a theme switch keeps
-      // the old text colors.
-      extraData={colors}
+      {...listProps()}
       ref={listRef}
-      testID="artists-list"
-      style={{ flex: 1 }}
-      contentInsetAdjustmentBehavior={largeTitleHeader ? 'automatic' : undefined}
-      onScroll={largeTitleHeader ? listTop.onScroll : undefined}
-      scrollToOverflowEnabled={!!largeTitleHeader}
-      // Room on the right for the A–Z strip.
-      contentContainerStyle={[tabBarRoom(!!largeTitleHeader), showLetterIndex && letterIndexRoom]}
-      keyboardShouldPersistTaps="handled"
       data={filteredArtists}
       keyExtractor={(item) => item.mbid}
       renderItem={renderArtist}
       estimatedItemSize={72}
-      recycleItems={false}
-      ListHeaderComponent={largeTitleHeader}
-      ListEmptyComponent={
-        <EmptyState
-          variant="inline"
-          title={t('artists.noMatch')}
-          body={t('common.tryDifferentSearch')}
-        />
-      }
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-      showsVerticalScrollIndicator={false}
     />
   );
 
-  // By name, the A–Z strip on the right jumps to a letter.
   const letterIndex = showLetterIndex && (
     <ListLetterIndex list={listRef} items={filteredArtists} nameOf={artistName} top={listTop.top} />
   );
@@ -281,13 +288,20 @@ export default function ArtistsScreen() {
       <Stack.Screen options={largeTitle} />
       {nativeSearch && searchBar}
       {toolbar}
-      {list(
-        <>
-          <Text style={[styles.headerSubtitle, styles.largeTitleSubtitle]}>{subtitle}</Text>
-          {controls}
-        </>,
-      )}
-      {letterIndex}
+      <ArtistGrid
+        styles={styles}
+        artists={filteredArtists}
+        byName={sortOption === 'alphabetical'}
+        showLetterIndex={showLetterIndex}
+        listProps={listProps(
+          <>
+            <Text style={[styles.headerSubtitle, styles.largeTitleSubtitle]}>{subtitle}</Text>
+            {controls}
+          </>,
+        )}
+        listRef={listRef}
+        listTop={listTop.top}
+      />
     </SafeAreaView>
   );
 }

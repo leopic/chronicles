@@ -1,4 +1,6 @@
+import { Dimensions, StyleSheet } from 'react-native';
 import { fireEvent, screen, within } from 'expo-router/testing-library';
+import { Space } from '@/utils/spacing';
 import { render, renderHook } from '@testing-library/react-native';
 import { useChronicleColors } from '@/utils/colors';
 import ArtistRow from '@/components/artists/ArtistRow';
@@ -79,21 +81,50 @@ describe('with the fixture', () => {
     expect(list).toHaveProp('scrollToOverflowEnabled', true);
   });
 
-  it('shows an artist row with its details', async () => {
+  it('shows each artist as a photo tile on a phone', async () => {
     const artists = await openArtists();
-    const row = artists.getByTestId('artist-artist-1');
-    expect(row).toHaveAccessibleName('Radiohead, 2 shows');
-    expect(row.props.accessibilityHint).toBe('View concerts for this artist');
-    expect(within(row).getByText('Radiohead')).toBeOnTheScreen();
-    expect(within(row).getByText(/^Last seen: /)).toBeOnTheScreen();
-    expect(within(row).getByText('2')).toBeOnTheScreen();
-    expect(within(row).getByTestId('row-chevron', { includeHiddenElements: true })).toBeTruthy();
+    const tile = artists.getByTestId('artist-artist-1');
+    expect(tile).toHaveAccessibleName('Radiohead, 2 shows');
+    expect(tile.props.accessibilityHint).toBe('View concerts for this artist');
+    // A button, like the rows, not the link role the Link gives it.
+    expect(tile).toHaveProp('role', 'button');
+    // A long name gets a second line.
+    expect(within(tile).getByText('Radiohead').props.numberOfLines).toBe(2);
+    // The rows' details stay on the iPad.
+    expect(within(tile).queryByText(/^Last seen: /)).not.toBeOnTheScreen();
   });
 
-  it('lists the venues of an artist on one line', async () => {
+  it('puts the count of shows on the photo of an artist seen more than once', async () => {
     const artists = await openArtists();
-    const withComma = within(artists.getByTestId('artist-artist-2')).getAllByText(/,/);
-    expect(withComma.some((node) => node.props.numberOfLines === 1)).toBe(true);
+    const twice = within(artists.getByTestId('artist-artist-1'));
+    expect(twice.getByTestId('artist-tile-count')).toHaveTextContent('2');
+    const once = within(artists.getByTestId('artist-artist-3'));
+    expect(once.queryByTestId('artist-tile-count')).not.toBeOnTheScreen();
+  });
+
+  it('sizes the tiles three across, and makes room for the A–Z strip while it shows', async () => {
+    const artists = await openArtists();
+    const room = Dimensions.get('window').width - 2 * Space.edge - 2 * Space.s12;
+    const photoWidth = () =>
+      StyleSheet.flatten(
+        within(artists.getByTestId('artist-artist-1')).getByTestId('artist-photo').props.style,
+      ).width;
+    expect(photoWidth()).toBe(Math.floor(room / 3));
+    await pickSort('Name');
+    await layOutLists();
+    expect(photoWidth()).toBe(Math.floor((room - 20) / 3));
+  });
+
+  it('files the tiles under a letter heading when sorted by name', async () => {
+    const artists = await openArtists();
+    expect(artists.queryByTestId('letter-heading-R')).not.toBeOnTheScreen();
+    await pickSort('Name');
+    await layOutLists();
+    for (const letter of ['A', 'D', 'K', 'R', 'T']) {
+      const heading = artists.getByTestId(`letter-heading-${letter}`);
+      expect(heading).toHaveTextContent(letter);
+      expect(heading).toHaveProp('accessibilityRole', 'header');
+    }
   });
 
   // On an iPhone the search field is the native one under the large title, not one in the list.
@@ -171,6 +202,25 @@ describe('with the fixture', () => {
 });
 
 describe('on a tablet', () => {
+  it('shows an artist row with its details', async () => {
+    mockIsTablet = true;
+    const artists = await openArtists();
+    const row = artists.getByTestId('artist-artist-1');
+    expect(row).toHaveAccessibleName('Radiohead, 2 shows');
+    expect(row.props.accessibilityHint).toBe('View concerts for this artist');
+    expect(within(row).getByText('Radiohead')).toBeOnTheScreen();
+    expect(within(row).getByText(/^Last seen: /)).toBeOnTheScreen();
+    expect(within(row).getByText('2')).toBeOnTheScreen();
+    expect(within(row).getByTestId('row-chevron', { includeHiddenElements: true })).toBeTruthy();
+  });
+
+  it('lists the venues of an artist on one line', async () => {
+    mockIsTablet = true;
+    const artists = await openArtists();
+    const withComma = within(artists.getByTestId('artist-artist-2')).getAllByText(/,/);
+    expect(withComma.some((node) => node.props.numberOfLines === 1)).toBe(true);
+  });
+
   it('highlights the selected artist row once the row redraws', async () => {
     mockIsTablet = true;
     const artists = await openArtists();

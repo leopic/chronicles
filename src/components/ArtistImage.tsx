@@ -6,6 +6,7 @@ import { getArtistImageUri } from '@/services/artistImageService';
 import { storeArtistPhotoColor } from '@/services/artistColorService';
 import { useChronicleColors } from '@/utils/colors';
 import { Radius } from '@/utils/radius';
+import { IconSize } from '@/utils/iconSize';
 import { PhotoSize, type PhotoSizeName } from '@/utils/photoSize';
 
 interface ArtistImageProps {
@@ -14,6 +15,8 @@ interface ArtistImageProps {
   name?: string;
   /** Pre-loaded URL from a DB query — skips the async lookup entirely. */
   imageUrl?: string | null;
+  /** A grid tile: a rounded square of this pixel size instead of a fixed circle. */
+  tileSize?: number;
 }
 
 export default function ArtistImage({
@@ -21,9 +24,11 @@ export default function ArtistImage({
   size: sizeName = 'row',
   name,
   imageUrl: preloaded,
+  tileSize,
 }: ArtistImageProps) {
   const colors = useChronicleColors();
-  const size = PhotoSize[sizeName];
+  const tile = tileSize !== undefined;
+  const size = tileSize ?? PhotoSize[sizeName];
 
   // Only treat a string as pre-resolved: '' = tried, no image; 'https://...' = valid URL.
   // undefined and null both mean "not yet fetched" — resolve lazily via getArtistImageUri.
@@ -39,17 +44,16 @@ export default function ArtistImage({
     container: {
       width: size,
       height: size,
-      borderRadius: Radius.full,
+      borderRadius: tile ? Radius.lg : Radius.full,
       backgroundColor: colors.surfaceRaised,
       overflow: 'hidden',
       alignItems: 'center',
       justifyContent: 'center',
     },
-    image: {
-      width: size,
-      height: size,
-    },
+    image: { width: size, height: size },
   });
+  // A tile's placeholder is the large lone icon, a circle's half the photo.
+  const iconSize = tile ? IconSize.feature : size * 0.5;
 
   useEffect(() => {
     if (hasPreloaded) return;
@@ -85,7 +89,7 @@ export default function ArtistImage({
           cachePolicy="disk"
         />
       ) : loaded ? (
-        <Ionicons name="person" size={size * 0.5} color={colors.textMuted} />
+        <Ionicons name="person" size={iconSize} color={colors.textMuted} />
       ) : null}
     </View>
   );

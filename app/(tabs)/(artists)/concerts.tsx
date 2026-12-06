@@ -11,7 +11,7 @@ import { Type } from '@/utils/typography';
 import ConcertListSkeleton from '@/components/skeletons/ConcertListSkeleton';
 import ArtistImage from '@/components/ArtistImage';
 import ArtistGlow from '@/components/ArtistGlow';
-import ArtistHero, { useArtistHeroPhoto } from '@/components/ArtistHero';
+import ArtistHero, { useArtistHeroPhotoLookup } from '@/components/ArtistHero';
 import { useArtistTint } from '@/utils/useArtistTint';
 import { BackButton, TabScrollView, Chevron, RowLink } from '@/components/ui';
 import { useTranslation } from 'react-i18next';
@@ -240,7 +240,13 @@ export default function ArtistConcertsListScreen() {
   const artistMbid = params.artist as string;
   // The artist's photo color replaces the theme accent on this screen.
   const tint = useArtistTint(artistMbid);
-  const heroPhoto = useArtistHeroPhoto(artistMbid);
+  const heroLookup = useArtistHeroPhotoLookup(artistMbid);
+  const heroPhoto = heroLookup.url;
+  // A grid tile with a photo says so in the link, so the hero (the zoom's landing spot) is there
+  // from the first frame; the photo fades in when it loads. Should the large photo not come,
+  // the small one is back.
+  const photoComing = [params.photo].flat()[0] === '1' && !heroLookup.settled;
+  const showHero = !!heroPhoto || photoComing;
   const tinted = tint ? { color: tint.accent } : null;
   const { isTablet } = useTabletLayout();
   // Phone: the native bar and back button, like the list it opens from, with the name in the
@@ -375,7 +381,7 @@ export default function ArtistConcertsListScreen() {
       testID="artist-title"
     >
       {/* The photo behind the header already shows who it is, as on the setlist. */}
-      {!heroPhoto && (
+      {!showHero && (
         <ArtistImage mbid={artistMbid} imageUrl={artistImageUrl} size="header" name={artistName} />
       )}
       <View
@@ -405,12 +411,12 @@ export default function ArtistConcertsListScreen() {
     >
       {bar}
       {tint && <ArtistGlow tint={tint} />}
-      {heroPhoto && <ArtistHero photoUrl={heroPhoto} />}
+      {showHero && <ArtistHero photoUrl={heroPhoto} bgColor={tint?.accent} />}
       {/* Inline header */}
       {!nativeHeader && (
         <View style={styles.inlineHeader}>
           <View style={styles.backRow}>
-            <BackButton onPress={() => router.back()} color={tint?.accent} onPhoto={!!heroPhoto} />
+            <BackButton onPress={() => router.back()} color={tint?.accent} onPhoto={showHero} />
             {mapButton}
           </View>
           {headerBody}

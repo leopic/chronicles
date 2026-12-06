@@ -17,6 +17,8 @@ beforeAll(async () => {
   `);
 });
 
+afterEach(() => jest.restoreAllMocks());
+
 beforeEach(async () => {
   global.fetch = jest.fn(async () => ({ ok: false })) as unknown as typeof fetch;
   await launchApp();
@@ -53,5 +55,27 @@ it('keeps the small photo and a plain back link for an artist without a photo', 
   });
   expect(screen.getByLabelText('Daft Punk')).toBeOnTheScreen();
   expect(screen.queryByTestId('back-pill')).not.toBeOnTheScreen();
+  expect(screen.queryByTestId('artist-hero', { includeHiddenElements: true })).toBeNull();
+});
+
+// A grid tile zooms its photo into the hero, so the hero has to be there on the first frame,
+// before the large photo loads: the tile's link says the artist has a photo.
+it('holds the place of the photo from the first frame when a grid tile with a photo opens it', async () => {
+  // The large photo never comes.
+  jest
+    .spyOn(artistImageService, 'getArtistImageUri')
+    .mockReturnValue(new Promise<string | null>(() => {}));
+  const screen = await openArtist('artist-1');
+
+  expect(screen.getByTestId('artist-hero', { includeHiddenElements: true })).toBeTruthy();
+  expect(screen.queryByTestId('artist-hero-photo', { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByLabelText('Radiohead')).not.toBeOnTheScreen();
+});
+
+it('brings the small photo back when the large one for a grid tile does not come', async () => {
+  jest.spyOn(artistImageService, 'getArtistImageUri').mockResolvedValue(null);
+  const screen = await openArtist('artist-1');
+
+  expect(await screen.findByLabelText('Radiohead')).toBeOnTheScreen();
   expect(screen.queryByTestId('artist-hero', { includeHiddenElements: true })).toBeNull();
 });
