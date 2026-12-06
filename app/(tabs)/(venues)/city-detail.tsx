@@ -15,6 +15,7 @@ import { formatPlace } from '@/utils/place';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { useTabletLayout } from '@/utils/tablet';
 import { useSyncContext } from '@/contexts/SyncContext';
+import CityMapCard from '@/components/venues/CityMapCard';
 
 interface VenueWithStats {
   id: string;
@@ -248,6 +249,7 @@ export default function CityDetailScreen() {
         scrollToOverflowEnabled={nativeHeader}
       >
         {nativeHeader && <View style={styles.largeTitleDetails}>{details}</View>}
+        <CityMapCard city={city as string} country={country as string} />
         {venues.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyStateText}>{t('geo.noVenuesInCity')}</Text>

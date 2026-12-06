@@ -318,6 +318,7 @@ export default {
   map: {
     title: 'Cities Map',
     openCities: 'Show cities on a map',
+    openCity: 'Show {{city}} on the cities map',
     subtitle: 'Every city you saw a concert in',
     loading: 'Loading the map...',
     loadFailed: 'Failed to load the map',

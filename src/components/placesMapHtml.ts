@@ -30,12 +30,14 @@ function toScriptString(text: string): string {
 }
 
 // The Android map: Leaflet in a WebView, with the same pills as the iOS map. With `fit`, the
-// map shows the whole of `start` (fitRegion) instead of a continent around its centre.
+// map shows the whole of `start` (fitRegion) instead of a continent around its centre. A
+// `still` map has no zoom buttons (the city's map card; its touches go to the card).
 export function buildPlacesMapHtml(
   pins: MapPin[],
   start: Region,
   colors: PillColors,
   fit = false,
+  still = false,
 ): string {
   const south = Number(start.latitude) - Number(start.latitudeDelta) / 2;
   const north = Number(start.latitude) + Number(start.latitudeDelta) / 2;
@@ -73,7 +75,7 @@ export function buildPlacesMapHtml(
 <body>
 <div id="map"></div>
 <script>
-var map=L.map('map',{zoomControl:true})${view};
+var map=L.map('map',{zoomControl:${!still}})${view};
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
   maxZoom:19,
   attribution:'© OpenStreetMap'

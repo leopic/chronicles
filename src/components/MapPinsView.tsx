@@ -5,6 +5,7 @@ import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import { Space } from '@/utils/spacing';
 import PlacesMap from './PlacesMap';
+import type { Region } from 'react-native-maps';
 import type { MapPin } from './mapPins';
 
 interface MapPinsViewProps {
@@ -15,6 +16,8 @@ interface MapPinsViewProps {
   emptySubtitle: string;
   // Start with every pin in view (see PlacesMap).
   fitAll?: boolean;
+  // Where to start, once the pins are in (see PlacesMap's region).
+  regionFor?: (pins: MapPin[]) => Region | undefined;
 }
 
 // A places map with its loading, empty and error states, shared by the cities, countries and artist maps.
@@ -23,6 +26,7 @@ export default function MapPinsView({
   emptyTitle,
   emptySubtitle,
   fitAll = false,
+  regionFor,
 }: MapPinsViewProps) {
   const { t } = useTranslation();
   const colors = useChronicleColors();
@@ -92,5 +96,5 @@ export default function MapPinsView({
     );
   }
 
-  return <PlacesMap pins={pins} fitAll={fitAll} />;
+  return <PlacesMap pins={pins} fitAll={fitAll} region={regionFor?.(pins)} />;
 }
