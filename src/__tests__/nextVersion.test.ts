@@ -94,7 +94,8 @@ describe('release.yml', () => {
     );
     for (const step of checkouts)
       expect(step.with).toMatchObject({ ref: '${{ github.event.workflow_run.head_sha }}' });
-    expect(JSON.stringify(workflow)).not.toContain('GITHUB_SHA');
+    // main's newest commit, not the one CI tested.
+    expect(JSON.stringify(workflow)).not.toMatch(/GITHUB_SHA|github\.sha/);
   });
 
   it('gives no job a write token of its own', () => {

@@ -16,13 +16,15 @@ on:
     branches: [main]
 
 # Job 1 installs and runs project tooling with a read-only token. Job 2 runs no install, only
-# main's own version script, and writes as Chronicles Encore: a GitHub App with contents rights
+# the version script of the commit CI tested (on main), and writes as Chronicles Encore: a GitHub App with contents rights
 # on this repo only, whose key lives in the main-only `release` environment. It is the one actor
 # besides the owner that the "tags: owner only" ruleset lets create tags.
 permissions: {}
 
-# One release at a time, in push order. A run that waits behind another and is replaced by a
-# newer push is fine: the newer run releases every commit since the last release.
+# One release at a time. GitHub keeps one waiting run per group, and a newer one replaces it.
+# Usually that's fine: CI cancels its own older runs on main, so the run that survives is the
+# newest commit and releases everything since the last release. A CI run re-run by hand can
+# replace a newer one's waiting release, though; then that commit waits for the next push.
 concurrency:
   group: release
   cancel-in-progress: false
@@ -109,6 +111,9 @@ jobs:
           # tr: notes edited in the web UI can end their lines in CRLF.
           last_fingerprint=$(gh release view "$last" --repo "$REPO" --json body -q .body \
             | tr -d '\r' | sed -n 's/^<!-- fingerprint: \([0-9a-f]\{40\}\) -->$/\1/p')
+          # Only a commit on main gets a tag: the trigger checks the event, this checks the commit.
+          git merge-base --is-ancestor "$HEAD_SHA" origin/main \
+            || { echo "$HEAD_SHA is not on main." >&2; exit 1; }
           git log "$last..$HEAD_SHA" --format=%s > subjects.txt
           if [ ! -s subjects.txt ]; then
             echo "Nothing new since $last." >> "$GITHUB_STEP_SUMMARY"
