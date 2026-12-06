@@ -131,19 +131,22 @@ Use `useChronicleColors()` for every color value — never hardcode hex. The hoo
 
 ### When to run Maestro
 
-Maestro doesn't run on PRs (the CI runner's simulator is too flaky); the headless
-integration tests cover screens and navigation there. What only Maestro catches is a
-Release build that won't launch or crashes natively, so **any native change must pass
-Maestro both locally and on CI before merging**: Expo SDK or `expo-*` bumps, React
-Native, dependencies with native code, `app.config.js` and its plugins, including
-Dependabot PRs for any of these. The `Native fingerprint` check comments on any PR that
-changes the iOS fingerprint as a reminder; it doesn't block merging.
+Maestro runs only on PRs that change the iOS native fingerprint; on the others, the headless
+integration tests cover screens and navigation. What only Maestro catches is a Release
+build that won't launch or crashes natively, so **any native change must pass Maestro both
+locally and on CI before merging**: Expo SDK or `expo-*` bumps, React Native, dependencies
+with native code, `app.config.js` and its plugins, including Dependabot PRs for any of
+these. On such a PR the `Native fingerprint` workflow comments and runs E2E by itself, as
+the `Native fingerprint / E2E` check. It isn't a required check: a flaky run doesn't block
+merging, so read it before you merge. E2E builds and tests on two runners, because Maestro's
+driver failed far more often on the runner that had just built the app.
 
 - Locally: `yarn test:e2e` needs a booted simulator with the app installed and launched
   once (it seeds the app's database, so use a dedicated simulator, not one with real data).
   With more than one booted simulator that has the app, the scripts stop and list them; pick
   one with `SIMULATOR_UDID=<udid> yarn test:e2e` (the seed and the flows use the same one).
-- On CI: `gh workflow run e2e.yml --ref <branch>`. The native build is cached by
+- On CI: runs by itself on a PR with a native change; on any other branch,
+  `gh workflow run e2e.yml --ref <branch>`. The native build is cached by
   fingerprint, but caches from a PR branch aren't shared, so the first run on a branch
   usually rebuilds from scratch (~27 min); re-runs on the same branch take ~9 min.
 
