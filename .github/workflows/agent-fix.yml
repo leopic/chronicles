@@ -192,10 +192,15 @@ jobs:
       # reads its config from CLAUDE_CONFIG_DIR (the job env), and the guard file there is
       # pre-written, root-owned, read-only, and immutable; its parents (/etc/claude-config, /etc)
       # are root-owned, so the runner cannot rename the config dir to swap in its own file either.
-      # The dir itself is the runner's, so Claude Code still writes its runtime files; a test can
-      # still drop other config there (.claude.json mcpServers, agent/skill/command files), which
-      # loads at startup, before the agent runs and before any such write — a residual tracked
-      # separately. The action's own write lands in the ignored ~/.claude, so it still runs.
+      # The dir itself is the runner's, so Claude Code still writes its runtime files. The other
+      # code-execution config a test could drop there is closed off too: --strict-mcp-config
+      # (claude_args) ignores ambient MCP config (.claude.json and .mcp.json servers; the action's
+      # own --mcp-config still loads, but no mcp__ tool is allowed), and the managed
+      # allowManagedHooksOnly runs only managed hooks, so no settings/frontmatter/plugin hook
+      # fires. A dropped skill, command or agent file has nothing to run it: --allowedTools names
+      # no Skill or Agent tool, and a skill's body runs only when invoked. Plugins need
+      # enabledPlugins in a settings file, and the only one read is the locked guard file. The
+      # action's own write lands in the ignored ~/.claude, so it still runs.
 
       # Then root goes: it lets code leave the isolation and read the Claude process, through
       # sudo or Docker (root containers). sudo also leaves the PATH, so the action's own
@@ -347,6 +352,7 @@ jobs:
             --max-turns 80
             --add-dir ${{ runner.temp }}/agent-io
             --setting-sources user
+            --strict-mcp-config
             --allowedTools "Bash(yarn test *),Bash(yarn lint *),Bash(npx tsc --noEmit *),Bash(npx expo export *),Bash(git status *),Bash(git diff *),Bash(git log *),Edit(./src/**),Edit(./app/**),Edit(/${{ runner.temp }}/agent-io/**)"
 
       # Everything the agent changed, against the commit it started from. The publish job

@@ -284,6 +284,8 @@ it('allows no tool that writes outside the project or to GitHub', () => {
   expect(args).not.toMatch(/--dangerously|bypassPermissions/);
   // Settings files in the checkout (git ignores .claude/) are not loaded.
   expect(args).toMatch(/^--setting-sources user$/m);
+  // No ambient MCP config is honored: a .claude.json or .mcp.json server a test drops can't run.
+  expect(args).toMatch(/^--strict-mcp-config$/m);
 });
 
 it('restores no cache into the agent job', () => {
