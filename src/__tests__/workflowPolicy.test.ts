@@ -867,6 +867,18 @@ describe('native-fingerprint.yml', () => {
     expect(checkout?.with?.['persist-credentials']).toBe(false);
   });
 
+  // A native change runs Maestro on the PR itself, as a check, with no secrets and no write.
+  it('runs E2E on the PR only when the fingerprint changed, read-only', () => {
+    const e2e = fingerprint.jobs.e2e;
+    expect(e2e.uses).toBe('./.github/workflows/e2e.yml');
+    expect(e2e.needs).toBe('fingerprint');
+    expect(e2e.if).toBe("needs.fingerprint.outputs.changed == 'true'");
+    expect(e2e.permissions).toEqual({ contents: 'read' });
+    expect(e2e.secrets).toBeUndefined();
+    const step = fingerprint.jobs.fingerprint.steps.find((s) => s.id === 'fingerprint');
+    expect(step?.run).toContain('echo "changed=true" >> "$GITHUB_OUTPUT"');
+  });
+
   it('never turns the PR red from the comment job', () => {
     const build = fingerprint.jobs.comment.steps.find((step) =>
       step.run?.includes('native-fingerprint-comment.mjs'),
@@ -889,6 +901,34 @@ it.each([
     expect(step.with?.cache).toBeUndefined();
     expect(step.with?.['package-manager-cache']).toBe(false);
   }
+});
+
+// Build and test run on two runners: Maestro's driver failed far more often right after a full
+// Xcode build in the same job. The test job installs nothing from the project.
+describe('e2e.yml', () => {
+  const e2e = read('e2e.yml');
+
+  it('runs by hand or when a workflow calls it, read-only', () => {
+    expect(Object.keys(e2e.on).sort()).toEqual(['workflow_call', 'workflow_dispatch']);
+    expect(e2e.permissions).toEqual({ contents: 'read' });
+  });
+
+  it('runs the flows on a fresh runner, after the build', () => {
+    const { build, maestro } = e2e.jobs;
+    expect(maestro.needs).toBe('build');
+    expect(build.steps.some((s) => s.run?.includes('xcodebuild'))).toBe(true);
+    expect(maestro.steps.some((s) => s.run?.includes('xcodebuild'))).toBe(false);
+    const upload = build.steps.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
+    const download = maestro.steps.find((s) => s.uses?.startsWith('actions/download-artifact@'));
+    expect(upload?.with?.name).toBe('chronicles-app');
+    expect(download?.with?.name).toBe('chronicles-app');
+  });
+
+  it('installs nothing from the project in the test job', () => {
+    const runs = e2e.jobs.maestro.steps.map((s) => s.run ?? '').join('\n');
+    expect(runs).not.toMatch(/\b(yarn|npm|npx|pnpm|pod)\b/);
+    expect(runs).toContain('.maestro/scripts/run-seeded.sh');
+  });
 });
 
 // GitHub leaves the issue open when the App merges an agent PR, so this workflow closes it.

@@ -1,20 +1,27 @@
 name: E2E
 
-# Runs the seeded Maestro flows against a Release simulator build. Manual
-# only: on the free 3-core macOS runner Maestro's iOS driver sometimes fails to
-# start, and the headless integration tests (src/__tests__/integration/) cover
-# screens and navigation on every PR. Native changes (Expo SDK and other native
-# upgrades) must pass it before merging — see CLAUDE.md:
+# Runs the seeded Maestro flows against a Release simulator build. It runs by
+# itself on PRs that change the iOS native fingerprint (native-fingerprint.yml
+# calls it), and by hand on any branch:
 #   gh workflow run e2e.yml --ref <branch>
+# Other PRs skip it: the headless integration tests (src/__tests__/integration/)
+# cover screens and navigation on every PR.
+#
+# Build and test are two jobs on two runners. On the free 3-core macOS runner,
+# Maestro's iOS driver often failed to start right after a full Xcode build in
+# the same job (about 4 in 10 first tries, against about 1 in 7 with a cached
+# build): a fresh runner for the flows gives every run the conditions of a retry.
 # The empty-state onboarding flow is left out: it syncs live from setlist.fm,
 # which needs a real API key and network access.
 on:
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
-# Runs are started deliberately and are expensive; never cancel one in flight.
+# A run started by hand is never cancelled in flight. On a PR, a newer push cancels the run
+# for the old commit (native-fingerprint.yml's own concurrency group).
 concurrency:
   group: e2e-${{ github.ref }}
   cancel-in-progress: false
@@ -32,13 +39,14 @@ env:
   EXPO_PUBLIC_OBSERVE_ENVIRONMENT: e2e
 
 jobs:
-  maestro:
-    name: Maestro (iOS)
+  build:
+    name: Build (iOS)
     # Standard arm64 runner: free on public repos. Do not switch to
     # macos-26-xlarge or another larger runner — those are billed even here.
     runs-on: macos-26
-    # Caps the cost of a hung build or simulator.
-    timeout-minutes: 45
+    # Caps the cost of a hung build. A full build usually takes ~22 min, but a slow runner
+    # took 41 (2026-12-06).
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -134,6 +142,47 @@ jobs:
           node node_modules/expo-constants/scripts/getAppConfig.js "$PWD" \
             e2e-build/Chronicles.app/EXConstants.bundle ios false production
 
+      # Handed to the test job, kept for a day. A tarball keeps the bundle's symlinks and modes.
+      - name: Pack the app
+        run: tar -czf "$RUNNER_TEMP/chronicles-app.tgz" -C e2e-build Chronicles.app
+
+      - name: Upload the app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chronicles-app
+          path: ${{ runner.temp }}/chronicles-app.tgz
+          retention-days: 1
+          # A re-run uploads it again; a missing file is a broken build, not "no app".
+          overwrite: true
+          if-no-files-found: error
+          # Already gzipped.
+          compression-level: 0
+
+  maestro:
+    name: Maestro (iOS)
+    needs: build
+    # A fresh runner, not the one that built: see the note at the top.
+    runs-on: macos-26
+    # Caps the cost of a hung simulator.
+    timeout-minutes: 30
+
+    steps:
+      # Only the flows, fixtures and scripts: this job installs nothing from the project.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .maestro
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: chronicles-app
+          path: ${{ runner.temp }}
+
+      - name: Unpack the app
+        run: |
+          mkdir -p e2e-build
+          tar -xzf "$RUNNER_TEMP/chronicles-app.tgz" -C e2e-build
+
       # Pinned release zip with a checksum, not the unpinned get.maestro.mobile.dev script.
       # To bump: change both values (shasum -a 256 of the downloaded zip).
       - name: Install Maestro
@@ -163,8 +212,9 @@ jobs:
           echo "App database never appeared" >&2
           exit 1
 
+      # The script yarn test:e2e runs, called directly: this job has no node_modules.
       - name: Run seeded flows
-        run: yarn test:e2e
+        run: .maestro/scripts/run-seeded.sh
 
       # An app killed by the system (e.g. under memory pressure) leaves no crash
       # report; RunningBoard's log records why the process ended.

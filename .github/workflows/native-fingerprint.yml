@@ -1,12 +1,12 @@
 name: Native fingerprint
 
-# Maestro only runs on demand, and CLAUDE.md requires it for native changes.
-# This compares the PR's iOS fingerprint (computed like the E2E workflow's cache
-# key) with its base and comments when they differ, so a native change — a
-# Dependabot Expo bump, say — can't slip through unnoticed. It never fails the
-# PR. No path filter on purpose: native sources come from many places
-# (package.json, lockfile, config, plugins), and a missed one would silently
-# skip the reminder.
+# CLAUDE.md requires Maestro for native changes. This compares the PR's iOS
+# fingerprint (computed like the E2E workflow's cache key) with its base. When
+# they differ, it comments and runs E2E on the PR, so a native change — a
+# Dependabot Expo bump, say — can't slip through unnoticed. Only a failed E2E
+# run turns the PR red; the fingerprint and the comment never do. No path
+# filter on purpose: native sources come from many places (package.json,
+# lockfile, config, plugins), and a missed one would silently skip the run.
 on:
   pull_request:
     branches: [main]
@@ -28,6 +28,7 @@ jobs:
       contents: read
     outputs:
       ok: ${{ steps.fingerprint.outcome == 'success' }}
+      changed: ${{ steps.fingerprint.outputs.changed }}
 
     steps:
       # The PR's merge commit: main as of the last sync, plus the PR. Its first
@@ -66,6 +67,9 @@ jobs:
             (cd "$side" && yarn install --immutable && npx @expo/fingerprint fingerprint:generate --platform ios > "../out/$side.json")
           done
           (cd head && npx @expo/fingerprint fingerprint:diff ../out/base.json ../out/head.json) > out/diff.json
+          if [ "$(jq -r .hash out/base.json)" != "$(jq -r .hash out/head.json)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Report fingerprint failure
         if: steps.fingerprint.outcome == 'failure'
@@ -105,19 +109,15 @@ jobs:
           path: ${{ runner.temp }}/in
 
       # The fingerprint files come from a job that ran PR code: the script only reads them as
-      # JSON. The branch comes from the event, not from that job.
+      # JSON.
       # Never turns the PR red: a failure here only skips the comment.
       - name: Build the comment
         id: build
         continue-on-error: true
-        env:
-          # Via env, never ${{ }} in the script: branch names are PR-controlled.
-          BRANCH: ${{ github.head_ref }}
-          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
         run: |
           in="$RUNNER_TEMP/in"
           node .github/scripts/native-fingerprint-comment.mjs "$in/base.json" "$in/head.json" "$in/diff.json" \
-            "$BRANCH" "$SAME_REPO" > comment.md
+            > comment.md
           if [ -s comment.md ]; then cat comment.md; else echo "Native fingerprint unchanged."; fi >> "$GITHUB_STEP_SUMMARY"
 
       # One comment per PR, found by its marker and edited in place on later
@@ -145,3 +145,14 @@ jobs:
           else
             gh api -X POST "repos/$REPO/issues/$PR/comments" -f body="$BODY" > /dev/null
           fi
+
+  # A native change needs Maestro before it merges (CLAUDE.md), so the PR runs it here and shows
+  # it in its checks. Only an E2E failure turns the PR red; the check isn't required, so a flaky
+  # run doesn't block a merge. It runs the PR's code with a read-only token and no secrets.
+  e2e:
+    name: E2E
+    needs: fingerprint
+    if: needs.fingerprint.outputs.changed == 'true'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e.yml

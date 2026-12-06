@@ -1,15 +1,15 @@
 // Turns two @expo/fingerprint results (PR base and head) into the body of the
-// PR comment that reminds us to run Maestro. Prints nothing when the native
+// PR comment that says Maestro runs on the PR. Prints nothing when the native
 // fingerprint is unchanged.
 //
 // The files come from a job that ran the PR's code, so they are untrusted: only a hex hash,
 // a known op and a name with no backtick or line break get into the comment.
 //
-// Usage: node native-fingerprint-comment.mjs <base.json> <head.json> <diff.json> <branch> <same-repo>
+// Usage: node native-fingerprint-comment.mjs <base.json> <head.json> <diff.json>
 import { readFileSync } from 'node:fs';
 import process from 'node:process';
 
-const [baseFile, headFile, diffFile, branch, sameRepo] = process.argv.slice(2);
+const [baseFile, headFile, diffFile] = process.argv.slice(2);
 const base = JSON.parse(readFileSync(baseFile, 'utf8'));
 const head = JSON.parse(readFileSync(headFile, 'utf8'));
 const diff = JSON.parse(readFileSync(diffFile, 'utf8'));
@@ -39,21 +39,14 @@ const changes = diff.map((entry) => {
 });
 const listed = changes.slice(0, MAX_LISTED);
 
-// The command is meant to be pasted into a shell, and branch names are PR-controlled: show
-// it only for a name with no shell characters, on a branch of this repo (a fork's `main`
-// would run Maestro on ours).
-const ciRun =
-  sameRepo === 'true' && /^[A-Za-z0-9._/-]+$/.test(branch ?? '')
-    ? `\`gh workflow run e2e.yml --ref '${branch}'\``
-    : "run `e2e.yml` on this PR's branch (it is in a fork, or its name isn't safe in a shell)";
 if (changes.length > MAX_LISTED) listed.push(`- …and ${changes.length - MAX_LISTED} more`);
 
 process.stdout.write(`### Native fingerprint changed
 
-This PR changes the iOS native fingerprint (\`${base.hash.slice(0, 7)}\` → \`${head.hash.slice(0, 7)}\`), which the headless tests can't see. Per CLAUDE.md, run Maestro before merging:
+This PR changes the iOS native fingerprint (\`${base.hash.slice(0, 7)}\` → \`${head.hash.slice(0, 7)}\`), which the headless tests can't see. Per CLAUDE.md, Maestro must pass before merging:
 
+- On CI: it runs on this PR by itself, as the **E2E / Maestro (iOS)** check
 - Locally: \`yarn test:e2e\`
-- On CI: ${ciRun}
 
 <details><summary>Changed native sources (${changes.length})</summary>
 
