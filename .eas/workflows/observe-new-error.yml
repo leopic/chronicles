@@ -41,6 +41,6 @@ jobs:
               --retry 3 --retry-all-errors -X POST \
               -H "Accept: application/vnd.github+json" \
               -H "X-GitHub-Api-Version: 2022-11-28" \
-              https://api.github.com/repos/leopic/my-setlisfm/actions/workflows/observe-intake.yml/dispatches \
+              https://api.github.com/repos/leopic/chronicles/actions/workflows/observe-intake.yml/dispatches \
               -d "{\"ref\":\"main\",\"inputs\":{\"fingerprint\":\"$FINGERPRINT\"}}"
           echo "Started the intake for $FINGERPRINT."
