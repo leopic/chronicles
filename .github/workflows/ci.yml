@@ -92,5 +92,5 @@ jobs:
           persist-credentials: false
       - name: Lock the config settings file and verify it holds
         run: |
-          bash .github/scripts/lock-settings.sh lock /opt/claude-config/claude
-          bash .github/scripts/lock-settings.sh verify /opt/claude-config/claude
+          bash .github/scripts/lock-settings.sh lock /etc/claude-config/claude
+          bash .github/scripts/lock-settings.sh verify /etc/claude-config/claude

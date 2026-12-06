@@ -228,7 +228,7 @@ it('locks the config settings file out of the agent before it starts', () => {
   const sudoGone = run.indexOf('/etc/sudoers.d');
 
   // Claude Code reads its config from a dir the agent can't tamper with, not ~/.claude.
-  expect(fix.env?.CLAUDE_CONFIG_DIR).toBe('/opt/claude-config/claude');
+  expect(fix.env?.CLAUDE_CONFIG_DIR).toBe('/etc/claude-config/claude');
 
   // The lock runs while sudo works; the probes run after root is gone, at the agent's own level.
   const lockCall = run.indexOf('lock-settings.sh lock "$CLAUDE_CONFIG_DIR"');
@@ -265,8 +265,8 @@ it('locks the config settings file out of the agent before it starts', () => {
 it('proves the settings lock on a plain runner in CI', () => {
   const job = read('ci.yml').jobs['lock-settings'];
   const run = job.steps.map((step) => step.run ?? '').join('\n');
-  expect(run).toContain('bash .github/scripts/lock-settings.sh lock /opt/claude-config/claude');
-  expect(run).toContain('bash .github/scripts/lock-settings.sh verify /opt/claude-config/claude');
+  expect(run).toContain('bash .github/scripts/lock-settings.sh lock /etc/claude-config/claude');
+  expect(run).toContain('bash .github/scripts/lock-settings.sh verify /etc/claude-config/claude');
 });
 
 it('allows no tool that writes outside the project or to GitHub', () => {

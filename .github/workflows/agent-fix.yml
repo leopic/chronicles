@@ -123,7 +123,7 @@ jobs:
       # root-owned and the settings file inside immutable, so the agent's subprocess can neither
       # replace the file nor rename the dir. The action still writes its own ~/.claude/settings.json
       # (it hardcodes homedir()), which this dir makes Claude Code ignore, so the action still runs.
-      CLAUDE_CONFIG_DIR: /opt/claude-config/claude
+      CLAUDE_CONFIG_DIR: /etc/claude-config/claude
 
     steps:
       # Round 2 starts from the PR branch: the first fix is already in. All history, so the
@@ -190,7 +190,7 @@ jobs:
       # command of the agent's choosing to mint the next request's credential, outside the
       # sandbox. Managed settings cannot veto it (these keys read from any file). So Claude Code
       # reads its config from CLAUDE_CONFIG_DIR (the job env), and the guard file there is
-      # pre-written, root-owned, read-only, and immutable; its parents (/opt/claude-config, /opt)
+      # pre-written, root-owned, read-only, and immutable; its parents (/etc/claude-config, /etc)
       # are root-owned, so the runner cannot rename the config dir to swap in its own file either.
       # The dir itself is the runner's, so Claude Code still writes its runtime files; a test can
       # still drop other config there (.claude.json mcpServers, agent/skill/command files), which
