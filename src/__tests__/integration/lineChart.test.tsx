@@ -37,7 +37,10 @@ const years = (count: number) =>
 
 async function renderYears(labels: string[]) {
   await render(
-    <LineChart series={[{ label: 'A', color: '#000', data: labels.map((_, i) => i) }]} xLabels={labels} />,
+    <LineChart
+      series={[{ label: 'A', color: '#000', data: labels.map((_, i) => i) }]}
+      xLabels={labels}
+    />,
   );
   const frame = screen.container.queryAll((n) => typeof n.props.onLayout === 'function')[0];
   await fireEvent(frame, 'layout', { nativeEvent: { layout: { width: 300, height: 120 } } });
