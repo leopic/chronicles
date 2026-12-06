@@ -81,9 +81,21 @@ it("zooms a city's map card into the cities map, which closes only from the lead
   expect(zoom.getByTestId('native-map', { includeHiddenElements: true })).toBeTruthy();
 
   await fireEvent.press(city.getByTestId('city-map-card'));
-  await findScreen('map-screen');
+  const map = await findScreen('map-screen');
+  // It lands on a band of the card's shape in the middle, where the map starts on the city, so
+  // the tall map doesn't shrink back over the venues.
+  const target = map.getByTestId('apple-zoom-target', { includeHiddenElements: true });
+  expect(
+    within(target).getByTestId('city-map-zoom-target', { includeHiddenElements: true }),
+  ).toBeTruthy();
   // A pinch or a swipe down is the map's own zoom and pan, not a way out.
   expect(mockPreventDismissal).toHaveBeenCalledWith({
     unstable_dismissalBoundsRect: { maxX: 24 },
   });
+});
+
+it('has no zoom target on the cities map opened from the Cities list', async () => {
+  await act(async () => router.navigate('/(venues)/cities-map'));
+  const map = await findScreen('map-screen');
+  expect(map.queryByTestId('apple-zoom-target', { includeHiddenElements: true })).toBeNull();
 });

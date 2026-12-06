@@ -10,6 +10,9 @@ import { Corner } from '@/utils/radius';
 import PlacesMap from '../PlacesMap';
 import { cityRegion, type MapPin } from '../mapPins';
 import { toCityPins } from '../cityPins';
+// Tall enough for the city and a ring of neighbours, short enough that the venues start above
+// the fold.
+import { MAP_CARD_HEIGHT } from './cityMapCardSize';
 import { ZoomLinkContext, ZoomSource } from '../ui';
 
 // Only the cities the card can show, with a margin for a pill that hangs in from the edge: a
@@ -23,10 +26,6 @@ function nearby(pins: MapPin[], here: { latitude: number; longitude: number }) {
       Math.abs(pin.longitude - here.longitude) <= NEARBY_SPAN / 2,
   );
 }
-
-// Tall enough for the city and a ring of neighbours, short enough that the venues start above
-// the fold.
-const MAP_CARD_HEIGHT = 180;
 
 interface Props {
   city: string;
