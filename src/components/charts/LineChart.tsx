@@ -86,6 +86,14 @@ export default function LineChart({
 
   const nPts = Math.max(...series.map((s) => s.data.length), 2);
 
+  // Thin the x-axis labels so they don't overlap when there are many years: show them all up
+  // to 10, then every 2nd past 10, every 3rd past 15, every 4th past 20, and so on. The first
+  // and last label always show, so the range stays clear.
+  const nXLabels = xLabels.length;
+  const xLabelStep = nXLabels <= 10 ? 1 : Math.ceil((nXLabels - 10) / 5) + 1;
+  const showXLabel = (i: number) =>
+    i === 0 || i === nXLabels - 1 || (i % xLabelStep === 0 && nXLabels - 1 - i >= xLabelStep);
+
   // Spread end-labels so they don't overlap when lines converge
   const labelYs = (() => {
     if (points.length === 0) return new Map<string, number>();
@@ -202,6 +210,7 @@ export default function LineChart({
           ))}
 
           {xLabels.map((lbl, i) => {
+            if (!showXLabel(i)) return null;
             const x = (i / (nPts - 1)) * chartW;
             return (
               <SvgText
