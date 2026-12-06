@@ -84,7 +84,7 @@ Setlist.fm API
     ↓  DataProcessor      (normalizes nested API response)
     ↓  dbOperations       (transactional upsert into SQLite)
     ↓  SyncContext        (broadcasts sync completion timestamp to all screens)
-    ↓  Tab screens        (re-query DB on context change)
+    ↓  Screens            (re-query DB on context change; only the dashboard pulls to refresh)
 ```
 
 ### Key Modules

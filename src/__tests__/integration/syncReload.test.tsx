@@ -154,3 +154,9 @@ it.each(cases.filter(([tab]) => tab !== '(stats)').map(([tab, testID]) => [tab, 
     expect(screen.getByTestId(testID).queryAll((n) => !!n.props.refreshControl)).toHaveLength(0);
   },
 );
+
+// The other side of the checks above: the same query finds the dashboard's pull.
+it('keeps the pull to refresh on the dashboard', async () => {
+  await findScreen('dashboard-screen');
+  expect(screen.getByTestId('dashboard-scroll').props.refreshControl).toBeTruthy();
+});
