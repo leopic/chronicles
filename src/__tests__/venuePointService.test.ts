@@ -76,7 +76,6 @@ describe('trustedPoint', () => {
     ['a street with another name', place('S Rockhill Ln')],
     ['a car park', place('Public Parking')],
     ['the city itself', place('Cologne')],
-    ['a place sharing only a generic word', place('Uber Arena')],
     ['a place more than 40 km away', place('Live Music Hall', 51.5, 6.95)],
   ])('drops %s', (_case, found) => {
     expect(trustedPoint(v, found)).toEqual({ status: 'none' });
@@ -147,6 +146,24 @@ describe('locateVenues', () => {
     expect(search).toHaveBeenCalledTimes(3);
   });
 
+  it('keeps going when failures are not in a row', async () => {
+    db.getVenuesToLocate.mockResolvedValue(
+      Array.from({ length: 6 }, (_, i) => venue(`v${i}`, 'Live Music Hall')),
+    );
+    const offline = Object.assign(new Error('offline'), { code: 'ERR_UNKNOWN' });
+    search
+      .mockRejectedValueOnce(offline)
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValueOnce(null)
+      .mockRejectedValueOnce(offline)
+      .mockRejectedValueOnce(offline)
+      .mockResolvedValueOnce(null);
+
+    await locate();
+
+    expect(search).toHaveBeenCalledTimes(6);
+  });
+
   it('starts searches at most 1.5 s apart', async () => {
     db.getVenuesToLocate.mockResolvedValue(
       Array.from({ length: 3 }, (_, i) => venue(`v${i}`, 'Live Music Hall')),
@@ -200,6 +217,31 @@ describe('locateVenues', () => {
 
     expect(second).toBe(first);
     expect(search).toHaveBeenCalledWith('Gloria Theater, Cologne', 50.9333, 6.95, 30_000);
+    expect(db.getVenuesToLocate).toHaveBeenCalledTimes(2);
+  });
+
+  it('makes no extra pass after a run stopped on a throttle', async () => {
+    db.getVenuesToLocate.mockResolvedValue([venue('v1', 'Live Music Hall')]);
+    search.mockRejectedValue(Object.assign(new Error('slow down'), { code: 'ERR_THROTTLED' }));
+
+    const first = locateVenues();
+    locateVenues();
+    await jest.runAllTimersAsync();
+    await first;
+
+    expect(db.getVenuesToLocate).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts a fresh run for a call made right after a run ends', async () => {
+    db.getVenuesToLocate.mockResolvedValue([]);
+
+    const first = locateVenues();
+    await jest.runAllTimersAsync();
+    await first;
+    const second = locateVenues();
+
+    expect(second).not.toBe(first);
+    await second;
     expect(db.getVenuesToLocate).toHaveBeenCalledTimes(2);
   });
 

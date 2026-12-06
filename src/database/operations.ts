@@ -356,7 +356,9 @@ export class DatabaseOperations {
        LEFT JOIN venue_points p ON p.venueId = v.id
        WHERE p.venueId IS NULL
          AND v.name IS NOT NULL AND v.name != ''
-         AND c.coordsLat IS NOT NULL AND c.coordsLong IS NOT NULL`,
+         AND c.coordsLat IS NOT NULL AND c.coordsLong IS NOT NULL
+       -- Random order: a few venues whose search always fails can't block the rest every sync.
+       ORDER BY RANDOM()`,
     );
   }
 

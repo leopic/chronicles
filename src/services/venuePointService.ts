@@ -29,10 +29,11 @@ export function locateVenues(): Promise<void> {
     passAgain = true;
     return running;
   }
-  running = locateAll().finally(() => {
-    running = null;
+  const run = locateAll().finally(() => {
+    if (running === run) running = null;
   });
-  return running;
+  running = run;
+  return run;
 }
 
 async function locateAll(): Promise<void> {
@@ -47,6 +48,9 @@ async function locateAll(): Promise<void> {
   } catch {
     // Best effort: the venues keep their city's point.
   }
+  // Right after the last check of passAgain, with no await between: a call from now on starts a
+  // fresh run instead of joining one that won't look again.
+  running = null;
 }
 
 // One pass over the venues not searched yet. True when it stopped early.
