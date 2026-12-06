@@ -194,7 +194,9 @@ out of `package.json`. CLI and skills are pinned to the same version; bump them 
 
 ### Releases
 
-Every push to `main` gets a GitHub release (`.github/workflows/release.yml`), versioned by
+Every push to `main` gets a GitHub release once its CI passes (`.github/workflows/release.yml`,
+started by the end of the `CI` run). A red CI makes no release; the next green one covers its
+commits. Versioned by
 `.github/scripts/next-version.mjs` from the commits since the last release:
 
 - **major**: the iOS native fingerprint changed (it needs a new build; older builds get no OTA
