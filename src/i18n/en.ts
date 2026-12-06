@@ -239,10 +239,13 @@ export default {
   // Artists
   artists: {
     title: 'Artists',
-    subtitle: '{{count}} artist',
-    subtitle_other: '{{count}} artists',
+    // On a phone the grid shows no dates next to the artists, so the subtitle names the order.
+    subtitleRecent: '{{count}} artist (sorted by most recent)',
+    subtitleRecent_other: '{{count}} artists (sorted by most recent)',
     subtitleSorted: '{{count}} artist (sorted by concert count)',
     subtitleSorted_other: '{{count}} artists (sorted by concert count)',
+    subtitleAlphabetical: '{{count}} artist (sorted by name)',
+    subtitleAlphabetical_other: '{{count}} artists (sorted by name)',
     searchPlaceholder: 'Search artists...',
     playedWithOne: 'Played with {{name}}',
     playedWithTwo: 'Played with {{first}} and {{second}}',
