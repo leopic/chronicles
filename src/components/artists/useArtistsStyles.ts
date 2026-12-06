@@ -6,6 +6,7 @@ import { Space } from '@/utils/spacing';
 import { Corner, Radius } from '@/utils/radius';
 
 const ACCENT_WIDTH = 2.5;
+const TILE_BADGE_HEIGHT = 24;
 
 // One StyleSheet for the whole screen: the screen calls this once and passes the result
 // down to its sections.
@@ -183,9 +184,23 @@ export function useArtistsStyles() {
       ...Type.subheadline,
       color: colors.textPrimary,
     },
-    tileCount: {
-      ...Type.caption,
-      color: colors.textMuted,
+    // The count of shows on the photo's corner: a solid chip in the screen color, which reads on
+    // any photo (glass went dark on dark photos).
+    tileBadge: {
+      backgroundColor: colors.background,
+      position: 'absolute',
+      right: Space.s8,
+      bottom: Space.s8,
+      minWidth: TILE_BADGE_HEIGHT,
+      height: TILE_BADGE_HEIGHT,
+      paddingHorizontal: Space.s8,
+      borderRadius: TILE_BADGE_HEIGHT / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    tileBadgeText: {
+      ...Type.captionStrong,
+      color: colors.textPrimary,
     },
     // A letter heading above the artists filed under it (alphabetical sort only).
     sectionHeader: {

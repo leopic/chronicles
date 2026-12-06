@@ -1,4 +1,4 @@
-import { Text, Pressable } from 'react-native';
+import { Text, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { Link, type Href } from 'expo-router';
 import ArtistImage from '@/components/ArtistImage';
@@ -28,22 +28,28 @@ export default function ArtistTile({ styles, artist, size, href }: Props) {
           accessibilityLabel={`${artist.name}, ${t('common.show', { count: artist.concertCount })}`}
           accessibilityHint={t('artists.viewConcertsHint')}
         >
-          {/* The photo grows into the artist screen's hero. */}
-          <ZoomSource>
-            <ArtistImage
-              mbid={artist.mbid}
-              imageUrl={artist.imageUrl}
-              name={artist.name}
-              tile
-              tileSize={size}
-            />
-          </ZoomSource>
+          <View>
+            {/* The photo grows into the artist screen's hero. */}
+            <ZoomSource>
+              <ArtistImage
+                mbid={artist.mbid}
+                imageUrl={artist.imageUrl}
+                name={artist.name}
+                tile
+                tileSize={size}
+              />
+            </ZoomSource>
+            {/* Shows seen, on the photo's corner; outside the zoom, so it stays behind. One show
+                is the usual case, so only a repeat gets a badge. */}
+            {artist.concertCount > 1 && (
+              <View style={styles.tileBadge} testID="artist-tile-count">
+                <Text style={styles.tileBadgeText}>{artist.concertCount}</Text>
+              </View>
+            )}
+          </View>
           {/* Sized like the photo: the link's child can drop the Pressable's width. */}
-          <Text style={[styles.tileName, { width: size }]} numberOfLines={1}>
+          <Text style={[styles.tileName, { width: size }]} numberOfLines={2}>
             {artist.name}
-          </Text>
-          <Text style={[styles.tileCount, { width: size }]}>
-            {t('common.show', { count: artist.concertCount })}
           </Text>
         </Pressable>
       </Link>
