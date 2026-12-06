@@ -5,15 +5,23 @@ An iOS and Android app for your concert history. It syncs the concerts you've ma
 <table>
   <tr>
     <td><img src="docs/screenshots/dashboard.jpg" alt="Dashboard: totals, on this day and a timeline per year" width="200"></td>
-    <td><img src="docs/screenshots/setlist.jpg" alt="Setlist of a concert under the artist's photo, with how often each song was heard live" width="200"></td>
-    <td><img src="docs/screenshots/stats.jpg" alt="Stats: top 5 artists over time and milestones" width="200"></td>
-    <td><img src="docs/screenshots/map.jpg" alt="Map of every venue, colored by number of visits" width="200"></td>
+    <td><img src="docs/screenshots/artists.jpg" alt="Artists as a photo grid, with the number of shows on the photo of each artist seen more than once" width="200"></td>
+    <td><img src="docs/screenshots/artist.jpg" alt="An artist's concerts by year, under the artist's photo" width="200"></td>
   </tr>
   <tr>
     <td align="center">Dashboard</td>
+    <td align="center">Artists</td>
+    <td align="center">Artist</td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/setlist.jpg" alt="Setlist of a concert under the artist's photo, with how often each song was heard live" width="200"></td>
+    <td><img src="docs/screenshots/stats.jpg" alt="Stats: top 5 artists over time and milestones" width="200"></td>
+    <td><img src="docs/screenshots/map.jpg" alt="Map of the cities with concerts, each with its number of shows" width="200"></td>
+  </tr>
+  <tr>
     <td align="center">Setlist</td>
     <td align="center">Stats</td>
-    <td align="center">Venues map</td>
+    <td align="center">Cities map</td>
   </tr>
 </table>
 
@@ -23,7 +31,8 @@ An iOS and Android app for your concert history. It syncs the concerts you've ma
 
 - Concert timeline with full setlists, covers and guest appearances
 - How often you heard each song live, and "on this day" for past shows around today's date, on the Dashboard and in a Home Screen widget
-- Artists and venues, venues broken down by continent, country and city, every city and country on a map, and the cities of each artist
+- Artists as a photo grid that zooms into each artist, with the cities you saw them in on a map
+- Venues by continent, country and city, with every city and country on a map
 - Stats: shows per year, top artists over time, top day by era and milestones
 - Incremental sync: re-syncing only fetches what's new
 - Light and dark mode, phone and tablet layouts
