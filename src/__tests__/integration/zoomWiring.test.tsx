@@ -1,4 +1,6 @@
+import { Dimensions } from 'react-native';
 import { router } from 'expo-router';
+import { Space } from '@/utils/spacing';
 import { act, fireEvent, within } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
@@ -85,9 +87,13 @@ it("zooms a city's map card into the cities map, which closes only from the lead
   // It lands on a band of the card's shape in the middle, where the map starts on the city, so
   // the tall map doesn't shrink back over the venues.
   const target = map.getByTestId('apple-zoom-target', { includeHiddenElements: true });
-  expect(
-    within(target).getByTestId('city-map-zoom-target', { includeHiddenElements: true }),
-  ).toBeTruthy();
+  const band = within(target).getByTestId('city-map-zoom-target', { includeHiddenElements: true });
+  // The card's shape: the screen's width, and the card's height scaled to it (the card is the
+  // screen less its two edge margins wide, 180 pt high).
+  const { width, height } = band.props.style;
+  const cardWidth = Dimensions.get('window').width - 2 * Space.edge;
+  expect(width).toBe(Dimensions.get('window').width);
+  expect(height / width).toBeCloseTo(180 / cardWidth);
   // A pinch or a swipe down is the map's own zoom and pan, not a way out.
   expect(mockPreventDismissal).toHaveBeenCalledWith({
     unstable_dismissalBoundsRect: { maxX: 24 },
