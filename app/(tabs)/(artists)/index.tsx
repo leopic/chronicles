@@ -18,6 +18,7 @@ import {
   letterIndexRoom,
   tabBarRoom,
 } from '@/components/ui';
+import { LETTER_INDEX_WIDTH } from '@/components/ui/letterIndexRoom';
 import { useTranslation } from 'react-i18next';
 import ArtistDetailPane from '@/components/panes/ArtistDetailPane';
 import ArtistRow from '@/components/artists/ArtistRow';
@@ -35,14 +36,16 @@ import { useScreenReady } from '@/utils/useScreenReady';
 
 // The A–Z strip files an artist under its name.
 const artistName = (artist: ArtistWithStats) => artist.name;
+// A grid item files under its header's letter, or its first artist's.
+const gridItemName = (
+  item: { kind: 'header'; letter: string } | { kind: 'row'; artists: ArtistWithStats[] },
+) => (item.kind === 'header' ? item.letter : item.artists[0].name);
 
 export default function ArtistsScreen() {
   const { t } = useTranslation();
   const { isTablet, sidebarWidth } = useTabletLayout();
   const styles = useArtistsStyles();
   const { width: windowWidth } = useWindowDimensions();
-  // 3 tiles across: window minus the two edge gutters (16) and the two 12px gaps between tiles.
-  const tileSize = Math.floor((windowWidth - 32 - 24) / 3);
   const colors = useChronicleColors();
   // Phone: the native large title, which collapses as the list scrolls. The iPad keeps its own
   // header above the sidebar list.
@@ -73,6 +76,15 @@ export default function ArtistsScreen() {
           artist.disambiguation?.toLowerCase().includes(searchQuery.toLowerCase()),
       )
     : artists;
+
+  // By name, the A–Z strip on the right jumps to a letter.
+  const showLetterIndex =
+    sortOption === 'alphabetical' && hasLetterIndex(filteredArtists, artistName);
+  // 3 tiles across: window minus the two edge gutters (16) and the two 12px gaps between tiles,
+  // and the strip's room while it shows.
+  const tileSize = Math.floor(
+    (windowWidth - 32 - 24 - (showLetterIndex ? LETTER_INDEX_WIDTH : 0)) / 3,
+  );
 
   // Load on focus, and again when a sync ends while the screen is open. Not
   // useFocusEffect(useCallback(…)): React Compiler keeps only the useCallback deps the
@@ -283,8 +295,6 @@ export default function ArtistsScreen() {
   );
 
   // On a phone the subtitle and controls scroll with the list, under the large title.
-  const showLetterIndex =
-    sortOption === 'alphabetical' && hasLetterIndex(filteredArtists, artistName);
   const list = (largeTitleHeader?: React.ReactElement) => (
     <LegendList
       // Rows read the screen's styles, and a list redraws a row only when
@@ -328,7 +338,7 @@ export default function ArtistsScreen() {
       contentInsetAdjustmentBehavior={largeTitleHeader ? 'automatic' : undefined}
       onScroll={largeTitleHeader ? listTop.onScroll : undefined}
       scrollToOverflowEnabled={!!largeTitleHeader}
-      contentContainerStyle={tabBarRoom(!!largeTitleHeader)}
+      contentContainerStyle={[tabBarRoom(!!largeTitleHeader), showLetterIndex && letterIndexRoom]}
       keyboardShouldPersistTaps="handled"
       data={gridItems}
       keyExtractor={(item) => item.key}
@@ -348,7 +358,6 @@ export default function ArtistsScreen() {
     />
   );
 
-  // By name, the A–Z strip on the right jumps to a letter.
   const letterIndex = showLetterIndex && (
     <ListLetterIndex list={listRef} items={filteredArtists} nameOf={artistName} top={listTop.top} />
   );
@@ -386,6 +395,10 @@ export default function ArtistsScreen() {
           <Text style={[styles.headerSubtitle, styles.largeTitleSubtitle]}>{subtitle}</Text>
           {controls}
         </>,
+      )}
+      {/* On the grid, a letter jumps to its header. */}
+      {showLetterIndex && (
+        <ListLetterIndex list={listRef} items={gridItems} nameOf={gridItemName} top={listTop.top} />
       )}
     </SafeAreaView>
   );
