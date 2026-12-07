@@ -36,16 +36,35 @@ check() {
   if "$@"; then echo "✔ $name"; else echo "✘ $name"; failed+=("$name"); fi
 }
 
+# The same scope as CI on a PR (#356): only .github/ or .eas/ changed → only the tests that read
+# them, and no bundle. Anything else runs every check.
+scope=app
+TESTS=
+while IFS='=' read -r key value; do
+  case $key in
+    scope) scope=$value ;;
+    tests) TESTS=$value ;;
+  esac
+done < <(bash .github/scripts/ci-scope.sh)
+[ "$scope" = ci ] && echo "verify: only .github/ or .eas/ changed: the CI tests only, no bundle"
+
 bundle_dir=$(mktemp -d)
 trap 'rm -rf "$bundle_dir"' EXIT
 
 check Install yarn install --immutable
 check Lint yarn lint
 check "Markdown format" npx prettier --check '**/*.md'
-check Test yarn test
+if [ "$scope" = ci ]; then
+  # shellcheck disable=SC2086 # TESTS is a list of test files.
+  check "Test (CI files only)" yarn test $TESTS
+else
+  check Test yarn test
+fi
 check Typecheck npx tsc --noEmit
 check "React Doctor" yarn react-doctor --scope changed --base origin/main --blocking warning --no-score --no-supply-chain
-check Bundle npx expo export --platform ios --output-dir "$bundle_dir"
+if [ "$scope" != ci ]; then
+  check Bundle npx expo export --platform ios --output-dir "$bundle_dir"
+fi
 
 # Same paths as expo-doctor.yml: it calls the Expo API, so it runs only for dependency changes.
 if ! git diff --quiet origin/main... -- package.json yarn.lock app.config.js; then

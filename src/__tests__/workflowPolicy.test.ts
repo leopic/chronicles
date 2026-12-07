@@ -16,6 +16,7 @@ import { parse } from 'yaml';
 // from pushing, reading the Claude token or reaching a write token. See the comments there.
 type Step = {
   id?: string;
+  if?: string;
   name?: string;
   uses?: string;
   run?: string;
@@ -794,13 +795,21 @@ it('blocks on new React Doctor issues in the required CI job', () => {
 describe('scripts/verify.sh', () => {
   const repoFile = (path: string) => readFileSync(join(__dirname, '../..', path), 'utf8');
   const verify = repoFile('scripts/verify.sh');
-  const setup = ['Enable Corepack', 'Locate Yarn cache'];
+  // Scope writes GitHub outputs; verify.sh reads the same script's answer itself (below).
+  const setup = ['Enable Corepack', 'Locate Yarn cache', 'Scope'];
   // The bundle goes to a temp folder locally, so the output path may differ.
   const withoutOutputDir = (command: string) => command.replace(/ --output-dir \S+/, '');
+  // Shell comments (a shellcheck directive) aren't part of the command.
+  const withoutComments = (command: string) =>
+    command
+      .split('\n')
+      .filter((line) => line.trim() && !line.trim().startsWith('#'))
+      .join('\n')
+      .trim();
   const commands = (job: Job) =>
     job.steps
       .filter((step) => step.run && !setup.includes(step.name ?? ''))
-      .map((step) => withoutOutputDir(step.run ?? ''));
+      .map((step) => withoutOutputDir(withoutComments(step.run ?? '')));
   // Only real `check <Name> <command>` lines count, not comments or other text.
   const checked = [...verify.matchAll(/^\s*check (?:"[^"]+"|\S+) (.+)$/gm)].map((m) => m[1]);
 
@@ -808,6 +817,37 @@ describe('scripts/verify.sh', () => {
     const ciCommands = commands(read('ci.yml').jobs.check);
     expect(ciCommands.length).toBeGreaterThan(4);
     for (const command of ciCommands) expect(checked.map(withoutOutputDir)).toContain(command);
+  });
+
+  // A CI-only change runs fewer checks (#356); both sides must ask the same script.
+  it('scopes the checks the way CI does', () => {
+    const steps = read('ci.yml').jobs.check.steps;
+    const scope = steps.find((step) => step.name === 'Scope');
+    expect(scope).toMatchObject({
+      id: 'scope',
+      if: "github.event_name == 'pull_request'",
+      run: 'bash .github/scripts/ci-scope.sh >> "$GITHUB_OUTPUT"',
+    });
+    // Anything but an explicit "ci" runs it all, so a failed scope step can't skip checks.
+    const byName = (name: string) => steps.find((step) => step.name === name);
+    expect(byName('Test')?.if).toBe("${{ !cancelled() && steps.scope.outputs.scope != 'ci' }}");
+    expect(byName('Bundle')?.if).toBe("${{ !cancelled() && steps.scope.outputs.scope != 'ci' }}");
+    expect(byName('Test (CI files only)')?.if).toBe(
+      "${{ !cancelled() && steps.scope.outputs.scope == 'ci' }}",
+    );
+    expect(byName('Test (CI files only)')?.env).toEqual({
+      TESTS: '${{ steps.scope.outputs.tests }}',
+    });
+    // Every other step runs in both scopes.
+    const scoped = ['Scope', 'Test', 'Test (CI files only)', 'Bundle'];
+    for (const step of steps)
+      if (step.run && !scoped.includes(step.name ?? '') && step.if)
+        expect(step.if).toBe('${{ !cancelled() }}');
+    expect(verify).toContain('done < <(bash .github/scripts/ci-scope.sh)');
+    expect(verify).toMatch(
+      /if \[ "\$scope" = ci \]; then[\s\S]*?check "Test \(CI files only\)" yarn test \$TESTS/,
+    );
+    expect(verify).toMatch(/if \[ "\$scope" != ci \]; then\s*check Bundle /);
   });
 
   it('keeps the bundle out of the repo', () => {
