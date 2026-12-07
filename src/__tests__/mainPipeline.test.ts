@@ -67,8 +67,12 @@ it('releases only after green checks, and never from a cancelled run', () => {
   expect(main.jobs['expo-doctor'].if).toBe("needs.changes.outputs.deps == 'true'");
 });
 
-it('grants each stage only what it had, and passes no secrets along', () => {
-  for (const job of Object.values(main.jobs)) expect(job.secrets).toBeUndefined();
+// Without `inherit` a called job sees none of its environment's secrets (#268). Only the stages
+// that use one get them; CI and Expo Doctor run the PR's code and must get none.
+it('grants each stage only what it had, and secrets only where an environment needs them', () => {
+  expect(main.jobs.release.secrets).toBe('inherit');
+  expect(main.jobs['close-agent-issue'].secrets).toBe('inherit');
+  for (const id of ['ci', 'changes', 'expo-doctor']) expect(main.jobs[id].secrets).toBeUndefined();
   expect(main.jobs.ci.permissions).toEqual({ contents: 'read' });
   expect(main.jobs['expo-doctor'].permissions).toEqual({ contents: 'read' });
   expect(main.jobs.release.permissions).toEqual({ contents: 'read' });

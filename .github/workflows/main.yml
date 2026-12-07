@@ -16,6 +16,10 @@ on:
 # Each called workflow gets only what its caller job grants here.
 permissions: {}
 
+# A called workflow sees no secrets, not even those of its own jobs' environments, unless the
+# caller passes them (#268). The repo has no repo-level secrets and no org, so `inherit` passes
+# only the environment ones, each to its main-only job. Only the two stages with secrets get it.
+
 # No concurrency for the whole run: GitHub keeps one waiting run per group, so a burst of pushes
 # would drop a middle push's run, and with it the close of its agent's issue and its Expo
 # Doctor. Each push runs in full; only the release stage takes turns (below).
@@ -65,6 +69,7 @@ jobs:
   close-agent-issue:
     name: Close the agent's issue
     uses: ./.github/workflows/agent-close-issue.yml
+    secrets: inherit
     permissions:
       contents: read
       pull-requests: read
@@ -81,6 +86,7 @@ jobs:
       needs.changes.result == 'success' &&
       (needs.expo-doctor.result == 'success' || needs.expo-doctor.result == 'skipped')
     uses: ./.github/workflows/release.yml
+    secrets: inherit
     permissions:
       contents: read
     # One release at a time, never cancelled, so an OTA isn't cut off mid-publish. A newer push
