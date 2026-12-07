@@ -36,7 +36,10 @@ Three layers, all required — never bypass any:
 - **Pre-push** (husky): `scripts/verify.sh`, the same checks as CI (below).
 - **CI** (`.github/workflows/ci.yml`): `yarn install --immutable`, then lint, Prettier on
   the Markdown files, tests, `tsc --noEmit`, React Doctor on the changed files and an iOS
-  bundle export (`expo export`) on every PR and push to `main`.
+  bundle export (`expo export`) on every PR and push to `main`. A PR that only touches
+  `.github/` or `.eas/` runs only the tests that read those folders and no bundle
+  (`.github/scripts/ci-scope.sh`; `verify.sh` asks the same script). The job still runs and
+  ends green: it is a required check.
 - **Main** (`.github/workflows/main.yml`): everything a push to `main` starts, as one run:
   CI, Expo Doctor (when dependencies changed), closing the agent's issue, then the release
   and its OTA update. The stages are their own workflows, called with `workflow_call`; none

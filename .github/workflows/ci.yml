@@ -26,6 +26,15 @@ jobs:
           # React Doctor diffs against origin/main, so it needs the history.
           fetch-depth: 0
 
+      # A PR that only touches .github/ or .eas/ can't change the app: it runs only the tests that
+      # read those folders and skips the bundle (#356). Every other PR, and every push to main
+      # (main.yml), runs it all: a missing or failed scope means "app". The job itself always
+      # runs and ends green, since "Lint, test, typecheck" is a required check.
+      - name: Scope
+        id: scope
+        if: github.event_name == 'pull_request'
+        run: bash .github/scripts/ci-scope.sh >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
@@ -61,8 +70,16 @@ jobs:
         run: npx prettier --check '**/*.md'
 
       - name: Test
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.scope != 'ci' }}
         run: yarn test
+
+      - name: Test (CI files only)
+        if: ${{ !cancelled() && steps.scope.outputs.scope == 'ci' }}
+        env:
+          TESTS: ${{ steps.scope.outputs.tests }}
+        run: |
+          # shellcheck disable=SC2086 # TESTS is a list of test files.
+          yarn test $TESTS
 
       - name: Typecheck
         if: ${{ !cancelled() }}
@@ -79,7 +96,7 @@ jobs:
       # Builds the iOS JavaScript bundle the way an EAS update does. A broken import or
       # a missing asset fails here; tsc and Jest can both miss them.
       - name: Bundle
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.scope != 'ci' }}
         run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/export"
 
   # Runs the agent-fix settings lock on a plain runner (no secrets), so the lock and its probes
