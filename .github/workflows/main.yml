@@ -1,0 +1,97 @@
+name: Main
+
+# Everything a push to main starts, in one run and one graph:
+#
+#   CI ──────────────────────────────┐
+#   Dependency changes → Expo Doctor ┴→ Release (fingerprint → release → OTA update)
+#   Close the agent's issue
+#
+# The stages are their own workflows, called here (`workflow_call`); CI and Expo Doctor also run
+# on PRs by themselves. CodeQL is not here: GitHub's default setup runs it, outside any workflow
+# file, and it doesn't gate a release.
+on:
+  push:
+    branches: [main]
+
+# Each called workflow gets only what its caller job grants here.
+permissions: {}
+
+# A called workflow sees no secrets, not even those of its own jobs' environments, unless the
+# caller passes them (#268). The repo has no repo-level secrets and no org, so `inherit` passes
+# only the environment ones, each to its main-only job. Only the two stages with secrets get it.
+
+# No concurrency for the whole run: GitHub keeps one waiting run per group, so a burst of pushes
+# would drop a middle push's run, and with it the close of its agent's issue and its Expo
+# Doctor. Each push runs in full; only the release stage takes turns (below).
+
+jobs:
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  # expo-doctor calls the Expo API, so it runs only when the push changed the dependencies,
+  # the same files expo-doctor.yml watches on PRs.
+  changes:
+    name: Dependency changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      deps: ${{ steps.diff.outputs.deps }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # With no usable "before" (a first push, a force push), check the dependencies anyway.
+          if git cat-file -e "$BEFORE^{commit}" 2>/dev/null \
+            && git diff --quiet "$BEFORE" HEAD -- package.json yarn.lock app.config.js; then
+            echo "deps=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deps=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  expo-doctor:
+    name: Expo Doctor
+    needs: changes
+    if: needs.changes.outputs.deps == 'true'
+    uses: ./.github/workflows/expo-doctor.yml
+    permissions:
+      contents: read
+
+  close-agent-issue:
+    name: Close the agent's issue
+    uses: ./.github/workflows/agent-close-issue.yml
+    secrets: inherit
+    permissions:
+      contents: read
+      pull-requests: read
+
+  # After green checks only. Expo Doctor may be skipped (no dependency change), but not failed,
+  # and its skip must come from a working `changes` job. !cancelled(), not always(): a
+  # cancelled run must not release.
+  release:
+    name: Release
+    needs: [ci, changes, expo-doctor]
+    if: >-
+      !cancelled() &&
+      needs.ci.result == 'success' &&
+      needs.changes.result == 'success' &&
+      (needs.expo-doctor.result == 'success' || needs.expo-doctor.result == 'skipped')
+    uses: ./.github/workflows/release.yml
+    secrets: inherit
+    permissions:
+      contents: read
+    # One release at a time, never cancelled, so an OTA isn't cut off mid-publish. A newer push
+    # replaces a waiting release; that's fine, because a release covers every commit since the
+    # last one.
+    concurrency:
+      group: release
+      cancel-in-progress: false

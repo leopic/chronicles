@@ -2,12 +2,11 @@ name: Close the agent's issue
 
 # GitHub does not close the issue named by "Fixes #N" when Roadie (the fixer App) merges its PR
 # (#270, #273). This closes it once the PR is merged: only for a branch agent/issue-N in this
-# repo, opened by Roadie. It runs on the merge's push to `main`, which the `triage` environment
-# needs (GitHub blocks pull_request_target in public repos by default). It checks out nothing
-# and runs no code from the PR.
+# repo, opened by Roadie. It runs on the merge's push to `main` (main.yml calls it), which the
+# `triage` environment needs (GitHub blocks pull_request_target in public repos by default). It
+# checks out nothing and runs no code from the PR.
 on:
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions: {}
 

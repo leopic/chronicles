@@ -944,7 +944,8 @@ describe('agent-close-issue.yml', () => {
   it('runs on pushes to main and closes only for the agent PR found, with only issue writes', () => {
     // A push to main runs on main, which the triage environment needs. GitHub blocks
     // pull_request_target in public repos by default (a startup failure on every PR).
-    expect(closeWorkflow.on).toEqual({ push: { branches: ['main'] } });
+    // main.yml calls it on every push to main.
+    expect(closeWorkflow.on).toEqual({ workflow_call: null });
     expect(closeWorkflow.permissions).toEqual({});
     expect(find.permissions).toEqual({ contents: 'read', 'pull-requests': 'read' });
     expect(find.environment).toBeUndefined();

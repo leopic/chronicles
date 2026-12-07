@@ -2,7 +2,8 @@ name: Expo Doctor
 
 # Scoped to dependency changes rather than every push: expo-doctor reaches out
 # to the Expo API, so running it on unrelated commits invites red builds that
-# say nothing about the change under review.
+# say nothing about the change under review. On main, main.yml calls it when the
+# push changed these same files.
 on:
   pull_request:
     branches: [main]
@@ -10,18 +11,15 @@ on:
       - package.json
       - yarn.lock
       - app.config.js
-  push:
-    branches: [main]
-    paths:
-      - package.json
-      - yarn.lock
-      - app.config.js
+  workflow_call:
 
 permissions:
   contents: read
 
+# A new push to a PR cancels its older run. Called from main.yml, each run gets its own group:
+# cancelling there would drop a push's whole Main run, with its agent's issue close.
 concurrency:
-  group: expo-doctor-${{ github.ref }}
+  group: expo-doctor-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

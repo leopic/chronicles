@@ -6,38 +6,25 @@ name: Release
 # The version lives only in tags and releases: main takes changes only through approved PRs,
 # so nothing here commits a version bump.
 #
-# It starts when CI ends on main, not on the push, so a release always comes after green
-# checks. A red CI makes no release; the next green one releases every commit since the last
-# release, the red one's too.
+# main.yml calls it as the last stage of a push to main, after CI (and Expo Doctor, when it
+# runs) passed, so a release always comes after green checks. A red CI makes no release; the
+# next green one releases every commit since the last release, the red one's too.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
-    branches: [main]
+  workflow_call:
 
 # Job 1 installs and runs project tooling with a read-only token. Job 2 runs no install, only
-# the version script of the commit CI tested (on main), and writes as Chronicles Encore: a GitHub App with contents rights
+# the version script of the pushed commit, and writes as Chronicles Encore: a GitHub App with contents rights
 # on this repo only, whose key lives in the main-only `release` environment. It is the one actor
 # besides the owner that the "tags: owner only" ruleset lets create tags.
 permissions: {}
 
-# One release at a time. GitHub keeps one waiting run per group, and a newer one replaces it.
-# Usually that's fine: CI cancels its own older runs on main, so the run that survives is the
-# newest commit and releases everything since the last release. A CI run re-run by hand can
-# replace a newer one's waiting release, though; then that commit waits for the next push.
-concurrency:
-  group: release
-  cancel-in-progress: false
+# One release at a time comes from main.yml: its release job has the `release` concurrency group.
 
 jobs:
   fingerprint:
     name: Native fingerprint
-    # `branches: [main]` above matches a branch's name, and a fork's PR can come from a branch
-    # named main: only a green CI run of a push to this repo releases.
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+    # Only a push to main releases, also if another workflow ever calls this one.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -46,10 +33,10 @@ jobs:
       hash: ${{ steps.fingerprint.outputs.hash }}
 
     steps:
-      # The commit CI tested, not main's newest one.
+      # The pushed commit, which CI tested.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -96,7 +83,7 @@ jobs:
       # Full history and tags, to list the commits since the last release.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -108,15 +95,15 @@ jobs:
           GH_TOKEN: ${{ steps.encore.outputs.token }}
           REPO: ${{ github.repository }}
           FINGERPRINT: ${{ needs.fingerprint.outputs.hash }}
-          # The commit CI tested. A slower CI run of an older commit can end after a newer one
-          # released; then nothing is new and it stops.
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          # The pushed commit. A re-run of an older push after a newer one released finds
+          # nothing new and stops.
+          HEAD_SHA: ${{ github.sha }}
         run: |
           last=$(gh release view --repo "$REPO" --json tagName -q .tagName)
           # tr: notes edited in the web UI can end their lines in CRLF.
           last_fingerprint=$(gh release view "$last" --repo "$REPO" --json body -q .body \
             | tr -d '\r' | sed -n 's/^<!-- fingerprint: \([0-9a-f]\{40\}\) -->$/\1/p')
-          # Only a commit on main gets a tag: the trigger checks the event, this checks the commit.
+          # Only a commit on main gets a tag: the job's if checks the event, this checks the commit.
           git merge-base --is-ancestor "$HEAD_SHA" origin/main \
             || { echo "$HEAD_SHA is not on main." >&2; exit 1; }
           git log "$last..$HEAD_SHA" --format=%s > subjects.txt
@@ -162,7 +149,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -182,7 +169,7 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           VERSION: ${{ needs.release.outputs.version }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
           # Settings shows it (app.config.js).
           APP_VERSION="${VERSION#v}"
