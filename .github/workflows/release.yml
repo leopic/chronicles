@@ -188,10 +188,11 @@ jobs:
           APP_VERSION="${VERSION#v}"
           [[ "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad version: $VERSION" >&2; exit 1; }
           # An update without the key crashes every installed build at launch
-          # (src/services/setlistApi.ts throws at import). Names only; the values never reach the log.
-          # Two steps: under pipefail, grep -q ending the pipe early would fail it.
-          names=$(npx -y eas-cli@27.10.0 env:list --environment preview --format short | cut -d= -f1)
-          grep -qx SETLISTFM_API_KEY <<< "$names" \
+          # (src/services/setlistApi.ts throws at import), and so does an empty one. The lines stay
+          # in a variable and never reach the log. Two steps: under pipefail, grep -q ending the
+          # pipe early would fail it.
+          vars=$(npx -y eas-cli@27.10.0 env:list --environment preview --format short)
+          grep -qE '^SETLISTFM_API_KEY=.+' <<< "$vars" \
             || { echo "SETLISTFM_API_KEY is missing from the EAS preview environment" >&2; exit 1; }
           APP_VERSION="$APP_VERSION" EXPO_PUBLIC_COMMIT="${HEAD_SHA:0:7}" npx -y eas-cli@27.10.0 update \
             --channel preview \

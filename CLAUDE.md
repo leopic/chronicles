@@ -214,6 +214,8 @@ A JS-only merge ships by itself: right after its release, the `OTA update` job o
 publishes it to the `preview` channel, on a GitHub runner (no EAS build minutes), as a robot
 user whose `EXPO_TOKEN` lives in the main-only `ota` environment. A release with a native change
 gets no OTA; it needs a new build (below). Check the job ran after a merge, and its summary.
+If it failed, re-run only the failed job: "Re-run all jobs" finds the release already made,
+so nothing is new and the OTA job is skipped.
 
 To ship by hand (a failed job, an older commit), run from the Mac the command the job and
 `.eas/workflows/ship-main.yml` run (on a clean `main`, after `yarn install --immutable`):

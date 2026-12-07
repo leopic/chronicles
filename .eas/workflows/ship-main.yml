@@ -1,8 +1,9 @@
 # Ships main by hand only (`eas workflow:run ship-main.yml --ref main`): an OTA update to the
 # `preview` channel when a preview build with the same native fingerprint exists, or a new
 # preview build when the native code changed (install that build on the simulator by hand).
-# Each run costs EAS CI/CD minutes, so a merge doesn't ship; OTAs go out from the Mac with the
-# same `eas update` command (CLAUDE.md, Shipping). shipMainTrigger.test.ts keeps it manual.
+# Each run costs EAS CI/CD minutes, so a merge doesn't start it: the OTA job of release.yml
+# ships each JS-only release with the same `eas update` command on a GitHub runner (CLAUDE.md,
+# Shipping). shipMainTrigger.test.ts keeps this one manual.
 name: Ship main
 
 on:

@@ -175,8 +175,8 @@ describe('release.yml', () => {
       expect(pin).toBeDefined();
       expect(run.match(/eas-cli@[^\s]+/g)).toEqual([`eas-cli@${pin}`, `eas-cli@${pin}`]);
       expect(publish?.env?.VERSION).toBe('${{ needs.release.outputs.version }}');
-      expect(run).toContain('grep -qx SETLISTFM_API_KEY');
-      const keyCheck = run.indexOf('grep -qx SETLISTFM_API_KEY');
+      expect(run).toContain("grep -qE '^SETLISTFM_API_KEY=.+'");
+      const keyCheck = run.indexOf('SETLISTFM_API_KEY=.+');
       const update = run.search(
         /APP_VERSION="\$APP_VERSION" EXPO_PUBLIC_COMMIT=\S+ npx -y eas-cli@\S+ update/,
       );
