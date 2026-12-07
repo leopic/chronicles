@@ -18,7 +18,7 @@ on:
 # besides the owner that the "tags: owner only" ruleset lets create tags.
 permissions: {}
 
-# One release at a time comes from main.yml's concurrency group: one push to main runs at a time.
+# One release at a time comes from main.yml: its release job has the `release` concurrency group.
 
 jobs:
   fingerprint:

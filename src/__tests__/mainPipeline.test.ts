@@ -13,6 +13,7 @@ type Job = {
   if?: string;
   permissions?: Record<string, string>;
   secrets?: unknown;
+  concurrency?: unknown;
   outputs?: Record<string, string>;
   steps?: { id?: string; run?: string; env?: Record<string, string> }[];
 };
@@ -24,11 +25,24 @@ const main = parse(readFileSync(join(dir, 'main.yml'), 'utf8')) as Workflow & {
   jobs: Record<string, Job>;
 };
 
-it('runs on a push to main, one at a time, never cancelled', () => {
+it('runs every push in full, and only one release at a time, never cancelled', () => {
   expect(main.on).toEqual({ push: { branches: ['main'] } });
   expect(main.permissions).toEqual({});
-  // A cancelled run could stop an OTA in the middle.
-  expect(main.concurrency).toEqual({ group: 'main', 'cancel-in-progress': false });
+  // A run-wide group would drop a middle push's run, with its issue close and Expo Doctor.
+  expect(main.concurrency).toBeUndefined();
+  for (const [id, job] of Object.entries(main.jobs))
+    if (id !== 'release') expect(job.concurrency).toBeUndefined();
+  // The called stages cancel older runs on PRs only.
+  for (const [file, name] of [
+    ['ci.yml', 'ci'],
+    ['expo-doctor.yml', 'expo-doctor'],
+  ])
+    expect(read(file).concurrency).toEqual({
+      group: `${name}-\${{ github.event_name == 'pull_request' && github.ref || github.run_id }}`,
+      'cancel-in-progress': true,
+    });
+  // A cancelled release could stop an OTA in the middle.
+  expect(main.jobs.release.concurrency).toEqual({ group: 'release', 'cancel-in-progress': false });
 });
 
 it('calls every stage that used to start on its own push', () => {

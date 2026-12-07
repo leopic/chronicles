@@ -16,12 +16,9 @@ on:
 # Each called workflow gets only what its caller job grants here.
 permissions: {}
 
-# One push at a time, never cancelled, so an OTA isn't cut off mid-publish. GitHub keeps one
-# waiting run, and a newer push replaces it; that's fine, because a release covers every
-# commit since the last one.
-concurrency:
-  group: main
-  cancel-in-progress: false
+# No concurrency for the whole run: GitHub keeps one waiting run per group, so a burst of pushes
+# would drop a middle push's run, and with it the close of its agent's issue and its Expo
+# Doctor. Each push runs in full; only the release stage takes turns (below).
 
 jobs:
   ci:
@@ -86,3 +83,9 @@ jobs:
     uses: ./.github/workflows/release.yml
     permissions:
       contents: read
+    # One release at a time, never cancelled, so an OTA isn't cut off mid-publish. A newer push
+    # replaces a waiting release; that's fine, because a release covers every commit since the
+    # last one.
+    concurrency:
+      group: release
+      cancel-in-progress: false
