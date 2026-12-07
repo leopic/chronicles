@@ -214,7 +214,10 @@ A merge to `main` doesn't ship. Every EAS run costs money, so ship from the Mac:
 changes go out as an OTA update to the `preview` channel, for the preview build with the same
 native fingerprint, with the command `.eas/workflows/ship-main.yml` runs (on a clean `main`,
 after `yarn install --immutable`):
-`EXPO_PUBLIC_COMMIT=<sha7> npx -y eas-cli@<pinned> update --channel preview --environment preview --platform ios --upload-source-maps --message "<subject>" --non-interactive`.
+`APP_VERSION=<release without v> EXPO_PUBLIC_COMMIT=<sha7> npx -y eas-cli@<pinned> update --channel preview --environment preview --platform ios --upload-source-maps --message "<subject>" --non-interactive`.
+`APP_VERSION` is the version Settings shows: take it from the commit's release tag
+(`git describe --tags --exact-match --match 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//'`), so wait for the release first. A local
+build (`eas build --local`) needs it too; without it the app says 0.0.0.
 Before you publish, check what the workflow checked: the runtime version matches the installed
 preview build (compare with the last update, `eas update:list --branch preview`), and
 `SETLISTFM_API_KEY` is set in the EAS `preview` environment (an update without it crashes every

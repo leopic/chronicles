@@ -1,9 +1,22 @@
+// iOS wants up to three numbers in CFBundleShortVersionString; a bad value would only fail
+// deep inside the build.
+function appVersion(value) {
+  if (!value) return "0.0.0";
+  if (!/^\d+\.\d+\.\d+$/.test(value)) {
+    throw new Error(`APP_VERSION must look like 2.0.2, got "${value}"`);
+  }
+  return value;
+}
+
 module.exports = {
   expo: {
     name: "Chronicles",
     slug: "chronicles",
     owner: "leopic",
-    version: "1.0.0",
+    // The release tag of the shipped commit (`v2.0.2` → APP_VERSION=2.0.2), set by the ship
+    // commands; main takes no bot commits, so the file can't hold it. 0.0.0 marks a build
+    // made without it. fingerprint.config.js skips it, so a new number isn't a native change.
+    version: appVersion(process.env.APP_VERSION),
     orientation: "portrait",
     icon: "./assets/icon.png",
     userInterfaceStyle: "automatic",
