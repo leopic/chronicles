@@ -1,10 +1,10 @@
 name: CI
 
+# A push to main runs it through main.yml, together with what comes after it.
 on:
   pull_request:
     branches: [main]
-  push:
-    branches: [main]
+  workflow_call:
 
 permissions:
   contents: read

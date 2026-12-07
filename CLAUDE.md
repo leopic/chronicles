@@ -37,6 +37,10 @@ Three layers, all required — never bypass any:
 - **CI** (`.github/workflows/ci.yml`): `yarn install --immutable`, then lint, Prettier on
   the Markdown files, tests, `tsc --noEmit`, React Doctor on the changed files and an iOS
   bundle export (`expo export`) on every PR and push to `main`.
+- **Main** (`.github/workflows/main.yml`): everything a push to `main` starts, as one run:
+  CI, Expo Doctor (when dependencies changed), closing the agent's issue, then the release
+  and its OTA update. The stages are their own workflows, called with `workflow_call`; none
+  starts on a push by itself (`mainPipeline.test.ts`). CodeQL runs apart (GitHub's default setup).
 
 `prettier/prettier` is an `error` and `yarn lint` runs with `--max-warnings 0`, so a
 warning fails the build. ESLint only sees `.ts`/`.tsx`, so CI checks Markdown with
@@ -194,9 +198,9 @@ out of `package.json`. CLI and skills are pinned to the same version; bump them 
 
 ### Releases
 
-Every push to `main` gets a GitHub release once its CI passes (`.github/workflows/release.yml`,
-started by the end of the `CI` run). A red CI makes no release; the next green one covers its
-commits. Versioned by
+Every push to `main` gets a GitHub release once its checks pass (`.github/workflows/release.yml`,
+the last stage of `main.yml`, after CI and Expo Doctor). A red run makes no release; the next
+green one covers its commits. Versioned by
 `.github/scripts/next-version.mjs` from the commits since the last release:
 
 - **major**: the iOS native fingerprint changed (it needs a new build; older builds get no OTA
@@ -214,8 +218,8 @@ A JS-only merge ships by itself: right after its release, the `OTA update` job o
 publishes it to the `preview` channel, on a GitHub runner (no EAS build minutes), as a robot
 user whose `EXPO_TOKEN` lives in the main-only `ota` environment. A release with a native change
 gets no OTA; it needs a new build (below). Check the job ran after a merge, and its summary.
-If it failed, re-run only the failed job: "Re-run all jobs" finds the release already made,
-so nothing is new and the OTA job is skipped.
+If it failed, re-run only the failed jobs of the Main run: "Re-run all jobs" finds the release
+already made, so nothing is new and the OTA job is skipped.
 
 To ship by hand (a failed job, an older commit), run from the Mac the command the job and
 `.eas/workflows/ship-main.yml` run (on a clean `main`, after `yarn install --immutable`):

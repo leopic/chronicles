@@ -81,29 +81,30 @@ describe('release.yml', () => {
     readFileSync(join(__dirname, '../../.github/workflows/release.yml'), 'utf8'),
   ) as { permissions: unknown; on: object; jobs: Record<string, Job> };
 
-  it('runs after CI on main, with no default permissions', () => {
-    expect(workflow.on).toEqual({
-      workflow_run: { workflows: ['CI'], types: ['completed'], branches: ['main'] },
-    });
+  it('runs only when main.yml calls it, with no default permissions', () => {
+    expect(workflow.on).toEqual({ workflow_call: null });
     expect(workflow.permissions).toEqual({});
   });
 
-  // A fork's PR from a branch named main also matches `branches: [main]`.
-  it('releases only after a green CI run of a push to this repo, at the commit CI tested', () => {
-    const gate = workflow.jobs.fingerprint.if ?? '';
-    expect(gate).toContain("github.event.workflow_run.conclusion == 'success'");
-    expect(gate).toContain("github.event.workflow_run.event == 'push'");
-    expect(gate).toContain(
-      'github.event.workflow_run.head_repository.full_name == github.repository',
+  // main.yml calls it after green checks; the gate keeps any other caller from releasing.
+  it('releases only on a push to main, at the pushed commit', () => {
+    expect(workflow.jobs.fingerprint.if).toBe(
+      "github.event_name == 'push' && github.ref == 'refs/heads/main'",
     );
     expect(workflow.jobs.release.needs).toBe('fingerprint');
     const checkouts = Object.values(workflow.jobs).flatMap((job) =>
       job.steps.filter((s) => s.uses?.startsWith('actions/checkout@')),
     );
-    for (const step of checkouts)
-      expect(step.with).toMatchObject({ ref: '${{ github.event.workflow_run.head_sha }}' });
-    // main's newest commit, not the one CI tested.
-    expect(JSON.stringify(workflow)).not.toMatch(/GITHUB_SHA|github\.sha/);
+    for (const step of checkouts) expect(step.with).toMatchObject({ ref: '${{ github.sha }}' });
+    const shas = Object.values(workflow.jobs).flatMap((job) =>
+      job.steps.flatMap((s) => (s.env?.HEAD_SHA ? [s.env.HEAD_SHA] : [])),
+    );
+    expect(shas).toEqual(['${{ github.sha }}', '${{ github.sha }}']);
+    // The old trigger's fields would be empty now.
+    expect(JSON.stringify(workflow)).not.toContain('workflow_run');
+    // Still only commits on main get a tag.
+    const create = workflow.jobs.release.steps.find((s) => s.run?.includes('gh release create'));
+    expect(create?.run).toContain('git merge-base --is-ancestor "$HEAD_SHA" origin/main');
   });
 
   it('gives no job a write token of its own', () => {
