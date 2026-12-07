@@ -210,10 +210,13 @@ its notes, which the next run compares with. Don't edit that line. `v1.0.0` is t
 
 ### Shipping a change
 
-A merge to `main` doesn't ship. Every EAS run costs money, so ship from the Mac: JS-only
-changes go out as an OTA update to the `preview` channel, for the preview build with the same
-native fingerprint, with the command `.eas/workflows/ship-main.yml` runs (on a clean `main`,
-after `yarn install --immutable`):
+A JS-only merge ships by itself: right after its release, the `OTA update` job of `release.yml`
+publishes it to the `preview` channel, on a GitHub runner (no EAS build minutes), as a robot
+user whose `EXPO_TOKEN` lives in the main-only `ota` environment. A release with a native change
+gets no OTA; it needs a new build (below). Check the job ran after a merge, and its summary.
+
+To ship by hand (a failed job, an older commit), run from the Mac the command the job and
+`.eas/workflows/ship-main.yml` run (on a clean `main`, after `yarn install --immutable`):
 `APP_VERSION=<release without v> EXPO_PUBLIC_COMMIT=<sha7> npx -y eas-cli@<pinned> update --channel preview --environment preview --platform ios --upload-source-maps --message "<subject>" --non-interactive`.
 `APP_VERSION` is the version Settings shows: take it from the commit's release tag
 (`git describe --tags --exact-match --match 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//'`), so wait for the release first. A local
