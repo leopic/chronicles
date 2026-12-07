@@ -52,8 +52,14 @@ it('ships with the release tag of the commit', () => {
   };
   const publish = shipMain.jobs.update.steps.find((step) => step.name === 'Publish to preview');
   const run = publish?.run ?? '';
-  expect(run).toContain('git describe --tags --exact-match "$COMMIT_SHA"');
-  expect(run).toMatch(/APP_VERSION="\$APP_VERSION" EXPO_PUBLIC_COMMIT=\S+ npx -y eas-cli@/);
+  const lookup = run.indexOf('git describe --tags --exact-match');
+  const guard = run.indexOf('if [ -z "$APP_VERSION" ]; then');
+  const publishAt = run.search(
+    /APP_VERSION="\$APP_VERSION" EXPO_PUBLIC_COMMIT=\S+ npx -y eas-cli@/,
+  );
+  expect(lookup).toBeGreaterThan(-1);
+  expect(guard).toBeGreaterThan(lookup);
+  expect(publishAt).toBeGreaterThan(guard);
   // A ship before the release stops instead of publishing 0.0.0.
-  expect(run).toMatch(/if \[ -z "\$APP_VERSION" \]; then[\s\S]*?exit 1/);
+  expect(run.slice(guard, run.indexOf('fi', guard))).toContain('exit 1');
 });

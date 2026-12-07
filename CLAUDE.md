@@ -216,7 +216,7 @@ native fingerprint, with the command `.eas/workflows/ship-main.yml` runs (on a c
 after `yarn install --immutable`):
 `APP_VERSION=<release without v> EXPO_PUBLIC_COMMIT=<sha7> npx -y eas-cli@<pinned> update --channel preview --environment preview --platform ios --upload-source-maps --message "<subject>" --non-interactive`.
 `APP_VERSION` is the version Settings shows: take it from the commit's release tag
-(`git describe --tags --exact-match | sed 's/^v//'`), so wait for the release first. A local
+(`git describe --tags --exact-match --match 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//'`), so wait for the release first. A local
 build (`eas build --local`) needs it too; without it the app says 0.0.0.
 Before you publish, check what the workflow checked: the runtime version matches the installed
 preview build (compare with the last update, `eas update:list --branch preview`), and

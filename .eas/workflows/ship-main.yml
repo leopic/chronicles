@@ -80,8 +80,8 @@ jobs:
           fi
           # Settings shows the release of this commit (app.config.js). The release comes after CI
           # on main, so a ship before it has no tag and stops here.
-          git fetch --quiet --tags origin || true
-          APP_VERSION="$(git describe --tags --exact-match "$COMMIT_SHA" 2>/dev/null | sed 's/^v//')"
+          git fetch --quiet --tags origin || echo "Could not fetch tags; using the local ones" >&2
+          APP_VERSION="$(git describe --tags --exact-match --match 'v[0-9]*.[0-9]*.[0-9]*' "$COMMIT_SHA" 2>/dev/null | sed 's/^v//')"
           if [ -z "$APP_VERSION" ]; then
             echo "No release tag on $COMMIT_SHA yet: wait for the release, then ship" >&2
             exit 1
