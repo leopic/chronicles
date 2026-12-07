@@ -79,6 +79,10 @@ jobs:
     environment: release
     permissions:
       contents: read
+    # Empty when nothing was new. native is true when the fingerprint changed.
+    outputs:
+      version: ${{ steps.create.outputs.version }}
+      native: ${{ steps.create.outputs.native }}
 
     steps:
       - name: Encore token
@@ -97,6 +101,7 @@ jobs:
           persist-credentials: false
 
       - name: Create the release
+        id: create
         # bash, not GitHub's default sh -e: pipefail, so a failed gh call in a pipe stops the run.
         shell: bash
         env:
@@ -133,3 +138,67 @@ jobs:
           gh release create "$version" --repo "$REPO" --target "$HEAD_SHA" --title "$version" \
             --notes-file notes.md
           echo "Released $version (after $last)." >> "$GITHUB_STEP_SUMMARY"
+          native=false
+          [ "$FINGERPRINT" = "$last_fingerprint" ] || native=true
+          { echo "version=$version"; echo "native=$native"; } >> "$GITHUB_OUTPUT"
+
+  # A JS-only release goes out as an OTA update to the preview channel, which the installed
+  # preview builds (simulator and Leo's iPhone) take on their next launches. A native change
+  # gets none: no installed build could run it, it needs a new build (CLAUDE.md, Shipping).
+  # The same steps as ship-main.yml's update job, on a free GitHub runner: an update costs no
+  # EAS build minutes. EXPO_TOKEN belongs to a robot user that only this job uses, in the
+  # main-only `ota` environment. The install and `expo export` run every dependency's code
+  # with it present, as on EAS; keeping it out of the install step is all this job can do.
+  ota:
+    name: OTA update
+    needs: release
+    if: needs.release.outputs.version != '' && needs.release.outputs.native == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ota
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+
+      - name: Enable Corepack
+        run: corepack enable
+
+      - name: Install
+        run: yarn install --immutable
+
+      # eas-cli is pinned like in ship-main.yml: it runs with EXPO_TOKEN. Bump both together.
+      - name: Publish to preview
+        shell: bash
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          VERSION: ${{ needs.release.outputs.version }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          # Settings shows it (app.config.js).
+          APP_VERSION="${VERSION#v}"
+          [[ "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad version: $VERSION" >&2; exit 1; }
+          # An update without the key crashes every installed build at launch
+          # (src/services/setlistApi.ts throws at import), and so does an empty one. The lines stay
+          # in a variable and never reach the log. Two steps: under pipefail, grep -q ending the
+          # pipe early would fail it.
+          vars=$(npx -y eas-cli@27.10.0 env:list --environment preview --format short)
+          grep -qE '^SETLISTFM_API_KEY=.+' <<< "$vars" \
+            || { echo "SETLISTFM_API_KEY is missing from the EAS preview environment" >&2; exit 1; }
+          APP_VERSION="$APP_VERSION" EXPO_PUBLIC_COMMIT="${HEAD_SHA:0:7}" npx -y eas-cli@27.10.0 update \
+            --channel preview \
+            --environment preview \
+            --platform ios \
+            --upload-source-maps \
+            --message "$VERSION $(git log -1 --format=%s)" \
+            --non-interactive
+          echo "Published $VERSION to preview." >> "$GITHUB_STEP_SUMMARY"

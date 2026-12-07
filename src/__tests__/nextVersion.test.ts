@@ -67,7 +67,15 @@ describe('release.yml', () => {
     environment?: string;
     if?: string;
     needs?: string;
-    steps: { uses?: string; run?: string; with?: object }[];
+    outputs?: Record<string, string>;
+    'timeout-minutes'?: number;
+    steps: {
+      name?: string;
+      uses?: string;
+      run?: string;
+      with?: object;
+      env?: Record<string, string>;
+    }[];
   };
   const workflow = parse(
     readFileSync(join(__dirname, '../../.github/workflows/release.yml'), 'utf8'),
@@ -124,13 +132,65 @@ describe('release.yml', () => {
     ]);
     // The key reaches no other job.
     expect(JSON.stringify(workflow.jobs.fingerprint)).not.toContain('RELEASE_APP');
+    expect(JSON.stringify(workflow.jobs.ota)).not.toContain('RELEASE_APP');
+  });
+
+  // A merge ships by itself, but only what the installed builds can run.
+  describe('OTA job', () => {
+    const ota = workflow.jobs.ota;
+    const publish = ota.steps.find((s) => s.name === 'Publish to preview');
+    const run = publish?.run ?? '';
+
+    it('ships only a new release with no native change', () => {
+      expect(ota.needs).toBe('release');
+      expect(ota.if).toBe(
+        "needs.release.outputs.version != '' && needs.release.outputs.native == 'false'",
+      );
+      expect(workflow.jobs.release.outputs).toEqual({
+        version: '${{ steps.create.outputs.version }}',
+        native: '${{ steps.create.outputs.native }}',
+      });
+      const create = workflow.jobs.release.steps.find((s) => s.run?.includes('gh release create'));
+      expect(create?.run).toMatch(
+        /native=false\n\s*\[ "\$FINGERPRINT" = "\$last_fingerprint" \] \|\| native=true/,
+      );
+      // The outputs come after the release, so a failed create ships nothing.
+      expect(create?.run?.indexOf('>> "$GITHUB_OUTPUT"')).toBeGreaterThan(
+        create?.run?.indexOf('gh release create') ?? Infinity,
+      );
+    });
+
+    it('holds the Expo token only in the publish step, from the main-only environment', () => {
+      expect(ota.environment).toBe('ota');
+      expect(publish?.env?.EXPO_TOKEN).toBe('${{ secrets.EXPO_TOKEN }}');
+      const elsewhere = { ...ota, steps: ota.steps.filter((s) => s !== publish) };
+      expect(JSON.stringify(elsewhere)).not.toContain('EXPO_TOKEN');
+      expect(JSON.stringify(workflow.jobs.release)).not.toContain('EXPO_TOKEN');
+      expect(JSON.stringify(workflow.jobs.fingerprint)).not.toContain('EXPO_TOKEN');
+    });
+
+    it('publishes like ship-main.yml: same eas-cli, key check, version and commit', () => {
+      const shipMain = readFileSync(join(__dirname, '../../.eas/workflows/ship-main.yml'), 'utf8');
+      const pin = /eas-cli@(\d+\.\d+\.\d+)/.exec(shipMain)?.[1];
+      expect(pin).toBeDefined();
+      expect(run.match(/eas-cli@[^\s]+/g)).toEqual([`eas-cli@${pin}`, `eas-cli@${pin}`]);
+      expect(publish?.env?.VERSION).toBe('${{ needs.release.outputs.version }}');
+      expect(run).toContain("grep -qE '^SETLISTFM_API_KEY=.+'");
+      const keyCheck = run.indexOf('SETLISTFM_API_KEY=.+');
+      const update = run.search(
+        /APP_VERSION="\$APP_VERSION" EXPO_PUBLIC_COMMIT=\S+ npx -y eas-cli@\S+ update/,
+      );
+      expect(update).toBeGreaterThan(keyCheck);
+      for (const flag of ['--channel preview', '--environment preview', '--platform ios'])
+        expect(run).toContain(flag);
+    });
   });
 
   it('keeps git credentials out of every checkout', () => {
     const checkouts = Object.values(workflow.jobs).flatMap((job) =>
       job.steps.filter((s) => s.uses?.startsWith('actions/checkout@')),
     );
-    expect(checkouts).toHaveLength(2);
+    expect(checkouts).toHaveLength(3);
     for (const step of checkouts) expect(step.with).toMatchObject({ 'persist-credentials': false });
   });
 });
