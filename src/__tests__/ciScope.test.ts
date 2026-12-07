@@ -24,7 +24,8 @@ function scope(
     commit = true,
     withMain = true,
     move,
-  }: { commit?: boolean; withMain?: boolean; move?: [string, string] } = {},
+    remove,
+  }: { commit?: boolean; withMain?: boolean; move?: [string, string]; remove?: string } = {},
 ) {
   const repo = mkdtempSync(join(tmpdir(), 'ci-scope-'));
   const run = (cmd: string, args: string[]) =>
@@ -57,7 +58,8 @@ function scope(
     mkdirSync(dirname(join(repo, move[1])), { recursive: true });
     git('mv', ...move);
   }
-  if (commit && (Object.keys(edits).length || move)) {
+  if (remove) git('rm', '-q', remove);
+  if (commit && (Object.keys(edits).length || move || remove)) {
     git('add', '.');
     git('commit', '-qm', 'change');
   }
@@ -88,6 +90,10 @@ it('runs everything when anything else changed', () => {
 // git diff reports a rename by its new path only, unless told not to.
 it('runs everything when a file moves out of the app into .github/', () => {
   expect(scope({}, { move: ['src/app.ts', '.github/app.ts'] })).toBe('scope=app');
+});
+
+it('runs everything when an app file is deleted', () => {
+  expect(scope({ '.github/workflows/ci.yml': 'x' }, { remove: 'src/app.ts' })).toBe('scope=app');
 });
 
 it('counts uncommitted and untracked files, as verify.sh checks the working tree', () => {
