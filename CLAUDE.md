@@ -201,9 +201,13 @@ out of `package.json`. CLI and skills are pinned to the same version; bump them 
 
 ### Releases
 
-Every push to `main` gets a GitHub release once its checks pass (`.github/workflows/release.yml`,
-the last stage of `main.yml`, after CI and Expo Doctor). A red run makes no release; the next
-green one covers its commits. Versioned by
+A push to `main` that reaches the app gets a GitHub release once its checks pass
+(`.github/workflows/release.yml`, the last stage of `main.yml`, after CI and Expo Doctor). A red
+run makes no release; the next green one covers its commits. A push that changes only CI, docs,
+tests or scripts (`.github/`, `.eas/`, `.maestro/`, `scripts/`, `src/__tests__/`, `test/`,
+`*.md`) with the same native fingerprint makes no release and no OTA
+(`.github/scripts/app-changed.sh`); its commits show up in the next real release. Anything else
+counts as app. Versioned by
 `.github/scripts/next-version.mjs` from the commits since the last release:
 
 - **major**: the iOS native fingerprint changed (it needs a new build; older builds get no OTA
@@ -221,7 +225,8 @@ A JS-only merge ships by itself: right after its release, the `OTA update` job o
 publishes it to the `preview` channel, on a GitHub runner (no EAS build minutes), as a robot
 user whose `EXPO_TOKEN` lives in the main-only `ota` environment. A release with a native change
 gets no OTA; it needs a new build (below). Check the job ran after a merge, and its summary.
-If it failed, re-run only the failed jobs of the Main run: "Re-run all jobs" finds the release
+If it failed, re-run only the failed jobs of the Main run (a later docs- or CI-only push makes
+no release, so it won't ship it either): "Re-run all jobs" finds the release
 already made, so nothing is new and the OTA job is skipped.
 
 To ship by hand (a failed job, an older commit), run from the Mac the command the job and

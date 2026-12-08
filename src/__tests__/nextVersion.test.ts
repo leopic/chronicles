@@ -105,6 +105,22 @@ describe('release.yml', () => {
     // Still only commits on main get a tag.
     const create = workflow.jobs.release.steps.find((s) => s.run?.includes('gh release create'));
     expect(create?.run).toContain('git merge-base --is-ancestor "$HEAD_SHA" origin/main');
+    // Only a change that reaches the app makes a release: same fingerprint and nothing but CI,
+    // docs, tests or scripts stops before the version is worked out and before any output, so
+    // the OTA job skips too.
+    const run = create?.run ?? '';
+    const skip = run.indexOf('bash .github/scripts/app-changed.sh "$last" "$HEAD_SHA"');
+    expect(skip).toBeGreaterThan(-1);
+    expect(run.slice(run.lastIndexOf('if [', skip), skip)).toContain(
+      '[ "$FINGERPRINT" = "$last_fingerprint" ]',
+    );
+    const skipBlock = run.slice(skip, run.indexOf('fi', skip));
+    // Exactly "= none": a flipped check (!=) would skip the real app changes.
+    expect(skipBlock).toContain('"$HEAD_SHA")" = none ]; then');
+    expect(skipBlock).not.toContain('!=');
+    expect(skipBlock).toMatch(/then[\s\S]*exit 0/);
+    expect(skip).toBeLessThan(run.indexOf('next-version.mjs'));
+    expect(skip).toBeLessThan(run.indexOf('>> "$GITHUB_OUTPUT"'));
   });
 
   it('gives no job a write token of its own', () => {

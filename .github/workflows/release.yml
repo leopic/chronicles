@@ -1,6 +1,7 @@
 name: Release
 
-# A GitHub release for every push to main whose CI passed, versioned by Leo's rules (next-version.mjs):
+# A GitHub release for every push to main whose CI passed and that reaches the app (below),
+# versioned by Leo's rules (next-version.mjs):
 # a changed iOS native fingerprint is a major, a feat a minor, anything else a patch. Each
 # release stores its fingerprint in a hidden line of its notes; the next run compares with it.
 # The version lives only in tags and releases: main takes changes only through approved PRs,
@@ -9,6 +10,10 @@ name: Release
 # main.yml calls it as the last stage of a push to main, after CI (and Expo Doctor, when it
 # runs) passed, so a release always comes after green checks. A red CI makes no release; the
 # next green one releases every commit since the last release, the red one's too.
+#
+# Only a change that reaches the app makes a release: a native change, or a file that isn't
+# CI, docs, tests or scripts (.github/scripts/app-changed.sh). Anything else would ship the
+# same app with a new number; its commits wait for the next real release's notes.
 on:
   workflow_call:
 
@@ -109,6 +114,12 @@ jobs:
           git log "$last..$HEAD_SHA" --format=%s > subjects.txt
           if [ ! -s subjects.txt ]; then
             echo "Nothing new since $last." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$FINGERPRINT" = "$last_fingerprint" ] \
+            && [ "$(bash .github/scripts/app-changed.sh "$last" "$HEAD_SHA")" = none ]; then
+            echo "Nothing for the app since $last (only CI, docs, tests or scripts): no release." \
+              >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           version=v$(node .github/scripts/next-version.mjs "$last" "$last_fingerprint" "$FINGERPRINT" subjects.txt)
