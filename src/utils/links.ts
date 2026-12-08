@@ -21,5 +21,11 @@ export function venuePageSlug(url: string | null | undefined): string | null {
   if (!isWebUrl(url) || !/^https?:\/\/(www\.)?setlist\.fm\//i.test(url.trim())) return null;
   const page = url.trim().split(/[?#]/)[0].split('/').pop() ?? '';
   const slug = page.replace(/\.html$/i, '').replace(/-[0-9a-f]{8}$/i, '');
-  return slug ? decodeURIComponent(slug) : null;
+  if (!slug) return null;
+  // A stray "%" that isn't an escape makes decoding throw: show the name as stored.
+  try {
+    return decodeURIComponent(slug);
+  } catch {
+    return slug;
+  }
 }
