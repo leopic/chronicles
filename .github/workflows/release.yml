@@ -1,6 +1,7 @@
 name: Release
 
-# A GitHub release for every push to main whose CI passed, versioned by Leo's rules (next-version.mjs):
+# A GitHub release for every push to main whose CI passed and that reaches the app (below),
+# versioned by Leo's rules (next-version.mjs):
 # a changed iOS native fingerprint is a major, a feat a minor, anything else a patch. Each
 # release stores its fingerprint in a hidden line of its notes; the next run compares with it.
 # The version lives only in tags and releases: main takes changes only through approved PRs,

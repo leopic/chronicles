@@ -114,7 +114,11 @@ describe('release.yml', () => {
     expect(run.slice(run.lastIndexOf('if [', skip), skip)).toContain(
       '[ "$FINGERPRINT" = "$last_fingerprint" ]',
     );
-    expect(run.slice(skip, run.indexOf('fi', skip))).toMatch(/= none \][\s\S]*exit 0/);
+    const skipBlock = run.slice(skip, run.indexOf('fi', skip));
+    // Exactly "= none": a flipped check (!=) would skip the real app changes.
+    expect(skipBlock).toContain('"$HEAD_SHA")" = none ]; then');
+    expect(skipBlock).not.toContain('!=');
+    expect(skipBlock).toMatch(/then[\s\S]*exit 0/);
     expect(skip).toBeLessThan(run.indexOf('next-version.mjs'));
     expect(skip).toBeLessThan(run.indexOf('>> "$GITHUB_OUTPUT"'));
   });
