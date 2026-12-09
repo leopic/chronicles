@@ -90,8 +90,9 @@ export function buildConcertYears(yearSummaries: YearSummaries, thisYear: number
   for (let year = firstYear; year <= lastYear; year++) {
     played.push({ year, shows: showsByYear.get(year) ?? 0 });
   }
-  // The years since the last show, up to this one, are quiet ones too.
-  const sinceLastShow: ConcertYear[] = new Array(thisYear - lastYear)
+  // The years since the last show, up to this one, are quiet ones too. None when the last
+  // show is dated after this year (a future setlist, or a device clock set back).
+  const sinceLastShow: ConcertYear[] = new Array(Math.max(0, thisYear - lastYear))
     .fill(0)
     .map((_, i) => ({ year: lastYear + 1 + i, shows: 0 }));
   return [...played, ...sinceLastShow];
