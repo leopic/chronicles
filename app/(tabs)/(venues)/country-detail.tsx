@@ -14,18 +14,8 @@ import { Space } from '@/utils/spacing';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { useTabletLayout } from '@/utils/tablet';
 
-// The country's flag from its two-letter code: two regional indicator symbols.
-function flagEmoji(countryCode: string): string {
-  const [, first, second] = countryCode.match(/^([A-Z])([A-Z])$/) as RegExpMatchArray;
-  return String.fromCodePoint(
-    0x1f1e6 + first.charCodeAt(0) - 65,
-    0x1f1e6 + second.charCodeAt(0) - 65,
-  );
-}
-
 interface CityWithStats {
   name: string;
-  countryCode?: string;
   countryName: string;
   venueCount: number;
   lastConcertDate?: string;
@@ -107,13 +97,11 @@ export default function CountryDetailScreen() {
     });
   };
 
-  const title = cities[0]?.countryCode
-    ? `${flagEmoji(cities[0].countryCode)} ${country as string}`
-    : (country as string);
+  const title = country as string;
   const largeTitle = useLargeTitleOptions(title);
-  // Also while the list loads, so the title doesn't pop in when it arrives (the flag joins it
-  // then). Header options outlive the branch that set them (an iPad window can grow past the
-  // phone width), so each branch sets them.
+  // Also while the list loads, so the title doesn't pop in when it arrives. Header options
+  // outlive the branch that set them (an iPad window can grow past the phone width), so each
+  // branch sets them.
   const bar = <Stack.Screen options={nativeHeader ? largeTitle : { headerShown: false }} />;
 
   if (loading) {

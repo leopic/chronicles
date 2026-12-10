@@ -1,5 +1,4 @@
-import { View, Text, Pressable } from 'react-native';
-import { useRouter } from 'expo-router';
+import { View, Text } from 'react-native';
 import Constants from 'expo-constants';
 import * as Updates from 'expo-updates';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +8,6 @@ import type { SettingsStyles } from './useSettingsStyles';
 
 export default function AboutSection({ styles }: { styles: SettingsStyles }) {
   const { t } = useTranslation();
-  const router = useRouter();
 
   const appVersion = Constants.expoConfig?.version ?? '—';
 
@@ -36,15 +34,10 @@ export default function AboutSection({ styles }: { styles: SettingsStyles }) {
     <>
       <Text style={styles.sectionLabel}>{t('settings.about')}</Text>
 
-      {/* Long-press opens the hidden Demo screen for the self-healing talk. */}
-      <Pressable
-        style={[styles.row, styles.rowFirst]}
-        onLongPress={() => router.push('/(home)/demo')}
-        testID="settings-version"
-      >
+      <View style={[styles.row, styles.rowFirst]} testID="settings-version">
         <Text style={styles.rowLabel}>{t('settings.version')}</Text>
         <Text style={styles.rowValue}>{appVersion}</Text>
-      </Pressable>
+      </View>
       <View style={[styles.row, styles.rowTop]} testID="settings-update">
         <Text style={styles.rowLabel}>{t('settings.update')}</Text>
         {runningUpdate ? (

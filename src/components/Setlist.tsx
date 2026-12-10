@@ -10,57 +10,15 @@ import { useTranslation } from 'react-i18next';
 import type { SetlistWithDetails, SetWithSongs } from '@/types/database';
 import { getConcertRecognitionFacts, type ConcertRecognitionFacts } from '@/database/factQueries';
 import { isLandmarkVisit } from '@/utils/recognition';
-import { dbOperations } from '@/database/operations';
-import { formatDate, formatMonthStrip } from '@/utils/date';
+import { formatDate } from '@/utils/date';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { Space } from '@/utils/spacing';
 import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
-import { openWebUrl, venuePageSlug } from '@/utils/links';
 import { IconSize } from '@/utils/iconSize';
 import type { ScrollTitle } from '@/utils/scrollTitle';
-import {
-  loadShowSongPlayCounts,
-  setShowSongPlayCounts,
-  useShowSongPlayCounts,
-} from '@/settings/songPlayCounts';
-
-// Intro and outro tapes, by the song's tape value.
-const TAPE_BADGES: Record<
-  number,
-  {
-    sf: React.ComponentProps<typeof Icon>['sf'];
-    md: React.ComponentProps<typeof Icon>['md'];
-    label: string;
-  }
-> = {
-  1: { sf: 'recordingtape', md: 'radio-outline', label: 'setlist.tape' },
-};
-
-function TapeBadge({ tape }: { tape: number }) {
-  const { t } = useTranslation();
-  const colors = useChronicleColors();
-  // A tape value with no badge (the database can hold one a sync never writes) shows none.
-  const badge = TAPE_BADGES[tape];
-  if (!badge) return null;
-  const label = t(badge.label);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.s4 }}>
-      <Icon sf={badge.sf} md={badge.md} size={IconSize.footnote} color={colors.textMuted} />
-      <Text style={{ ...Type.footnote, color: colors.textMuted, textTransform: 'uppercase' }}>
-        {label}
-      </Text>
-    </View>
-  );
-}
-
-interface SongPlays {
-  setId: number;
-  songOrder: number;
-  plays: number;
-}
 
 interface SetlistProps {
   setlist: SetlistWithDetails;
@@ -98,29 +56,6 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
   // The tab the setlist sits in ('(concerts)', '(home)'...): its stack has the sheet route.
   const segments: string[] = useSegments();
   const tab = segments[1];
-  const [songPlays, setSongPlays] = useState<SongPlays[]>([]);
-  // "heard 3×" next to the songs heard before: hidden until the bar button turns it on.
-  const showPlayCounts = useShowSongPlayCounts();
-
-  useEffect(() => {
-    void loadShowSongPlayCounts();
-  }, []);
-
-  useEffect(() => {
-    if (!setlist.id) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const result = await dbOperations.getSongPlayCounts(setlist.id);
-        if (!cancelled) setSongPlays(result);
-      } catch (error) {
-        console.error('Failed to load song play counts:', error);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [setlist.id]);
 
   useEffect(() => {
     if (!setlist.id) return;
@@ -167,14 +102,6 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       justifyContent: 'center',
       marginRight: -(TOUCH_TARGET - BADGE_SIZE) / 2,
     },
-    // As the badge's target, but without its pull to the edge: the badge sits right of it, and
-    // their targets must not overlap.
-    playCountsTarget: {
-      width: TOUCH_TARGET,
-      height: TOUCH_TARGET,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     // An exact radius: the glass view takes it as is, without React Native's cap.
     navBadgeShape: {
       width: BADGE_SIZE,
@@ -192,10 +119,6 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       backgroundColor: colors.surfaceRaised,
       borderWidth: 1,
       borderColor: colors.border,
-    },
-    headerButtons: {
-      flexDirection: 'row',
-      alignItems: 'center',
     },
     navBadgeLandmark: {
       backgroundColor: colors.goldSoft,
@@ -225,36 +148,9 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       ...Type.subheadline,
       color: colors.textSecondary,
     },
-    venueLink: {
-      minHeight: TOUCH_TARGET,
-      justifyContent: 'center',
-      alignSelf: 'flex-start',
-      // The target reaches over the blank space around the line; it isn't layout height.
-      marginVertical: -Space.s8,
-    },
-    venueLinkText: {
-      ...Type.footnote,
-      color: accent,
-    },
     dateLine: {
       ...Type.subheadline,
       color: colors.textMuted,
-    },
-    monthStrip: {
-      ...Type.footnote,
-      color: colors.textDisabled,
-      letterSpacing: 1,
-      marginTop: Space.s4,
-    },
-    guestsLine: {
-      ...Type.subheadline,
-      color: colors.textSecondary,
-      fontStyle: 'italic',
-      marginTop: Space.s4,
-    },
-    heardText: {
-      ...Type.footnote,
-      color: accent,
     },
     tourName: {
       ...Type.footnote,
@@ -358,30 +254,6 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
 
   const location = formatPlace(setlist.city?.name, setlist.city?.state, setlist.country?.name);
   const eventDate = formatDate(setlist.eventDate ?? '', 'long');
-  const venueUrl = setlist.venue?.url;
-  const venueSlug = venuePageSlug(venueUrl);
-
-  // Everyone who joined the band on stage, once each.
-  const guestNames = [
-    ...new Set(
-      activeSets
-        .flatMap((set) => set.songs ?? [])
-        .flatMap((song) => (song.withArtist ? [song.withArtist] : []))
-        // A guest missing from the artists table comes back from the join with a null name.
-        .map(({ name }) => (name ?? '').trim())
-        .filter(Boolean),
-    ),
-  ];
-
-  const playsBySong = new Map(
-    songPlays.map((row) => [`${row.setId}:${row.songOrder.toString()}`, row.plays]),
-  );
-
-  // Only a setlist with a song heard before has counts to show, and so the button.
-  const hasPlayCounts = songPlays.some((row) => row.plays > 1);
-  const togglePlayCounts = () => void setShowSongPlayCounts(!showPlayCounts);
-  // The label says what a tap does, so VoiceOver tells the state too.
-  const playCountsLabel = t(showPlayCounts ? 'setlist.hidePlayCounts' : 'setlist.showPlayCounts');
 
   const openRecognition = () =>
     // A native form sheet (see TabStack). navigate, not push: a quick second tap
@@ -414,69 +286,12 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
     </Pressable>
   );
 
-  // The play counts button where the bar is ours (the iPad pane, Android); iOS has a native one.
-  const playCountsButton = hasPlayCounts && (
-    <Pressable
-      testID="play-counts-button"
-      style={({ pressed }) => [styles.playCountsTarget, { opacity: pressed ? 0.7 : 1 }]}
-      onPress={togglePlayCounts}
-      accessibilityRole="button"
-      accessibilityLabel={playCountsLabel}
-      accessibilityState={{ selected: showPlayCounts }}
-    >
-      {heroPhoto ? (
-        // Over the photo, the button matches the back link's chip, as the badge does.
-        <PhotoChip style={styles.navBadgeShape}>
-          <Icon
-            sf="repeat"
-            md="repeat"
-            size={IconSize.subheadline}
-            color={showPlayCounts ? accent : colors.textMuted}
-          />
-        </PhotoChip>
-      ) : (
-        <View style={styles.navBadge}>
-          <Icon
-            sf="repeat"
-            md="repeat"
-            size={IconSize.subheadline}
-            color={showPlayCounts ? accent : colors.textMuted}
-          />
-        </View>
-      )}
-    </Pressable>
-  );
-
   // Hero block
   const hero = (
     <View style={styles.hero}>
       <Text style={styles.venueName}>{setlist.venue?.name || t('common.unknownVenue')}</Text>
       {location !== '' && <Text style={styles.locationLine}>{location}</Text>}
-      {venueSlug && (
-        <Pressable
-          style={styles.venueLink}
-          onPress={() => openWebUrl(venueUrl)}
-          accessibilityRole="link"
-          accessibilityLabel={t('setlist.venuePageLabel')}
-          testID="setlist-venue-link"
-        >
-          <Text style={styles.venueLinkText} numberOfLines={1}>
-            {t('setlist.venuePage', { slug: venueSlug })}
-          </Text>
-        </Pressable>
-      )}
       <Text style={styles.dateLine}>{eventDate}</Text>
-      {setlist.eventDate && (
-        // A drawing of the day in its month; the date line above already says it.
-        <Text style={styles.monthStrip} accessibilityElementsHidden importantForAccessibility="no">
-          {formatMonthStrip(setlist.eventDate)}
-        </Text>
-      )}
-      {guestNames.length > 0 && (
-        <Text style={styles.guestsLine}>
-          {t('setlist.withGuests', { names: guestNames.join(', ') })}
-        </Text>
-      )}
       {setlist.tour?.name && <Text style={styles.tourName}>{setlist.tour.name}</Text>}
     </View>
   );
@@ -486,40 +301,21 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       {/* The color glow under the photo shows for an artist without one. */}
       {tint && <ArtistGlow tint={tint} />}
       {heroPhoto && <ArtistHero photoUrl={heroPhoto} />}
-      {scrollTitle && (facts || hasPlayCounts) && Platform.OS === 'ios' && (
-        // Glass buttons in the bar, like the back button.
+      {scrollTitle && facts && Platform.OS === 'ios' && (
+        // A glass button in the bar, like the back button.
         <Stack.Toolbar placement="right">
-          {hasPlayCounts && (
-            <Stack.Toolbar.Button
-              icon="repeat"
-              selected={showPlayCounts}
-              tintColor={showPlayCounts ? accent : colors.textMuted}
-              accessibilityLabel={playCountsLabel}
-              onPress={togglePlayCounts}
-            />
-          )}
-          {facts && (
-            <Stack.Toolbar.Button
-              icon={isLandmark ? 'trophy.fill' : 'sparkles'}
-              tintColor={isLandmark ? colors.gold : accent}
-              accessibilityLabel={t('recognition.badgeAccessibilityLabel')}
-              onPress={openRecognition}
-            />
-          )}
+          <Stack.Toolbar.Button
+            icon={isLandmark ? 'trophy.fill' : 'sparkles'}
+            tintColor={isLandmark ? colors.gold : accent}
+            accessibilityLabel={t('recognition.badgeAccessibilityLabel')}
+            onPress={openRecognition}
+          />
         </Stack.Toolbar>
       )}
       {scrollTitle && Platform.OS !== 'ios' && (
         <Stack.Screen
           options={{
-            headerRight:
-              badge || playCountsButton
-                ? () => (
-                    <View style={styles.headerButtons}>
-                      {playCountsButton}
-                      {badge}
-                    </View>
-                  )
-                : undefined,
+            headerRight: badge ? () => badge : undefined,
           }}
         />
       )}
@@ -534,7 +330,6 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
               <Text style={styles.artistName} numberOfLines={1}>
                 {setlist.artist?.name || t('common.unknownArtist')}
               </Text>
-              {playCountsButton}
               {badge}
             </View>
           </View>
@@ -572,44 +367,43 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
               <Text style={styles.sectionTitle}>{getSetTitle(set, index)}</Text>
               <View style={styles.sectionLine} />
             </View>
-            {set.songs?.map((song, songIndex) => {
-              const heard = playsBySong.get(`${song.setId}:${song.songOrder.toString()}`);
-              return (
-                // One element for VoiceOver, so the number is read with its song.
-                <View key={songIndex} style={styles.songRow} accessible>
-                  <Text style={styles.songNumber} accessibilityLabel={String(songIndex + 1)}>
-                    {String(songIndex + 1).padStart(2, '0')}
-                  </Text>
-                  <View style={styles.songInfo}>
-                    <View style={styles.songNameRow}>
-                      {song.tape && <TapeBadge tape={Number(song.tape)} />}
-                      <Text style={styles.songName}>
-                        {song.name}
-                        {song.info && ` (${song.info})`}
-                      </Text>
-                      {showPlayCounts && heard !== undefined && heard > 1 && (
-                        <Text
-                          style={styles.heardText}
-                          accessibilityLabel={t('setlist.heardLabel', { count: heard })}
-                        >
-                          {t('setlist.heard', { count: heard })}
-                        </Text>
-                      )}
-                    </View>
-                    {song.withArtist?.name && (
-                      <Text style={styles.withArtistText}>
-                        {t('setlist.withArtist', { name: song.withArtist.name })}
-                      </Text>
+            {set.songs?.map((song, songIndex) => (
+              // One element for VoiceOver, so the number is read with its song.
+              <View key={songIndex} style={styles.songRow} accessible>
+                <Text style={styles.songNumber} accessibilityLabel={String(songIndex + 1)}>
+                  {String(songIndex + 1).padStart(2, '0')}
+                </Text>
+                <View style={styles.songInfo}>
+                  <View style={styles.songNameRow}>
+                    {song.tape && (
+                      // The row reads as one element; this label says the song is a tape there.
+                      <View accessibilityLabel={t('setlist.tape')}>
+                        <Icon
+                          sf="recordingtape"
+                          md="radio-outline"
+                          size={IconSize.footnote}
+                          color={colors.textMuted}
+                        />
+                      </View>
                     )}
-                    {song.coverArtist?.name && (
-                      <Text style={styles.coverArtistText}>
-                        {t('setlist.coverOf', { name: song.coverArtist.name })}
-                      </Text>
-                    )}
+                    <Text style={styles.songName}>
+                      {song.name}
+                      {song.info && ` (${song.info})`}
+                    </Text>
                   </View>
+                  {song.withArtist?.name && (
+                    <Text style={styles.withArtistText}>
+                      {t('setlist.withArtist', { name: song.withArtist.name })}
+                    </Text>
+                  )}
+                  {song.coverArtist?.name && (
+                    <Text style={styles.coverArtistText}>
+                      {t('setlist.coverOf', { name: song.coverArtist.name })}
+                    </Text>
+                  )}
                 </View>
-              );
-            })}
+              </View>
+            ))}
           </View>
         ))}
 

@@ -1,8 +1,6 @@
 // Database CRUD operations for all entities
 import { databaseManager } from '@/database/database';
 import { DEMO_DATA_SQL } from '@/demo/demoData';
-import { DEMO_CONCERTS, REMOVE_DEMO_CONCERTS_SQL } from '@/demo/demoConcerts';
-import type { GuestLink } from '@/utils/playedWith';
 import type {
   DBArtist,
   DBCity,
@@ -232,7 +230,6 @@ interface CountryStatsRow {
 
 interface CityStatsRow {
   name: string;
-  countryCode: string;
   countryName: string;
   venueCount: number;
   lastConcertDate?: string;
@@ -723,28 +720,6 @@ export class DatabaseOperations {
     }
 
     return Array.from(setsMap.values());
-  }
-
-  // For each song of this concert: at how many of my concerts by the same artist I heard it.
-  // A song stored without a position has no key to show a count under, so it is left out
-  // (as 0 it would take the place of the set's first song).
-  async getSongPlayCounts(
-    setlistId: string,
-  ): Promise<{ setId: number; songOrder: number; plays: number }[]> {
-    return this.db.getAllAsync(
-      `
-      SELECT s.setId, s.songOrder, COUNT(DISTINCT sl2.id) AS plays
-      FROM songs s
-      JOIN sets st ON st.id = s.setId
-      JOIN setlists sl ON sl.id = st.setlistId
-      JOIN setlists sl2 ON sl2.artistMbid = sl.artistMbid
-      JOIN sets st2 ON st2.setlistId = sl2.id
-      JOIN songs s2 ON s2.setId = st2.id AND s2.name = s.name
-      WHERE sl.id = ? AND s.songOrder IS NOT NULL
-      GROUP BY s.id
-    `,
-      [setlistId],
-    );
   }
 
   // Get statistics
@@ -1434,24 +1409,6 @@ export class DatabaseOperations {
     );
   }
 
-  // Every pair of artists where one joined the other on stage for a song, once per pair.
-  // The guest may have no row in artists (then no name).
-  async getGuestLinks(): Promise<GuestLink[]> {
-    return this.db.getAllAsync<GuestLink>(`
-      SELECT DISTINCT
-        sl.artistMbid    AS hostMbid,
-        host.name        AS hostName,
-        s.withArtistMbid AS guestMbid,
-        guest.name       AS guestName
-      FROM songs s
-      JOIN sets st ON s.setId = st.id
-      JOIN setlists sl ON st.setlistId = sl.id
-      LEFT JOIN artists host ON sl.artistMbid = host.mbid
-      LEFT JOIN artists guest ON s.withArtistMbid = guest.mbid
-      WHERE sl.artistMbid IS NOT NULL AND s.withArtistMbid IS NOT NULL AND s.withArtistMbid != ''
-    `);
-  }
-
   // Get setlists by specific venue
   async getSetlistsByVenue(venueId: string): Promise<SetlistWithDetails[]> {
     const result = (await this.db.getAllAsync(
@@ -1741,7 +1698,6 @@ export class DatabaseOperations {
   async getCitiesWithStats(): Promise<
     {
       name: string;
-      countryCode: string;
       countryName: string;
       venueCount: number;
       lastConcertDate?: string;
@@ -1751,7 +1707,6 @@ export class DatabaseOperations {
     const result = (await this.db.getAllAsync(`
       SELECT
         c.name,
-        c.countryCode,
         co.name as countryName,
         COUNT(DISTINCT v.id) as venueCount,
         MAX(sl.eventDate) as lastConcertDate,
@@ -1761,13 +1716,12 @@ export class DatabaseOperations {
       INNER JOIN cities c ON v.cityId = c.id
       INNER JOIN countries co ON c.countryCode = co.code
       WHERE c.name IS NOT NULL AND co.name IS NOT NULL
-      GROUP BY c.name, c.countryCode, co.name
+      GROUP BY c.name, co.name
       ORDER BY c.name
     `)) as CityStatsRow[];
 
     return result.map((row) => ({
       name: row.name,
-      countryCode: row.countryCode,
       countryName: row.countryName,
       venueCount: row.venueCount || 0,
       lastConcertDate: row.lastConcertDate,
@@ -2452,36 +2406,6 @@ export class DatabaseOperations {
     } catch (error) {
       console.error('Error loading demo data:', error);
       // A failed rollback must not hide the error above.
-      await this.db.execAsync('ROLLBACK').catch(() => {});
-      throw error;
-    }
-  }
-
-  // Adds one demo concert from the hidden Demo screen (see src/demo/demoConcerts.ts).
-  async addDemoConcert(number: number): Promise<void> {
-    const concert = DEMO_CONCERTS.find((c) => c.number === number);
-    if (!concert) throw new Error(`No demo concert ${number}`);
-    await this.runInTransaction(concert.sql);
-  }
-
-  async removeDemoConcerts(): Promise<void> {
-    await this.runInTransaction(REMOVE_DEMO_CONCERTS_SQL);
-  }
-
-  // Numbers of the demo concerts that are in the database.
-  async getAddedDemoConcerts(): Promise<number[]> {
-    const rows = await this.db.getAllAsync<{ id: string }>(
-      "SELECT id FROM setlists WHERE id LIKE 'demo-%'",
-    );
-    return rows.map((row) => Number(row.id.slice('demo-'.length))).sort((a, b) => a - b);
-  }
-
-  private async runInTransaction(sql: string): Promise<void> {
-    await this.db.execAsync('BEGIN');
-    try {
-      await this.db.execAsync(sql);
-      await this.db.execAsync('COMMIT');
-    } catch (error) {
       await this.db.execAsync('ROLLBACK').catch(() => {});
       throw error;
     }

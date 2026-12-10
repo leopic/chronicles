@@ -142,13 +142,12 @@ it('gives the venues geo buttons 44 pt targets', async () => {
   }
 });
 
-it('gives back buttons and the venue link 44 pt targets', async () => {
+it('gives back buttons 44 pt targets', async () => {
   await openTab('(venues)');
   await fireEvent.press((await findScreen('venues-screen')).getByTestId('venue-venue-1'));
   const venue = await findScreen('venue-concerts-screen');
   // The venue's back button is the native bar's on a phone, which iOS sizes.
   expect(venue.queryByTestId('back-button')).not.toBeOnTheScreen();
-  expectTouchTarget(venue.getByTestId('venue-setlistfm-link'));
 
   await act(async () =>
     router.navigate({ pathname: '/(artists)/concerts', params: { artist: 'artist-1' } }),

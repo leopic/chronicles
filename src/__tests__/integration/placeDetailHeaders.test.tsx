@@ -52,8 +52,7 @@ describe.each([
     place: 'country detail',
     href: '/(venues)/country-detail?country=Germany',
     testID: 'country-detail-screen',
-    // The flag joins the title once the cities, which hold the country code, have loaded.
-    title: '🇩🇪 Germany',
+    title: 'Germany',
     loadingTitle: 'Germany',
     subtitle: '1 city',
     load: 'getCitiesWithStats',
@@ -111,7 +110,8 @@ describe.each([
 
     expect(findNativeHeader(title)).toBeUndefined();
     expect(detail.getByTestId('back-button')).toBeOnTheScreen();
-    expect(detail.getByText(title)).toBeOnTheScreen();
+    // The country's own name can also be on its cities' rows ("Germany" under Berlin).
+    expect(detail.getAllByText(title)[0]).toBeOnTheScreen();
   });
 });
 
@@ -145,11 +145,10 @@ describe('city details', () => {
 });
 
 // A venue's name can be long, and a one-line large title cuts it off. So on a phone the native bar
-// holds just the back button, and the page has the name, where it can wrap, with the tile, the
-// visits and the setlist.fm link. The bar shows the name once it has scrolled under it.
+// holds just the back button, and the page has the name, where it can wrap, and the visits. The
+// bar shows the name once it has scrolled under it.
 describe('venue', () => {
   const href = '/(venues)/concerts?venue=venue-2';
-  const link = 'setlist.fm/venue/columbiahalle.html';
 
   async function openVenue() {
     await launchApp();
@@ -169,10 +168,8 @@ describe('venue', () => {
       titleColor: 'transparent',
     });
     expect(venue.queryByTestId('back-button')).not.toBeOnTheScreen();
-    expect(timeline.getByText('Columbiahalle')).toBeOnTheScreen();
-    expect(within(timeline.getByTestId('venue-title')).getByText('C')).toBeOnTheScreen();
+    expect(timeline.getByTestId('venue-title')).toHaveTextContent('Columbiahalle');
     expect(timeline.getByText(/^\d+ visits?/)).toBeOnTheScreen();
-    expect(timeline.getByText(link)).toBeOnTheScreen();
     expect(screen.getByTestId('venue-concerts-scroll')).toHaveProp(
       'contentInsetAdjustmentBehavior',
       'automatic',
@@ -242,8 +239,8 @@ describe('venue', () => {
 
     expect(findNativeHeader('Columbiahalle')).toBeUndefined();
     expect(venue.getByTestId('back-button')).toBeOnTheScreen();
-    expect(venue.getByText(link)).toBeOnTheScreen();
-    expect(timeline.queryByText(link)).not.toBeOnTheScreen();
+    expect(venue.getByTestId('venue-title')).toHaveTextContent('Columbiahalle');
+    expect(timeline.queryByTestId('venue-title')).not.toBeOnTheScreen();
   });
 });
 
@@ -457,7 +454,7 @@ describe('setlist', () => {
 // brings it back.
 describe.each([
   { screen: 'continent', href: '/(venues)/continent-detail?continentName=Europe', title: 'Europe' },
-  { screen: 'country', href: '/(venues)/country-detail?country=Germany', title: '🇩🇪 Germany' },
+  { screen: 'country', href: '/(venues)/country-detail?country=Germany', title: 'Germany' },
   { screen: 'city', href: '/(venues)/city-detail?city=Berlin&country=Germany', title: 'Berlin' },
   { screen: 'venue', href: '/(venues)/concerts?venue=venue-2', title: 'Columbiahalle' },
   { screen: 'artist', href: '/(artists)/concerts?artist=artist-1', title: 'Radiohead' },

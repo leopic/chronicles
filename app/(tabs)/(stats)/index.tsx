@@ -11,7 +11,6 @@ import { useTabletLayout } from '@/utils/tablet';
 import { useTranslation } from 'react-i18next';
 import ArtistsSection from '@/components/stats/ArtistsSection';
 import ConcertsSection from '@/components/stats/ConcertsSection';
-import ConcertYearsSection from '@/components/stats/ConcertYearsSection';
 import PlacesSection from '@/components/stats/PlacesSection';
 import StatsHeader, { StatsTotals } from '@/components/stats/StatsHeader';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
@@ -21,7 +20,6 @@ import {
   ARTIST_COLORS_LIGHT,
   buildArtistSeries,
   buildArtistXLabels,
-  buildConcertYears,
   buildWeekdayBarData,
   buildYearBarData,
   findBusiestWeekday,
@@ -31,7 +29,6 @@ import {
 } from '@/components/stats/statsData';
 import { createStatsStyles } from '@/components/stats/statsStyles';
 import { useScreenReady } from '@/utils/useScreenReady';
-import { useNow } from '@/utils/useNow';
 
 export default function StatsScreen() {
   const { t } = useTranslation();
@@ -45,7 +42,6 @@ export default function StatsScreen() {
   const noLargeTitle = <Stack.Screen options={{ headerShown: false }} />;
   const scheme = useColorScheme();
   const artistColors = scheme === 'dark' ? ARTIST_COLORS_DARK : ARTIST_COLORS_LIGHT;
-  const now = useNow();
 
   const [yearSummaries, setYearSummaries] = useState<YearSummaries>([]);
   const [chartData, setChartData] = useState<StatsChartData>({
@@ -105,7 +101,6 @@ export default function StatsScreen() {
   const busiestWeekday = findBusiestWeekday(chartData.weekdays, t);
   const weekdayBarData = buildWeekdayBarData(chartData.weekdays, t);
   const weekdayEras = groupWeekdaysIntoEras(chartData.weekdaysByYear);
-  const concertYears = buildConcertYears(yearSummaries, now.getFullYear());
 
   // Each section renders once; the tablet layout puts them in two columns, the phone in one.
   const artistsSection = (
@@ -133,8 +128,6 @@ export default function StatsScreen() {
       weekdayEras={weekdayEras}
     />
   );
-
-  const concertYearsSection = <ConcertYearsSection styles={styles} years={concertYears} />;
 
   const placesSection = (
     <PlacesSection styles={styles} colors={colors} topCountry={topCountry} topCity={topCity} />
@@ -211,8 +204,6 @@ export default function StatsScreen() {
             <View style={styles.twoColRight} testID="stats-column-right">
               {concertsSection}
               <View style={styles.divider} />
-              {concertYearsSection}
-              <View style={styles.divider} />
               {placesSection}
             </View>
           </View>
@@ -224,8 +215,6 @@ export default function StatsScreen() {
             {storySection}
             <View style={styles.divider} />
             {concertsSection}
-            <View style={styles.divider} />
-            {concertYearsSection}
             <View style={styles.divider} />
             {placesSection}
           </>
