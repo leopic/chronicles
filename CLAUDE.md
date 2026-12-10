@@ -197,6 +197,28 @@ out of `package.json`. CLI and skills are pinned to the same version; bump them 
 - Snapshots come from the accessibility tree, so clear `accessibilityLabel`s and `testID`s
   make agent runs reliable.
 
+### Profiling and screenshot diffs (Argent)
+
+[Argent](https://github.com/software-mansion/argent) does two things agent-device can't: a
+React and native profiler with a report (slow commits, what caused them, CPU hotspots), and
+screenshot diffs for before/after. Use agent-device for everything else, including the Maestro
+flows (Argent has its own flow format) and `audit`. Chosen in #373.
+
+- Setup (once per Mac): `npm install -g @swmansion/argent@0.38.0`, then
+  `argent telemetry disable --scope global` before the first tool runs (telemetry is on by
+  default). Don't run `argent init`: it registers an MCP server in the editor and adds its tools
+  to the auto-approve list. Every tool runs from the CLI: `argent run <tool> --help`.
+- Run it outside the Bash sandbox, like agent-device. `ARGENT_UDID=<udid>` picks the simulator.
+- Its debugger tools default to Metro on 8081: pass `--port` when Metro runs elsewhere.
+- Profile: `argent run debugger-connect`, `react-profiler-start`, use the app,
+  `react-profiler-stop`, then `react-profiler-analyze --project_root <repo> --platform ios`.
+  Times come from the dev build, so compare runs, not absolutes. Ignore the report's
+  "React Compiler" header line; the rows tag the compiled components.
+- Screenshot diff: save a baseline with `argent run screenshot --scale 1.0 --out <file>`, change
+  the app, then `argent run screenshot-diff --baselinePath <file> --captureCurrent`. It boxes the
+  changed regions; both images need the same device.
+- Finish with `argent server stop`.
+
 ## Shipping
 
 ### Releases
