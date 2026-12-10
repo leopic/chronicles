@@ -151,6 +151,11 @@ const EVENT_JULIAN_DAY = `julianday(
   substr(sl.eventDate, 7, 4) || '-' || substr(sl.eventDate, 4, 2) || '-' || substr(sl.eventDate, 1, 2)
 )`;
 
+// The SQL for a setlist's date ('DD-MM-YYYY') as 'YYYY-MM-DD', which sorts by date. `alias` is
+// the setlists table's alias in the query.
+const SORTABLE_DATE = (alias: string) =>
+  `(substr(${alias}.eventDate, 7, 4) || '-' || substr(${alias}.eventDate, 4, 2) || '-' || substr(${alias}.eventDate, 1, 2))`;
+
 // The SQL for the julian day of "this day" (month ?1, day ?2) in the year `yearSql`. Feb 29
 // becomes Feb 28 in a year that has none: SQLite alone would roll it over to Mar 1.
 const anniversaryJulianDay = (yearSql: string) => `MIN(
@@ -735,7 +740,12 @@ export class DatabaseOperations {
       FROM songs s
       JOIN sets st ON st.id = s.setId
       JOIN setlists sl ON sl.id = st.setlistId
+      -- Only shows up to and including this one, so the count reads as "the Nth time" that night.
+      -- eventDate is dd-MM-yyyy, so compare it rebuilt as yyyy-MM-dd; two shows on the same day
+      -- (a festival double set) go by id.
       JOIN setlists sl2 ON sl2.artistMbid = sl.artistMbid
+        AND (${SORTABLE_DATE('sl2')} < ${SORTABLE_DATE('sl')}
+          OR (${SORTABLE_DATE('sl2')} = ${SORTABLE_DATE('sl')} AND sl2.id <= sl.id))
       JOIN sets st2 ON st2.setlistId = sl2.id
       JOIN songs s2 ON s2.setId = st2.id AND s2.name = s.name
       WHERE sl.id = ? AND s.songOrder IS NOT NULL
