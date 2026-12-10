@@ -62,7 +62,7 @@ it('fails without a fingerprint, rather than guess', () => {
     [['v1.2.3', '', B, ['fix: x']], 'Not an iOS fingerprint (last release)'],
     [['v1.2.3', A, '', ['fix: x']], 'Not an iOS fingerprint: '],
     // A release made before Android counted has no Android line.
-    [['v1.2.3', A, A, ['fix: x'], ['', C]], 'Not an Android fingerprint (last release)'],
+    [['v1.2.3', A, A, ['fix: x'], ['', C]], 'Add a "<!-- fingerprint-android: <hash> -->" line'],
     [['v1.2.3', A, A, ['fix: x'], [C, '']], 'Not an Android fingerprint: '],
   ];
   for (const [args, message] of cases) {
@@ -206,6 +206,13 @@ describe('release.yml', () => {
       // Both fingerprints go into the notes, for the next release to compare with.
       expect(create?.run).toContain('echo "<!-- fingerprint: $IOS_FINGERPRINT -->"');
       expect(create?.run).toContain('echo "<!-- fingerprint-android: $ANDROID_FINGERPRINT -->"');
+      // The header names the platform that needs a new build: ota-platform.sh prints the other.
+      const header = (platform: string) =>
+        new RegExp(`\\n\\s*${platform}\\) echo "\\*\\*([^*]+):\\*\\*`).exec(create?.run ?? '')?.[1];
+      expect(header('ios')).toBe('Android native change');
+      expect(header('android')).toBe('iOS native change');
+      expect(header('none')).toBe('Native change (iOS and Android)');
+      expect(create?.run).toContain('[ "$platform" = all ] || echo');
       expect(create?.run).toContain(
         "sed -n 's/^<!-- fingerprint-android: \\([0-9a-f]\\{40\\}\\) -->$/\\1/p'",
       );

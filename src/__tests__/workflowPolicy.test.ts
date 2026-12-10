@@ -1269,7 +1269,7 @@ describe('OTA platforms', () => {
 
   // release.yml publishes for the platforms whose fingerprint didn't change (ota-platform.sh,
   // checked in nextVersion.test.ts); by hand it's both.
-  it('publishes every update for iOS and Android', () => {
+  it('publishes updates for iOS and Android', () => {
     for (const [file, flag] of [
       ['.github/workflows/release.yml', '--platform "$PLATFORM"'],
       ['.eas/workflows/ship-main.yml', '--platform all'],

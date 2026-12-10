@@ -21,6 +21,9 @@ const [last, lastIos, ios, lastAndroid, android, subjectsFile] = process.argv.sl
 const match = /^v(\d+)\.(\d+)\.(\d+)$/.exec(last ?? '');
 if (!match) fail(`Not a version: ${last}`);
 const hex = /^[0-9a-f]{40}$/;
+// Releases made before Android counted have no Android line.
+if (!lastAndroid)
+  fail('Add a "<!-- fingerprint-android: <hash> -->" line to the last release notes.');
 for (const [name, value] of [
   ['iOS fingerprint (last release)', lastIos],
   ['iOS fingerprint', ios],
