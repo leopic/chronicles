@@ -302,7 +302,11 @@ export default function ArtistConcertsListScreen() {
     return (
       <>
         {bar}
-        <ConcertListSkeleton underNativeBar={nativeHeader} />
+        <ConcertListSkeleton
+          underNativeBar={nativeHeader}
+          contentTop={scrollTitle.contentTop}
+          photo={!showHero}
+        />
       </>
     );
   }
