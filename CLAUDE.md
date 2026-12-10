@@ -210,21 +210,24 @@ tests or scripts (`.github/`, `.eas/`, `.maestro/`, `scripts/`, `src/__tests__/`
 counts as app. Versioned by
 `.github/scripts/next-version.mjs` from the commits since the last release:
 
-- **major**: the iOS native fingerprint changed (it needs a new build; older builds get no OTA
-  update of it)
+- **major**: the iOS or the Android native fingerprint changed (that platform needs a new build;
+  its older builds get no OTA update of it)
 - **minor**: a `feat` commit
 - **patch**: anything else (`fix`, `docs`, `ci`, `chore`…)
 
 The biggest change wins. The version lives only in tags and releases (`main` takes no bot
-commits), and each release keeps its fingerprint in a hidden `<!-- fingerprint: … -->` line of
-its notes, which the next run compares with. Don't edit that line. `v1.0.0` is the baseline.
+commits), and each release keeps its fingerprints in hidden `<!-- fingerprint: … -->` (iOS) and
+`<!-- fingerprint-android: … -->` lines of its notes, which the next run compares with. Don't
+edit those lines. `v1.0.0` is the baseline.
 
 ### Shipping a change
 
 A JS-only merge ships by itself: right after its release, the `OTA update` job of `release.yml`
 publishes it to the `preview` channel, on a GitHub runner (no EAS build minutes), as a robot
-user whose `EXPO_TOKEN` lives in the main-only `ota` environment. A release with a native change
-gets no OTA; it needs a new build (below). Check the job ran after a merge, and its summary.
+user whose `EXPO_TOKEN` lives in the main-only `ota` environment. The OTA goes only to the
+platforms whose native fingerprint didn't change (`.github/scripts/ota-platform.sh`): an Android
+native change still ships to iOS, and the other way round. The changed platform needs a new
+build (below), and the release notes say which. Check the job ran after a merge, and its summary.
 If it failed, re-run only the failed jobs of the Main run (a later docs- or CI-only push makes
 no release, so it won't ship it either): "Re-run all jobs" finds the release
 already made, so nothing is new and the OTA job is skipped.
@@ -247,10 +250,8 @@ The `preview-device` profile is the same build for Leo's iPhone (ad hoc, on the 
 native change, build it again on the Mac (`eas build --local`). The fingerprint skips
 `extra` (`fingerprint.config.js`), so keep native settings out of it.
 The `preview` profile on Android makes an APK on the same channel, so updates go out for both
-platforms (`--platform all`). Build it on the Mac too
-(`eas build --local --platform android --profile preview`). Only the iOS fingerprint decides
-"native": a change to Android native code alone needs a new APK, which the release notes don't
-flag, and an iOS native change skips the OTA for the APK too. The fingerprint also skips the
+platforms. Build it on the Mac too
+(`eas build --local --platform android --profile preview`). The fingerprint skips the
 Android Maps key (`fingerprint.config.js`): it's in the EAS `preview` environment for the APK.
 
 `main` has a ruleset ("main: human gate"): changes land only through a PR approved by a code

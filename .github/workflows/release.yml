@@ -2,8 +2,9 @@ name: Release
 
 # A GitHub release for every push to main whose CI passed and that reaches the app (below),
 # versioned by Leo's rules (next-version.mjs):
-# a changed iOS native fingerprint is a major, a feat a minor, anything else a patch. Each
-# release stores its fingerprint in a hidden line of its notes; the next run compares with it.
+# a changed iOS or Android native fingerprint is a major, a feat a minor, anything else a patch.
+# Each release stores both fingerprints in hidden lines of its notes; the next run compares with
+# them.
 # The version lives only in tags and releases: main takes changes only through approved PRs,
 # so nothing here commits a version bump.
 #
@@ -35,7 +36,8 @@ jobs:
     permissions:
       contents: read
     outputs:
-      hash: ${{ steps.fingerprint.outputs.hash }}
+      ios: ${{ steps.fingerprint.outputs.ios }}
+      android: ${{ steps.fingerprint.outputs.android }}
 
     steps:
       # The pushed commit, which CI tested.
@@ -54,14 +56,17 @@ jobs:
         run: corepack enable
 
       # The fingerprint hashes the native modules autolinking finds in node_modules. Computed
-      # like native-fingerprint.yml; it is the runtime version OTA updates match on.
+      # like native-fingerprint.yml, once per platform; each is the runtime version that
+      # platform's OTA updates match on.
       - name: Fingerprint
         id: fingerprint
         run: |
           yarn install --immutable
-          hash=$(npx @expo/fingerprint fingerprint:generate --platform ios | jq -r .hash)
-          [[ "$hash" =~ ^[0-9a-f]{40}$ ]] || { echo "Bad fingerprint: $hash" >&2; exit 1; }
-          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          for platform in ios android; do
+            hash=$(npx @expo/fingerprint fingerprint:generate --platform "$platform" | jq -r .hash)
+            [[ "$hash" =~ ^[0-9a-f]{40}$ ]] || { echo "Bad $platform fingerprint: $hash" >&2; exit 1; }
+            echo "$platform=$hash" >> "$GITHUB_OUTPUT"
+          done
 
   release:
     name: Release
@@ -71,10 +76,11 @@ jobs:
     environment: release
     permissions:
       contents: read
-    # Empty when nothing was new. native is true when the fingerprint changed.
+    # Empty when nothing was new. platform is what the OTA job publishes for (ota-platform.sh):
+    # all, ios, android, or none when both fingerprints changed.
     outputs:
       version: ${{ steps.create.outputs.version }}
-      native: ${{ steps.create.outputs.native }}
+      platform: ${{ steps.create.outputs.platform }}
 
     steps:
       - name: Encore token
@@ -99,15 +105,19 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.encore.outputs.token }}
           REPO: ${{ github.repository }}
-          FINGERPRINT: ${{ needs.fingerprint.outputs.hash }}
+          IOS_FINGERPRINT: ${{ needs.fingerprint.outputs.ios }}
+          ANDROID_FINGERPRINT: ${{ needs.fingerprint.outputs.android }}
           # The pushed commit. A re-run of an older push after a newer one released finds
           # nothing new and stops.
           HEAD_SHA: ${{ github.sha }}
         run: |
           last=$(gh release view --repo "$REPO" --json tagName -q .tagName)
           # tr: notes edited in the web UI can end their lines in CRLF.
-          last_fingerprint=$(gh release view "$last" --repo "$REPO" --json body -q .body \
-            | tr -d '\r' | sed -n 's/^<!-- fingerprint: \([0-9a-f]\{40\}\) -->$/\1/p')
+          last_notes=$(gh release view "$last" --repo "$REPO" --json body -q .body | tr -d '\r')
+          # The iOS line kept its old name, so releases made before Android counted still read.
+          last_ios=$(sed -n 's/^<!-- fingerprint: \([0-9a-f]\{40\}\) -->$/\1/p' <<< "$last_notes")
+          last_android=$(sed -n 's/^<!-- fingerprint-android: \([0-9a-f]\{40\}\) -->$/\1/p' \
+            <<< "$last_notes")
           # Only a commit on main gets a tag: the job's if checks the event, this checks the commit.
           git merge-base --is-ancestor "$HEAD_SHA" origin/main \
             || { echo "$HEAD_SHA is not on main." >&2; exit 1; }
@@ -116,37 +126,39 @@ jobs:
             echo "Nothing new since $last." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if [ "$FINGERPRINT" = "$last_fingerprint" ] \
+          platform=$(bash .github/scripts/ota-platform.sh \
+            "$last_ios" "$IOS_FINGERPRINT" "$last_android" "$ANDROID_FINGERPRINT")
+          if [ "$platform" = all ] \
             && [ "$(bash .github/scripts/app-changed.sh "$last" "$HEAD_SHA")" = none ]; then
             echo "Nothing for the app since $last (only CI, docs, tests or scripts): no release." \
               >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          version=v$(node .github/scripts/next-version.mjs "$last" "$last_fingerprint" "$FINGERPRINT" subjects.txt)
+          version=v$(node .github/scripts/next-version.mjs "$last" "$last_ios" "$IOS_FINGERPRINT" \
+            "$last_android" "$ANDROID_FINGERPRINT" subjects.txt)
           [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad version: $version" >&2; exit 1; }
           {
-            if [ "$FINGERPRINT" != "$last_fingerprint" ]; then
-              echo "**Native change:** needs a new build; earlier builds get no OTA update of this."
-              echo
-            fi
+            case "$platform" in
+              ios) echo "**Android native change:** needs a new APK; earlier APKs get no OTA update of this." ;;
+              android) echo "**iOS native change:** needs a new iOS build; earlier ones get no OTA update of this." ;;
+              none) echo "**Native change (iOS and Android):** needs new builds; earlier builds get no OTA update of this." ;;
+            esac
+            [ "$platform" = all ] || echo
             sed 's/^/- /' subjects.txt
             echo
-            echo "<!-- fingerprint: $FINGERPRINT -->"
+            echo "<!-- fingerprint: $IOS_FINGERPRINT -->"
+            echo "<!-- fingerprint-android: $ANDROID_FINGERPRINT -->"
           } > notes.md
           gh release create "$version" --repo "$REPO" --target "$HEAD_SHA" --title "$version" \
             --notes-file notes.md
           echo "Released $version (after $last)." >> "$GITHUB_STEP_SUMMARY"
-          native=false
-          [ "$FINGERPRINT" = "$last_fingerprint" ] || native=true
-          { echo "version=$version"; echo "native=$native"; } >> "$GITHUB_OUTPUT"
+          { echo "version=$version"; echo "platform=$platform"; } >> "$GITHUB_OUTPUT"
 
-  # A JS-only release goes out as an OTA update to the preview channel, which the installed
-  # preview builds (simulator, Leo's iPhone and the Android APK) take on their next launches. A
-  # native change gets none: no installed build could run it, it needs a new build (CLAUDE.md,
-  # Shipping). Only the iOS fingerprint decides that. Each platform's update still carries its own
-  # fingerprint as its runtime version, so a change to Android native code alone publishes an
-  # Android update no installed APK takes: safe, but the notes don't say it needs a new APK. And an
-  # iOS native change skips the update for the APK too, until the next JS-only release.
+  # A release goes out as an OTA update to the preview channel, which the installed preview
+  # builds (simulator, Leo's iPhone and the Android APK) take on their next launches. Only for the
+  # platforms whose native fingerprint didn't change: no installed build of the others could run
+  # it, they need a new build (CLAUDE.md, Shipping). So an Android-only native change still ships
+  # to iOS, and the other way round.
   # The same steps as ship-main.yml's update job, on a free GitHub runner: an update costs no
   # EAS build minutes. EXPO_TOKEN belongs to a robot user that only this job uses, in the
   # main-only `ota` environment. The install and `expo export` run every dependency's code
@@ -154,7 +166,7 @@ jobs:
   ota:
     name: OTA update
     needs: release
-    if: needs.release.outputs.version != '' && needs.release.outputs.native == 'false'
+    if: needs.release.outputs.version != '' && needs.release.outputs.platform != 'none'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: ota
@@ -184,11 +196,13 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
           VERSION: ${{ needs.release.outputs.version }}
+          PLATFORM: ${{ needs.release.outputs.platform }}
           HEAD_SHA: ${{ github.sha }}
         run: |
           # Settings shows it (app.config.js).
           APP_VERSION="${VERSION#v}"
           [[ "$APP_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad version: $VERSION" >&2; exit 1; }
+          [[ "$PLATFORM" =~ ^(all|ios|android)$ ]] || { echo "Bad platform: $PLATFORM" >&2; exit 1; }
           # An update without the key crashes every installed build at launch
           # (src/services/setlistApi.ts throws at import), and so does an empty one. The lines stay
           # in a variable and never reach the log. Two steps: under pipefail, grep -q ending the
@@ -199,8 +213,8 @@ jobs:
           APP_VERSION="$APP_VERSION" EXPO_PUBLIC_COMMIT="${HEAD_SHA:0:7}" npx -y eas-cli@27.10.0 update \
             --channel preview \
             --environment preview \
-            --platform all \
+            --platform "$PLATFORM" \
             --upload-source-maps \
             --message "$VERSION $(git log -1 --format=%s)" \
             --non-interactive
-          echo "Published $VERSION to preview." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published $VERSION to preview ($PLATFORM)." >> "$GITHUB_STEP_SUMMARY"
