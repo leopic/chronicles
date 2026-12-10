@@ -2,7 +2,7 @@ import { within } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
 import { findScreen, launchApp, openTab } from '../../../test/screen';
 
-// The map is a native WebView, which Jest cannot load.
+// The map is a native view, which Jest cannot load.
 jest.mock('@/components/CitiesMapView', () => () => null);
 
 // Seed: 4 shows in 2024, 4 in 2025.

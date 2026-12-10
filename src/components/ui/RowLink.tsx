@@ -1,7 +1,8 @@
 import { cloneElement, useState, type ReactElement } from 'react';
-import { StyleSheet, type PressableProps } from 'react-native';
+import { Platform, StyleSheet, type PressableProps } from 'react-native';
 import { Link, useRouter, type Href } from 'expo-router';
 import type { SFSymbol } from 'sf-symbols-typescript';
+import { useChronicleColors } from '@/utils/colors';
 
 /** A long-press menu action: a label, an SF Symbol, and the screen it opens. */
 export type RowMenuAction = { label: string; icon: SFSymbol; href: Href };
@@ -23,14 +24,20 @@ type Props = {
 export default function RowLink({ href, children, menu }: Props) {
   const [pressed, setPressed] = useState(false);
   const router = useRouter();
+  const colors = useChronicleColors();
   if (!href) return children;
+  // Android answers a tap with the Material ripple, not the row's own pressed look.
+  const android = Platform.OS === 'android';
 
   // Link's Slot merges styles as `{ ...linkStyle, ...rowStyle }`: a Pressable's style function
   // spreads to nothing and the row loses its whole style. So resolve it here, flat (Slot also
   // throws on a style array), with the pressed state the Pressable would have passed.
   const { style, onPressIn, onPressOut, accessibilityRole } = children.props;
   const row = cloneElement(children, {
-    style: StyleSheet.flatten(typeof style === 'function' ? style({ pressed }) : style),
+    style: StyleSheet.flatten(
+      typeof style === 'function' ? style({ pressed: pressed && !android }) : style,
+    ),
+    android_ripple: android ? { color: colors.accentSoft } : undefined,
     onPressIn: (event) => {
       setPressed(true);
       onPressIn?.(event);

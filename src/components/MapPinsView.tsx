@@ -16,6 +16,8 @@ interface MapPinsViewProps {
   emptySubtitle: string;
   // Start with every pin in view (see PlacesMap).
   fitAll?: boolean;
+  // See PlacesMap.
+  fitMinSpan?: number;
   // Where to start, once the pins are in (see PlacesMap's region).
   regionFor?: (pins: MapPin[]) => Region | undefined;
 }
@@ -26,6 +28,7 @@ export default function MapPinsView({
   emptyTitle,
   emptySubtitle,
   fitAll = false,
+  fitMinSpan,
   regionFor,
 }: MapPinsViewProps) {
   const { t } = useTranslation();
@@ -96,5 +99,7 @@ export default function MapPinsView({
     );
   }
 
-  return <PlacesMap pins={pins} fitAll={fitAll} region={regionFor?.(pins)} />;
+  return (
+    <PlacesMap pins={pins} fitAll={fitAll} fitMinSpan={fitMinSpan} region={regionFor?.(pins)} />
+  );
 }

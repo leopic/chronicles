@@ -12,6 +12,9 @@
       "corepack": true,
       "ios": {
         "simulator": true
+      },
+      "android": {
+        "buildType": "apk"
       }
     },
     "preview-device": {

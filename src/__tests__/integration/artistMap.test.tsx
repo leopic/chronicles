@@ -36,9 +36,6 @@ jest.mock('react-native-maps', () => {
   return { __esModule: true, default: MapView, Marker };
 });
 
-// The Android map's WebView has no native module under Jest; the iOS map is the one shown.
-jest.mock('react-native-webview', () => ({ WebView: () => null }));
-
 const MAP_LABEL = 'Show where you saw them on a map';
 
 // Seed: Radiohead played New York (2024) and Berlin (2025); Kraftwerk only Berlin, once.

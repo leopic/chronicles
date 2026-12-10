@@ -1,10 +1,11 @@
-import { useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import {
   Platform,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native';
+import { HeaderHeightContext } from 'expo-router/react-navigation';
 import { useChronicleColors } from './colors';
 import { SOFT_TOP_EDGE, type ScreenOptions } from './largeTitle';
 import { Type } from './typography';
@@ -19,8 +20,10 @@ import { Type } from './typography';
  * "automatic", and the page's title row onTitleLayout; that row's parent must sit at the top of
  * the scroll content. A title nested deeper (a name in a text block in a row) gives each level,
  * outermost first, onTitlePartLayout(level, levels, event): their offsets add up to where it ends.
- * Android gets a plain, solid bar with the title (see largeTitle.ts). The back button takes
- * tintColor, else the theme accent, as the screens' own back buttons did.
+ * Android gets the Material top app bar that lifts on scroll: transparent over the page (and the
+ * artist's photo) at rest, in the page's color with its title once the page's title is under it.
+ * Android has no automatic inset, so the scroll content starts with a contentTop spacer (0 on iOS).
+ * The back button takes tintColor, else the theme accent, as the screens' own back buttons did.
  */
 export function useScrollTitle(title: string, tintColor?: string) {
   const colors = useChronicleColors();
@@ -31,6 +34,9 @@ export function useScrollTitle(title: string, tintColor?: string) {
   const titleBottom = useRef(Number.POSITIVE_INFINITY);
   const titleParts = useRef<{ y: number; height: number }[]>([]);
   const [titleUnderBar, setTitleUnderBar] = useState(false);
+  // Read the context, not useHeaderHeight, which throws outside a navigator with a header.
+  const headerHeight = useContext(HeaderHeightContext) ?? 0;
+  const contentTop = Platform.OS === 'ios' ? 0 : headerHeight;
 
   const onTitlePartLayout = (level: number, levels: number, event: LayoutChangeEvent) => {
     const { y, height } = event.nativeEvent.layout;
@@ -44,7 +50,7 @@ export function useScrollTitle(title: string, tintColor?: string) {
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) => {
     const { y } = event.nativeEvent.contentOffset;
     if (rest.current === 0 && y < 0) rest.current = y;
-    setTitleUnderBar(y - rest.current >= titleBottom.current);
+    setTitleUnderBar(y - rest.current + contentTop >= titleBottom.current);
   };
 
   const options: ScreenOptions =
@@ -65,14 +71,16 @@ export function useScrollTitle(title: string, tintColor?: string) {
         }
       : {
           headerShown: true,
-          title,
+          // Android draws a transparent title color in full, so the bar gets no title at rest.
+          title: titleUnderBar ? title : '',
+          headerTransparent: true,
           headerShadowVisible: false,
           headerTintColor: tint,
-          headerStyle: { backgroundColor: colors.background },
+          headerStyle: { backgroundColor: titleUnderBar ? colors.background : 'transparent' },
           headerTitleStyle: { fontFamily: Type.headline.fontFamily, color: colors.textPrimary },
         };
 
-  return { options, onScroll, onTitleLayout, onTitlePartLayout };
+  return { options, onScroll, onTitleLayout, onTitlePartLayout, contentTop };
 }
 
 export type ScrollTitle = ReturnType<typeof useScrollTitle>;

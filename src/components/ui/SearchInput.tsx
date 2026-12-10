@@ -3,6 +3,7 @@ import {
   View,
   TextInput,
   Pressable,
+  Platform,
   StyleSheet,
   type TextInputInstance,
   type TextInputProps,
@@ -15,7 +16,7 @@ import { TOUCH_TARGET } from '@/utils/touchTarget';
 import Icon from './Icon';
 import { useTranslation } from 'react-i18next';
 import { Space } from '@/utils/spacing';
-import { Corner } from '@/utils/radius';
+import { Corner, Radius } from '@/utils/radius';
 import { IconSize } from '@/utils/iconSize';
 
 const PADDING = Space.s16;
@@ -41,6 +42,13 @@ export default function SearchInput({ value, onChangeText, style, ...rest }: Sea
       ...Corner.md,
       paddingHorizontal: PADDING,
     },
+    // Material 3 search bar: a filled, fully round field with no outline. It goes after the
+    // screen's style, which sets the iOS field's border and corners again.
+    material: {
+      backgroundColor: colors.surfaceRaised,
+      borderWidth: 0,
+      borderRadius: Radius.full,
+    },
     input: {
       flex: 1,
       ...Type.body,
@@ -59,7 +67,7 @@ export default function SearchInput({ value, onChangeText, style, ...rest }: Sea
   });
 
   return (
-    <View style={[styles.container, style]}>
+    <View style={[styles.container, style, Platform.OS === 'android' && styles.material]}>
       <Icon
         sf="magnifyingglass"
         md="search-outline"

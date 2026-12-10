@@ -1,6 +1,6 @@
 import { View, Text, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
-import { SearchInput } from '@/components/ui';
+import { ChipCheck, SearchInput } from '@/components/ui';
 import type { SortOption } from '@/utils/sort';
 import type { ArtistsStyles } from './useArtistsStyles';
 import { Haptic } from '@/utils/haptics';
@@ -68,6 +68,7 @@ export default function ArtistsControls({
                 accessibilityState={{ selected: isActive }}
                 accessibilityLabel={label}
               >
+                <ChipCheck selected={isActive} />
                 <Text
                   style={[
                     styles.sortPillText,

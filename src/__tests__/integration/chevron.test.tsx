@@ -11,8 +11,16 @@ it("takes the row arrow's color and place, and VoiceOver skips it", async () => 
   expect(chevron).toHaveStyle({ marginLeft: 8 });
 });
 
-it('draws the Ionicons chevron off iOS, in the same color', async () => {
+// Material lists have no arrow on a row that opens something.
+it('draws nothing on Android', async () => {
   jest.replaceProperty(Platform, 'OS', 'android');
+  await render(<Chevron style={{ color: '#4a5e80' }} />);
+
+  expect(screen.queryByTestId('row-chevron', { includeHiddenElements: true })).toBeNull();
+});
+
+it('draws the Ionicons chevron elsewhere, in the same color', async () => {
+  jest.replaceProperty(Platform, 'OS', 'web');
   await render(<Chevron style={{ color: '#4a5e80' }} />);
 
   const chevron = screen.getByTestId('row-chevron', { includeHiddenElements: true });

@@ -5,6 +5,7 @@ import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { Space } from '@/utils/spacing';
 import { Corner, Radius } from '@/utils/radius';
 import { GRID_GAP } from './gridGap';
+import { CHIP_RADIUS, CHIP_ROW, CHIP_SELECTED } from '@/utils/chip';
 
 const ACCENT_WIDTH = 2.5;
 const TILE_BADGE_HEIGHT = 24;
@@ -67,15 +68,17 @@ export function useArtistsStyles() {
       paddingBottom: Space.s12,
     },
     sortPill: {
+      ...CHIP_ROW,
       minHeight: TOUCH_TARGET,
       justifyContent: 'center',
-      borderRadius: Radius.full,
+      borderRadius: CHIP_RADIUS,
       paddingHorizontal: Space.s12,
       borderWidth: 1,
     },
     sortPillActive: {
       backgroundColor: colors.accentSoft,
       borderColor: colors.accent,
+      ...CHIP_SELECTED,
     },
     sortPillInactive: {
       backgroundColor: 'transparent',

@@ -22,7 +22,13 @@ export default function TabLayout() {
           26). The top of the list, or a tap on it, brings it back. A tab you can't see is hidden
           with React Activity: it keeps its state and scroll, its effects stop, and a sync or a
           theme change renders it only after the open tab, at low priority. */}
-      <NativeTabs disableTransparentOnScrollEdge minimizeBehavior="onScrollDown" activityEnabled>
+      <NativeTabs
+        disableTransparentOnScrollEdge
+        minimizeBehavior="onScrollDown"
+        activityEnabled
+        // Android: every tab with its label, as the Material navigation bar has it.
+        labelVisibilityMode="labeled"
+      >
         {update.visible && inAccessory && (
           <NativeTabs.BottomAccessory>
             <UpdateAccessory prompt={update} />

@@ -27,9 +27,6 @@ jest.mock('react-native-maps', () => {
   return { __esModule: true, default: MapView, Marker };
 });
 
-// The Android map's WebView has no native module under Jest; the iOS map is the one shown.
-jest.mock('react-native-webview', () => ({ WebView: () => null }));
-
 // Seed: Germany has Berlin (4 concerts), the United States New York (2), the United Kingdom
 // London (2).
 beforeAll(async () => {
@@ -113,4 +110,34 @@ it("opens a country's screen from its pin", async () => {
   await act(async () => germany.props.onPress());
   expect(await findScreen('country-detail-screen')).toBeTruthy();
   expect(screen).toHaveSearchParams({ country: 'Germany' });
+});
+
+it('starts on the busiest stretch of countries, no closer than a continent', async () => {
+  const map = (await openMap()).getByTestId('native-map');
+  // Berlin and New York are too far apart to fit: Germany (6 concerts) beats the United States
+  // (2). One pin alone stays continent-wide, not zoomed to Berlin's streets.
+  expect(map.props.initialRegion).toEqual({
+    latitude: 52.52,
+    longitude: 13.405,
+    latitudeDelta: 30,
+    longitudeDelta: 30,
+  });
+});
+
+it('turns off the Google directions buttons a pin tap shows (an Android-only prop)', async () => {
+  // A pin tap opens the country's screen instead.
+  const map = (await openMap()).getByTestId('native-map');
+  expect(map.props.toolbarEnabled).toBe(false);
+});
+
+// Last: it gives London its point back, which the tests above rely on it not having.
+it('starts around the busiest stretch of countries, not centred on the busiest one', async () => {
+  getTestDatabase().exec(
+    `UPDATE cities SET coordsLat = 51.5074, coordsLong = -0.1278 WHERE name = 'London'`,
+  );
+  const map = (await openMap()).getByTestId('native-map');
+  // Germany and the United Kingdom fit together (New York is an ocean away): the map starts
+  // between Berlin and London. They sit closer than a continent, so it starts that wide.
+  expect(map.props.initialRegion.latitude).toBeCloseTo((52.52 + 51.5074) / 2, 2);
+  expect(map.props.initialRegion.longitude).toBeCloseTo((13.405 - 0.1278) / 2, 2);
 });

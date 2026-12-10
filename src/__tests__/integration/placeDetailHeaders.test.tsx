@@ -216,17 +216,27 @@ describe('venue', () => {
     }
   });
 
-  // Android has no transparent bar to scroll under: a plain one with the name.
-  it('has a plain bar with the name on Android', async () => {
+  // Android: the Material top app bar, transparent with no title at rest, with the name once the
+  // page's name has scrolled under it. The page starts below the bar (no automatic inset there).
+  it('lifts the bar with the name on scroll on Android', async () => {
     const platform = jest.replaceProperty(Platform, 'OS', 'android');
     try {
-      await openVenue();
+      const venue = await openVenue();
+      const scroll = venue.getByTestId('venue-concerts-scroll');
+      expect(findNativeHeader('')?.props).toMatchObject({ hidden: false, translucent: true });
+      expect(findNativeHeader('Columbiahalle')).toBeUndefined();
+      expect(venue.getByTestId('venue-title')).toHaveTextContent('Columbiahalle');
 
-      expect(findNativeHeader('Columbiahalle')?.props).toMatchObject({
-        hidden: false,
-        translucent: false,
+      // The name sits 200 dp into the page, 40 dp high, under the bar's spacer.
+      await fireEvent(venue.getByTestId('venue-title'), 'layout', {
+        nativeEvent: { layout: { x: 0, y: 200, width: 300, height: 40 } },
       });
-      expect(findNativeHeader('Columbiahalle')?.props.titleColor).not.toBe('transparent');
+      const scrollTo = (y: number) =>
+        fireEvent.scroll(scroll, { nativeEvent: { contentOffset: { x: 0, y } } });
+      await scrollTo(0);
+      expect(findNativeHeader('Columbiahalle')).toBeUndefined();
+      await scrollTo(240);
+      expect(findNativeHeader('Columbiahalle')?.props).toMatchObject({ translucent: true });
     } finally {
       platform.restore();
     }
@@ -421,18 +431,17 @@ describe('setlist', () => {
     expect(findNativeHeader('')?.props).toMatchObject({ hidden: false, translucent: true });
   });
 
-  // Android has no glass buttons in the bar: the badge is the setlist's own, on the right.
-  it('has a plain bar with the name and the badge on Android', async () => {
+  // Android has no glass buttons in the bar: the badge is the setlist's own, on the right. The
+  // bar is transparent over the photo, with no title until the page's name is under it.
+  it('has a transparent bar and the badge on Android', async () => {
     const platform = jest.replaceProperty(Platform, 'OS', 'android');
     try {
       await openSetlist();
 
-      expect(findNativeHeader('Radiohead')?.props).toMatchObject({
-        hidden: false,
-        translucent: false,
-      });
+      expect(findNativeHeader('')?.props).toMatchObject({ hidden: false, translucent: true });
+      expect(findNativeHeader('Radiohead')).toBeUndefined();
       expect(await screen.findByTestId('recognition-badge')).toBeOnTheScreen();
-      expect(headerButtonLabels('Radiohead')).not.toContain(badge);
+      expect(headerButtonLabels('')).not.toContain(badge);
     } finally {
       platform.restore();
     }

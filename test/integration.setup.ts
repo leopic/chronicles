@@ -30,9 +30,6 @@ jest.mock('react-native-maps', () => {
   return { __esModule: true, default: MapView, Marker };
 });
 
-// The Android map's WebView has no native module under Jest; the iOS map is the one shown.
-jest.mock('react-native-webview', () => ({ WebView: () => null }));
-
 // The dev menu is a native module with no JS fallback.
 jest.mock('expo-dev-client', () => ({ registerDevMenuItems: jest.fn() }));
 

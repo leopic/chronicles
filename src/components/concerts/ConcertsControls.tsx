@@ -1,7 +1,7 @@
 import { View, Text, Modal, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { SortOption } from '@/utils/sort';
-import { SearchInput } from '@/components/ui';
+import { ChipCheck, SearchInput } from '@/components/ui';
 import YearFilterList from './YearFilterList';
 import type { ConcertsStyles } from './useConcertsStyles';
 import { Haptic } from '@/utils/haptics';
@@ -136,6 +136,7 @@ export default function ConcertsControls({
                 accessibilityState={{ selected: isActive }}
                 accessibilityLabel={label}
               >
+                <ChipCheck selected={isActive} />
                 <Text style={[styles.sortPillText, isActive && styles.sortPillTextActive]}>
                   {label}
                 </Text>
