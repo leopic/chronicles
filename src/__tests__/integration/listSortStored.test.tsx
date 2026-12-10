@@ -20,7 +20,9 @@ const picked = () =>
     .filter((action) => action.on)
     .map((a) => a.title);
 
-// A fresh start: the orders in memory are gone, only the stored ones are left.
+// A fresh start: the orders in memory are gone, only the stored ones are left. The first app
+// stays mounted (an unmount leaves expo-router unable to launch again), but both copies read the
+// same store, so only the load at start can bring the order back.
 async function restart() {
   resetListSortsForTests();
   await launchApp();
@@ -87,11 +89,15 @@ it('keeps each list to its own order', async () => {
   expect(picked()).toEqual(['Most Recent']);
 });
 
-// A value this version doesn't know (from an older or newer app) falls back to the default.
-it('opens in the default order when the stored one is unknown', async () => {
-  await dbOperations.upsertMetadata('sort.artists', 'loudest');
+// A value the list doesn't offer (from an older or newer app) falls back to the default.
+it.each([
+  ['unknown', 'loudest'],
+  ['offered by other lists only', 'top'],
+])('opens in the default order when the stored one is %s', async (_case, value) => {
+  await launchApp();
+  await dbOperations.upsertMetadata('sort.concerts', value);
   await restart();
-  await openTab('(artists)');
-  await findScreen('artists-screen');
+  await openTab('(concerts)');
+  await findScreen('concerts-screen');
   expect(picked()).toEqual(['Most Recent']);
 });

@@ -7,28 +7,36 @@ import type { SortOption } from '@/utils/sort';
 // opens in its stored order with no flash of the default one.
 export type SortedList = 'artists' | 'concerts' | 'venues' | 'continents' | 'countries' | 'cities';
 
-const LISTS: SortedList[] = ['artists', 'concerts', 'venues', 'continents', 'countries', 'cities'];
-const OPTIONS: SortOption[] = ['alphabetical', 'recent', 'top'];
+// The orders each list offers: a stored one it doesn't offer (an older or newer app, a hand-made
+// change) would pick no menu item and leave the list unsorted.
+const OPTIONS: Record<SortedList, SortOption[]> = {
+  artists: ['recent', 'top', 'alphabetical'],
+  concerts: ['recent', 'alphabetical'],
+  venues: ['recent', 'top', 'alphabetical'],
+  continents: ['recent', 'top'],
+  countries: ['alphabetical', 'top'],
+  cities: ['alphabetical', 'top'],
+};
+const LISTS = Object.keys(OPTIONS) as SortedList[];
 const key = (list: SortedList) => `sort.${list}`;
 
 const stored = new Map<SortedList, SortOption>();
-// Bumped by every change, so a load that started before it can't undo it.
-let writes = 0;
+// Bumped per list by every change, so a load that started before it can't undo it.
+const writes = new Map<SortedList, number>();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
-const isSortOption = (value: string | null): value is SortOption =>
-  OPTIONS.includes(value as SortOption);
+const offers = (list: SortedList, value: string | null): value is SortOption =>
+  OPTIONS[list].includes(value as SortOption);
 
 export async function loadListSorts(): Promise<void> {
-  const startedAt = writes;
+  const startedAt = new Map(writes);
   try {
     const values = await Promise.all(LISTS.map((list) => dbOperations.getMetadata(key(list))));
-    if (startedAt !== writes) return;
-    // A value this version doesn't know (an older or newer app) is left out: the default wins.
+    // A value the list doesn't offer is left out: the default wins.
     LISTS.forEach((list, i) => {
       const value = values[i];
-      if (isSortOption(value)) stored.set(list, value);
+      if (startedAt.get(list) === writes.get(list) && offers(list, value)) stored.set(list, value);
     });
     notify();
   } catch (error) {
@@ -38,7 +46,7 @@ export async function loadListSorts(): Promise<void> {
 }
 
 export async function setListSort(list: SortedList, next: SortOption): Promise<void> {
-  writes += 1;
+  writes.set(list, (writes.get(list) ?? 0) + 1);
   stored.set(list, next);
   notify();
   try {
@@ -52,7 +60,7 @@ export async function setListSort(list: SortedList, next: SortOption): Promise<v
 // Tests only: forget the orders read so far, as a fresh app start would.
 export function resetListSortsForTests() {
   stored.clear();
-  writes = 0;
+  writes.clear();
   notify();
 }
 
