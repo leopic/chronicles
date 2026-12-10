@@ -7,6 +7,7 @@ import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { dbOperations } from '@/database/operations';
 import ListSkeleton from '@/components/skeletons/ListSkeleton';
 import type { SortOption } from '@/utils/sort';
+import { useListSort } from '@/settings/listSort';
 import { scrollListToTop, useListTop } from '@/utils/scrollListToTop';
 import { sortByOption } from '@/utils/sort';
 import { hasLetterIndex } from '@/utils/letterIndex';
@@ -57,7 +58,7 @@ export default function ArtistsScreen() {
   const [loading, setLoading] = useState(true);
   useScreenReady(!loading);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortOption, setSortOption] = useState<SortOption>('recent');
+  const [sortOption, setSortOption] = useListSort('artists', 'recent');
   // Search and sort sit above the list (on a phone, at its top), so new results start at the
   // top, not where the old ones were. The search in the native bar does it once, as it opens
   // (see HeaderSearchBar).

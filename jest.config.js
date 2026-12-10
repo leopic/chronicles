@@ -42,7 +42,7 @@ module.exports = {
       transform: integrationTransform,
       testMatch: ['<rootDir>/src/__tests__/integration/**/*.test.tsx'],
       setupFiles: ['./test/integration.setup.ts'],
-      setupFilesAfterEnv: ['./test/integration.timeout.ts'],
+      setupFilesAfterEnv: ['./test/integration.timeout.ts', './test/integration.listSorts.ts'],
       // Reanimated and Worklets run their web implementation under Jest; their
       // resolver picks it over the native one.
       resolver: 'react-native-reanimated/jest/resolver',

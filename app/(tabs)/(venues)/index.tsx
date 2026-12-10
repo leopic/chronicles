@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useRouter, useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { dbOperations } from '@/database/operations';
-import type { SortOption } from '@/utils/sort';
+import { useListSort } from '@/settings/listSort';
 import { sortByOption } from '@/utils/sort';
 import { useChronicleColors } from '@/utils/colors';
 import { useSyncContext } from '@/contexts/SyncContext';
@@ -40,7 +40,7 @@ export default function VenuesScreen() {
   const [loading, setLoading] = useState(true);
   useScreenReady(!loading);
   const [searchQuery, setSearchQuery] = useState('');
-  const [sortOption, setSortOption] = useState<SortOption>('recent');
+  const [sortOption, setSortOption] = useListSort('venues', 'recent');
   const [selectedVenue, setSelectedVenue] = useState<VenueWithStats | null>(null);
 
   const venues = sortByOption(rawVenues, sortOption, undefined, (v) => v.concertCount);

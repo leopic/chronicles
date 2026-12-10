@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import { databaseManager } from '@/database/database';
 import { dbOperations } from '@/database/operations';
 import { getStoredUsername, setStoredUsername } from '@/services/syncService';
+import { loadListSorts } from '@/settings/listSort';
 import { backfillMissingArtistImages, clearArtistImageCache } from '@/services/artistImageService';
 import { registerDevMenuItems } from 'expo-dev-client';
 import { Alert, Platform } from 'react-native';
@@ -61,7 +62,8 @@ function Layout() {
         await databaseManager.initialize();
         if (cancelled) return;
         setDbReady(true);
-        const username = await getStoredUsername();
+        // The stored list orders load before the tabs show, so no list flashes its default order.
+        const [username] = await Promise.all([getStoredUsername(), loadListSorts()]);
         if (cancelled) return;
         setHasUsername(!!username);
 

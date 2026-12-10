@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { dbOperations } from '@/database/operations';
 import { formatDate } from '@/utils/date';
 import type { SortOption } from '@/utils/sort';
+import { useListSort } from '@/settings/listSort';
 import { sortByOption } from '@/utils/sort';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
@@ -117,7 +118,7 @@ export default function ContinentsScreen() {
   const listTop = useScrollViewTop();
   const [rawContinents, setRawContinents] = useState<ContinentWithStats[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sortOption, setSortOption] = useState<SortOption>('recent');
+  const [sortOption, setSortOption] = useListSort('continents', 'recent');
   // The order (pills, or the Sort By menu) sits above the list, so a new one starts at the top.
   const listRef = useRef<ScrollViewInstance>(null);
 

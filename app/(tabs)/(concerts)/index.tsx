@@ -8,6 +8,7 @@ import { LegendList, type LegendListRef } from '@legendapp/list/react-native';
 import { dbOperations } from '@/database/operations';
 import { parseSetlistDate } from '@/utils/date';
 import type { SortOption } from '@/utils/sort';
+import { useListSort } from '@/settings/listSort';
 import { hasLetterIndex } from '@/utils/letterIndex';
 import { scrollListToTop, useListTop } from '@/utils/scrollListToTop';
 import { useLargeTitleOptions, NO_HEADER } from '@/utils/largeTitle';
@@ -147,7 +148,7 @@ export default function ConcertsScreen() {
   const [rawConcerts, setRawConcerts] = useState<ConcertWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
   useScreenReady(!loading);
-  const [sortOption, setSortOption] = useState<SortOption>('recent');
+  const [sortOption, setSortOption] = useListSort('concerts', 'recent');
   // Search, year and sort sit above the list (on a phone, at its top), so new results start at
   // the top, not where the old ones were. The search in the native bar does it once, as it
   // opens (see HeaderSearchBar).
