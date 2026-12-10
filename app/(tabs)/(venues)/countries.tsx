@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { dbOperations } from '@/database/operations';
 import CountryList from '@/components/CountryList';
 import type { SortOption } from '@/utils/sort';
+import { useListSort } from '@/settings/listSort';
 import { sortByOption } from '@/utils/sort';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
@@ -56,7 +57,7 @@ export default function CountriesScreen() {
   const listTop = useScrollViewTop();
   const [rawCountries, setRawCountries] = useState<CountryWithStats[]>([]);
   const [loading, setLoading] = useState(true);
-  const [sortOption, setSortOption] = useState<SortOption>('alphabetical');
+  const [sortOption, setSortOption] = useListSort('countries', 'alphabetical');
   // The order (pills, or the Sort By menu) sits above the list, so a new one starts at the top.
   const listRef = useRef<ScrollViewInstance>(null);
 
