@@ -26,20 +26,23 @@ beforeAll(async () => {
 
 beforeEach(launchApp);
 
-it('shows the tape, guests, month strip and repeat songs on a setlist', async () => {
+// No tape label, guests line, month strip or setlist.fm link. A guest still shows under its own
+// song, a tape as its icon, and the play counts once the bar button turns them on.
+it('shows the tape icon and play counts, and none of the dropped extras, on a setlist', async () => {
   await openTab('(concerts)');
   const concerts = await findScreen('concerts-screen');
   await fireEvent.press(concerts.getByTestId('concert-set-1'));
 
   const setlist = await findScreen('setlist-screen');
-  expect(setlist.getByText('Tape')).toBeOnTheScreen();
   // Madison Square Garden: New York is the city and the state; the name is said once.
   expect(setlist.getByText('New York, United States')).toBeOnTheScreen();
-  expect(setlist.getByText('With The Strokes')).toBeOnTheScreen();
-  // 15 March: 14 days before, 16 after. VoiceOver skips it; the date line says the same.
-  const strip = `${'·'.repeat(14)}●${'·'.repeat(16)}`;
-  expect(setlist.getByText(strip, { includeHiddenElements: true })).toBeOnTheScreen();
-  expect(setlist.queryByText(strip)).not.toBeOnTheScreen();
+  expect(setlist.getByText('with The Strokes')).toBeOnTheScreen();
+  expect(setlist.queryByText('Tape')).not.toBeOnTheScreen();
+  expect(setlist.queryByText('With The Strokes')).not.toBeOnTheScreen();
+  expect(setlist.queryByText(/●/, { includeHiddenElements: true })).not.toBeOnTheScreen();
+  // A tape shows as its icon, which VoiceOver reads.
+  expect(setlist.getByLabelText('Tape')).toBeOnTheScreen();
+  expect(setlist.queryByText(/^setlist\.fm/)).not.toBeOnTheScreen();
   // The play counts show once the bar button turns them on.
   await pressHeaderButton('Show play counts');
   expect(await setlist.findByText('heard 2×')).toBeOnTheScreen();
@@ -78,8 +81,9 @@ it('says a place once on the artist and venue concert lists', async () => {
   expect(venueConcerts.queryByText('Berlin, Berlin, Germany')).not.toBeOnTheScreen();
 });
 
-// Both lines were dropped: the sort letter and the edit date told little about the concerts.
-it('shows neither the filing letter nor the setlist edit date on an artist', async () => {
+// All three lines were dropped: the sort letter and the edit date told little about the
+// concerts, and "Played with" went with the other extras.
+it('shows neither the filing letter, the setlist edit date nor "Played with" on an artist', async () => {
   await act(async () =>
     router.navigate({ pathname: '/(artists)/concerts', params: { artist: 'artist-1' } }),
   );
@@ -87,16 +91,18 @@ it('shows neither the filing letter nor the setlist edit date on an artist', asy
   expect(artist.getByText(/^\d+ concerts? · /)).toBeOnTheScreen();
   expect(artist.queryByText(/^Filed under/)).not.toBeOnTheScreen();
   expect(artist.queryByText(/^Setlist edited/)).not.toBeOnTheScreen();
+  expect(artist.queryByText(/^Played with/)).not.toBeOnTheScreen();
 });
 
-it('shows the venue initials and its setlist.fm page', async () => {
+it('shows neither the venue initials nor its setlist.fm page', async () => {
   await openTab('(venues)');
   const venues = await findScreen('venues-screen');
   await fireEvent.press(venues.getByTestId('venue-venue-1'));
 
   const venue = await findScreen('venue-concerts-screen');
-  expect(venue.getByText('MSG')).toBeOnTheScreen();
-  expect(venue.getByText('setlist.fm/venue/madison-square-garden.html')).toBeOnTheScreen();
+  expect(venue.getByText('Madison Square Garden')).toBeOnTheScreen();
+  expect(venue.queryByText('MSG')).not.toBeOnTheScreen();
+  expect(venue.queryByText(/^setlist\.fm/)).not.toBeOnTheScreen();
 });
 
 // The city keeps its coordinates in the database, but the screen no longer prints them.

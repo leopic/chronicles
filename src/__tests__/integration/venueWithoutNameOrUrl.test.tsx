@@ -18,5 +18,4 @@ it('opens a venue stored without a name or a URL without crashing', async () => 
   const venue = await findScreen('venue-concerts-screen');
 
   expect(venue.getByTestId('venue-title')).toBeOnTheScreen();
-  expect(venue.queryByTestId('venue-setlistfm-link')).not.toBeOnTheScreen();
 });

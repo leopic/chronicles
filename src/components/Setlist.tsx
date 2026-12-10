@@ -11,14 +11,13 @@ import type { SetlistWithDetails, SetWithSongs } from '@/types/database';
 import { getConcertRecognitionFacts, type ConcertRecognitionFacts } from '@/database/factQueries';
 import { isLandmarkVisit } from '@/utils/recognition';
 import { dbOperations } from '@/database/operations';
-import { formatDate, formatMonthStrip } from '@/utils/date';
+import { formatDate } from '@/utils/date';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { Space } from '@/utils/spacing';
 import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
-import { openWebUrl, venuePageSlug } from '@/utils/links';
 import { IconSize } from '@/utils/iconSize';
 import type { ScrollTitle } from '@/utils/scrollTitle';
 import {
@@ -26,35 +25,6 @@ import {
   setShowSongPlayCounts,
   useShowSongPlayCounts,
 } from '@/settings/songPlayCounts';
-
-// Intro and outro tapes, by the song's tape value.
-const TAPE_BADGES: Record<
-  number,
-  {
-    sf: React.ComponentProps<typeof Icon>['sf'];
-    md: React.ComponentProps<typeof Icon>['md'];
-    label: string;
-  }
-> = {
-  1: { sf: 'recordingtape', md: 'radio-outline', label: 'setlist.tape' },
-};
-
-function TapeBadge({ tape }: { tape: number }) {
-  const { t } = useTranslation();
-  const colors = useChronicleColors();
-  // A tape value with no badge (the database can hold one a sync never writes) shows none.
-  const badge = TAPE_BADGES[tape];
-  if (!badge) return null;
-  const label = t(badge.label);
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: Space.s4 }}>
-      <Icon sf={badge.sf} md={badge.md} size={IconSize.footnote} color={colors.textMuted} />
-      <Text style={{ ...Type.footnote, color: colors.textMuted, textTransform: 'uppercase' }}>
-        {label}
-      </Text>
-    </View>
-  );
-}
 
 interface SongPlays {
   setId: number;
@@ -225,32 +195,9 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       ...Type.subheadline,
       color: colors.textSecondary,
     },
-    venueLink: {
-      minHeight: TOUCH_TARGET,
-      justifyContent: 'center',
-      alignSelf: 'flex-start',
-      // The target reaches over the blank space around the line; it isn't layout height.
-      marginVertical: -Space.s8,
-    },
-    venueLinkText: {
-      ...Type.footnote,
-      color: accent,
-    },
     dateLine: {
       ...Type.subheadline,
       color: colors.textMuted,
-    },
-    monthStrip: {
-      ...Type.footnote,
-      color: colors.textDisabled,
-      letterSpacing: 1,
-      marginTop: Space.s4,
-    },
-    guestsLine: {
-      ...Type.subheadline,
-      color: colors.textSecondary,
-      fontStyle: 'italic',
-      marginTop: Space.s4,
     },
     heardText: {
       ...Type.footnote,
@@ -358,21 +305,6 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
 
   const location = formatPlace(setlist.city?.name, setlist.city?.state, setlist.country?.name);
   const eventDate = formatDate(setlist.eventDate ?? '', 'long');
-  const venueUrl = setlist.venue?.url;
-  const venueSlug = venuePageSlug(venueUrl);
-
-  // Everyone who joined the band on stage, once each.
-  const guestNames = [
-    ...new Set(
-      activeSets
-        .flatMap((set) => set.songs ?? [])
-        .flatMap((song) => (song.withArtist ? [song.withArtist] : []))
-        // A guest missing from the artists table comes back from the join with a null name.
-        .map(({ name }) => (name ?? '').trim())
-        .filter(Boolean),
-    ),
-  ];
-
   const playsBySong = new Map(
     songPlays.map((row) => [`${row.setId}:${row.songOrder.toString()}`, row.plays]),
   );
@@ -452,31 +384,7 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
     <View style={styles.hero}>
       <Text style={styles.venueName}>{setlist.venue?.name || t('common.unknownVenue')}</Text>
       {location !== '' && <Text style={styles.locationLine}>{location}</Text>}
-      {venueSlug && (
-        <Pressable
-          style={styles.venueLink}
-          onPress={() => openWebUrl(venueUrl)}
-          accessibilityRole="link"
-          accessibilityLabel={t('setlist.venuePageLabel')}
-          testID="setlist-venue-link"
-        >
-          <Text style={styles.venueLinkText} numberOfLines={1}>
-            {t('setlist.venuePage', { slug: venueSlug })}
-          </Text>
-        </Pressable>
-      )}
       <Text style={styles.dateLine}>{eventDate}</Text>
-      {setlist.eventDate && (
-        // A drawing of the day in its month; the date line above already says it.
-        <Text style={styles.monthStrip} accessibilityElementsHidden importantForAccessibility="no">
-          {formatMonthStrip(setlist.eventDate)}
-        </Text>
-      )}
-      {guestNames.length > 0 && (
-        <Text style={styles.guestsLine}>
-          {t('setlist.withGuests', { names: guestNames.join(', ') })}
-        </Text>
-      )}
       {setlist.tour?.name && <Text style={styles.tourName}>{setlist.tour.name}</Text>}
     </View>
   );
@@ -582,7 +490,17 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
                   </Text>
                   <View style={styles.songInfo}>
                     <View style={styles.songNameRow}>
-                      {song.tape && <TapeBadge tape={Number(song.tape)} />}
+                      {song.tape && (
+                        // The row reads as one element; this label says the song is a tape there.
+                        <View accessibilityLabel={t('setlist.tape')}>
+                          <Icon
+                            sf="recordingtape"
+                            md="radio-outline"
+                            size={IconSize.footnote}
+                            color={colors.textMuted}
+                          />
+                        </View>
+                      )}
                       <Text style={styles.songName}>
                         {song.name}
                         {song.info && ` (${song.info})`}

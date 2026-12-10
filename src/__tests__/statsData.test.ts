@@ -155,4 +155,11 @@ describe('buildConcertYears', () => {
     expect(buildConcertYears([], 2026)).toEqual([]);
     expect(buildConcertYears([summary('', 2)], 2026)).toEqual([]);
   });
+
+  it('adds no quiet years when the last show is after this year', () => {
+    expect(buildConcertYears([summary('2025', 2), summary('2024', 1)], 2024)).toEqual([
+      { year: 2024, shows: 1 },
+      { year: 2025, shows: 2 },
+    ]);
+  });
 });

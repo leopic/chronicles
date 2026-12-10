@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Alert } from 'react-native';
-import type { StyleProp, TextStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter, useLocalSearchParams, type Href } from 'expo-router';
 import { dbOperations } from '@/database/operations';
@@ -22,7 +21,6 @@ import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
-import { playedWithCircle, type GuestLink } from '@/utils/playedWith';
 import MapButton from '@/components/MapButton';
 import ArtistBar from '@/components/ArtistBar';
 import { useSyncContext } from '@/contexts/SyncContext';
@@ -33,43 +31,6 @@ interface ConcertWithDetails extends SetlistWithDetails {
   cityName?: string;
   stateName?: string;
   countryName?: string;
-}
-
-// The first names in full, the rest as a count: "Played with Thom Yorke, Jonny Greenwood and
-// 3 more". Nobody to name, no line.
-const PLAYED_WITH_NAMED = 2;
-
-function describePlayedWith(names: string[], t: TFunction): string | null {
-  if (names.length === 0) return null;
-  if (names.length === 1) return t('artists.playedWithOne', { name: names[0] });
-  const [first, second] = names;
-  if (names.length === PLAYED_WITH_NAMED) return t('artists.playedWithTwo', { first, second });
-  return t('artists.playedWithMore', {
-    first,
-    second,
-    count: names.length - PLAYED_WITH_NAMED,
-  });
-}
-
-// The artists this one shared a stage with through guest spots, and theirs in turn.
-function PlayedWith({
-  artistMbid,
-  links,
-  style,
-}: {
-  artistMbid: string;
-  links: GuestLink[];
-  style: StyleProp<TextStyle>;
-}) {
-  const { t } = useTranslation();
-  const names = playedWithCircle(artistMbid, links).map((partner) => partner.name);
-  const text = describePlayedWith(names, t);
-  if (!text) return null;
-  return (
-    <Text style={style} testID="artist-played-with">
-      {text}
-    </Text>
-  );
 }
 
 interface YearGroup {
@@ -234,7 +195,6 @@ export default function ArtistConcertsListScreen() {
   const [loading, setLoading] = useState(true);
   const [artistName, setArtistName] = useState<string>('');
   const [artistImageUrl, setArtistImageUrl] = useState<string | undefined>(undefined);
-  const [guestLinks, setGuestLinks] = useState<GuestLink[]>([]);
 
   // Get artist parameter from navigation
   const artistMbid = params.artist as string;
@@ -268,10 +228,8 @@ export default function ArtistConcertsListScreen() {
           setArtistImageUrl(artistData.imageUrl ?? undefined);
         }
         const rawConcerts = await dbOperations.getSetlistsByArtist(artistMbid);
-        const links = await dbOperations.getGuestLinks();
         if (!cancelled) {
           setConcerts(transformConcerts(rawConcerts, t));
-          setGuestLinks(links);
           setLoading(false);
         }
       } catch (error) {
@@ -357,7 +315,7 @@ export default function ArtistConcertsListScreen() {
     t('common.country', { count: uniqueCountries }),
   ];
 
-  // The photo or avatar, the name, the counts and who it played with.
+  // The photo or avatar, the name and the counts.
   const headerBody = (
     <View
       style={styles.artistRow}
@@ -382,7 +340,6 @@ export default function ArtistConcertsListScreen() {
           {artistName}
         </Text>
         <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>
-        <PlayedWith artistMbid={artistMbid} links={guestLinks} style={styles.headerSubtitle} />
       </View>
     </View>
   );

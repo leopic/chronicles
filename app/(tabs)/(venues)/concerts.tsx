@@ -5,37 +5,18 @@ import { Stack, useRouter, useLocalSearchParams } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { dbOperations } from '@/database/operations';
-import type { DBVenue, SetlistWithDetails } from '@/types/database';
+import type { SetlistWithDetails } from '@/types/database';
 import { parseSetlistDate, formatDate } from '@/utils/date';
-import { openWebUrl } from '@/utils/links';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
-import { TOUCH_TARGET } from '@/utils/touchTarget';
 import ConcertListSkeleton from '@/components/skeletons/ConcertListSkeleton';
 import { BackButton, TabScrollView } from '@/components/ui';
 import { Space } from '@/utils/spacing';
 import { RIVER_DOT_TOP } from '@/components/river';
-import { Corner, Radius } from '@/utils/radius';
+import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
-
-// Up to three initials for the venue tile: "Madison Square Garden" → "MSG".
-// SQLite returns a missing name as null, which a destructuring default doesn't cover.
-function venueInitials({ name }: DBVenue): string {
-  return (name ?? '')
-    .split(' ')
-    .filter(Boolean)
-    .map((word) => word[0])
-    .join('')
-    .slice(0, 3)
-    .toUpperCase();
-}
-
-// The venue's setlist.fm page without the scheme, e.g. "setlist.fm/venue/astra-berlin.html".
-function setlistFmPath({ url }: DBVenue): string {
-  return (url ?? '').replace(/^https?:\/\/(www\.)?/, '');
-}
 
 interface ConcertWithDetails extends SetlistWithDetails {
   artistName: string;
@@ -85,38 +66,6 @@ export default function VenueConcertsListScreen() {
     headerTitle: {
       ...Type.title1,
       color: colors.textPrimary,
-      flexShrink: 1,
-    },
-    titleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: Space.s12,
-    },
-    initialsTile: {
-      minWidth: 36,
-      height: 36,
-      paddingHorizontal: Space.s4,
-      ...Corner.sm,
-      alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: colors.surfaceRaised,
-      borderWidth: 1,
-      borderColor: colors.border,
-    },
-    initialsText: {
-      ...Type.footnote,
-      color: colors.accent,
-    },
-    linkText: {
-      ...Type.footnote,
-      color: colors.accent,
-    },
-    link: {
-      minHeight: TOUCH_TARGET,
-      justifyContent: 'center',
-      alignSelf: 'flex-start',
-      // The target reaches over the blank space around the line; it isn't layout height.
-      marginVertical: -Space.s8,
     },
     headerSubtitle: {
       ...Type.subheadline,
@@ -229,7 +178,6 @@ export default function VenueConcertsListScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [venueName, setVenueName] = useState<string>('');
-  const [venue, setVenue] = useState<DBVenue | null>(null);
 
   // Get venue parameter from navigation
   const venueId = params.venue as string;
@@ -246,7 +194,6 @@ export default function VenueConcertsListScreen() {
       try {
         const venueData = await dbOperations.getVenueById(venueId);
         if (cancelled) return;
-        setVenue(venueData);
         if (venueData?.name) {
           setVenueName(venueData.name);
         }
@@ -328,37 +275,18 @@ export default function VenueConcertsListScreen() {
     subtitleParts.push(t('common.artist', { count: uniqueArtists }));
   }
 
-  const initials = venue && (
-    <View style={styles.initialsTile}>
-      <Text style={styles.initialsText}>{venueInitials(venue)}</Text>
-    </View>
-  );
   const subtitle = <Text style={styles.headerSubtitle}>{subtitleParts.join(' · ')}</Text>;
-  // No link to show, or open, for a venue stored without its setlist.fm URL.
-  const link = venue?.url ? (
-    <Pressable
-      style={styles.link}
-      onPress={() => openWebUrl(venue.url)}
-      accessibilityRole="link"
-      testID="venue-setlistfm-link"
-    >
-      <Text style={styles.linkText}>{setlistFmPath(venue)}</Text>
-    </Pressable>
-  ) : null;
-
-  // The tile and name, the visits and the setlist.fm link.
+  // The name and the visits.
   const headerBody = (
     <>
-      <View
-        style={styles.titleRow}
+      <Text
+        style={styles.headerTitle}
         onLayout={nativeHeader ? scrollTitle.onTitleLayout : undefined}
         testID="venue-title"
       >
-        {initials}
-        <Text style={styles.headerTitle}>{venueName}</Text>
-      </View>
+        {venueName}
+      </Text>
       {subtitle}
-      {link}
     </>
   );
 

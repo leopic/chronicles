@@ -175,29 +175,6 @@ export default {
     onDay: 'on {{day}}',
   },
 
-  // Demo (hidden, for talks)
-  demo: {
-    title: 'Demo',
-    intro: 'Each demo concert has one odd value. Add one, then open it where it says.',
-    concert: 'Demo {{number}} · {{artist}}',
-    add: 'Add',
-    addLabel: 'Add demo {{number}} · {{artist}}',
-    added: 'Added',
-    removeAll: 'Remove demo concerts',
-    removeTitle: 'Remove demo concerts?',
-    removeMessage: 'Deletes every demo concert. Your other concerts stay.',
-    remove: 'Remove',
-    error: 'Something went wrong. Try again.',
-    screens: {
-      setlist: 'Open: Concerts → {{target}}',
-      artistConcerts: 'Open: Artists → {{target}}',
-      venueConcerts: 'Open: Venues → {{target}}',
-      city: 'Open: Venues → Cities → {{target}}',
-      country: 'Open: Venues → Countries → {{target}}',
-      stats: 'Open: Stats → {{target}}',
-    },
-  },
-
   // Update banner (a downloaded EAS update waits for a restart)
   updates: {
     ready: 'New version ready',
@@ -247,10 +224,6 @@ export default {
     subtitleAlphabetical: '{{count}} artist (sorted by name)',
     subtitleAlphabetical_other: '{{count}} artists (sorted by name)',
     searchPlaceholder: 'Search artists...',
-    playedWithOne: 'Played with {{name}}',
-    playedWithTwo: 'Played with {{first}} and {{second}}',
-    playedWithMore_one: 'Played with {{first}}, {{second}} and {{count}} more',
-    playedWithMore_other: 'Played with {{first}}, {{second}} and {{count}} more',
     noMatch: 'No artists match your search',
     empty: 'No artists yet',
     emptyBody: "Everyone you've seen live will be listed here.",
@@ -378,14 +351,11 @@ export default {
     withArtist: 'with {{name}}',
     coverOf: 'cover of {{name}}',
     tape: 'Tape',
-    withGuests: 'With {{names}}',
     heard: 'heard {{count}}×',
     heardLabel_one: 'heard {{count}} time',
     heardLabel_other: 'heard {{count}} times',
     showPlayCounts: 'Show play counts',
     hidePlayCounts: 'Hide play counts',
-    venuePage: 'setlist.fm · {{slug}}',
-    venuePageLabel: 'Open the venue on setlist.fm',
   },
 
   // Stats
