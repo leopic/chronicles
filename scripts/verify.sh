@@ -63,7 +63,7 @@ fi
 check Typecheck npx tsc --noEmit
 check "React Doctor" yarn react-doctor --scope changed --base origin/main --blocking warning --no-score --no-supply-chain
 if [ "$scope" != ci ]; then
-  check Bundle npx expo export --platform ios --output-dir "$bundle_dir"
+  check Bundle npx expo export --platform all --output-dir "$bundle_dir"
 fi
 
 # Same paths as expo-doctor.yml: it calls the Expo API, so it runs only for dependency changes.

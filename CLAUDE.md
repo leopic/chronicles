@@ -35,8 +35,8 @@ Three layers, all required — never bypass any:
   Formatting is repaired in place and restaged; anything unfixable blocks the commit.
 - **Pre-push** (husky): `scripts/verify.sh`, the same checks as CI (below).
 - **CI** (`.github/workflows/ci.yml`): `yarn install --immutable`, then lint, Prettier on
-  the Markdown files, tests, `tsc --noEmit`, React Doctor on the changed files and an iOS
-  bundle export (`expo export`) on every PR and push to `main`. A PR that only touches
+  the Markdown files, tests, `tsc --noEmit`, React Doctor on the changed files and an iOS and
+  Android bundle export (`expo export`) on every PR and push to `main`. A PR that only touches
   `.github/` or `.eas/` runs only the tests that read those folders and no bundle
   (`.github/scripts/ci-scope.sh`; `verify.sh` asks the same script). The job still runs and
   ends green: it is a required check.
@@ -231,7 +231,7 @@ already made, so nothing is new and the OTA job is skipped.
 
 To ship by hand (a failed job, an older commit), run from the Mac the command the job and
 `.eas/workflows/ship-main.yml` run (on a clean `main`, after `yarn install --immutable`):
-`APP_VERSION=<release without v> EXPO_PUBLIC_COMMIT=<sha7> npx -y eas-cli@<pinned> update --channel preview --environment preview --platform ios --upload-source-maps --message "<subject>" --non-interactive`.
+`APP_VERSION=<release without v> EXPO_PUBLIC_COMMIT=<sha7> npx -y eas-cli@<pinned> update --channel preview --environment preview --platform all --upload-source-maps --message "<subject>" --non-interactive`.
 `APP_VERSION` is the version Settings shows: take it from the commit's release tag
 (`git describe --tags --exact-match --match 'v[0-9]*.[0-9]*.[0-9]*' | sed 's/^v//'`), so wait for the release first. A local
 build (`eas build --local`) needs it too; without it the app says 0.0.0.
@@ -246,6 +246,12 @@ cloud run. A preview build has to be installed by hand; the old build gets no mo
 The `preview-device` profile is the same build for Leo's iPhone (ad hoc, on the same channel); after a
 native change, build it again on the Mac (`eas build --local`). The fingerprint skips
 `extra` (`fingerprint.config.js`), so keep native settings out of it.
+The `preview` profile on Android makes an APK on the same channel, so updates go out for both
+platforms (`--platform all`). Build it on the Mac too
+(`eas build --local --platform android --profile preview`). Only the iOS fingerprint decides
+"native": a change to Android native code alone needs a new APK, which the release notes don't
+flag, and an iOS native change skips the OTA for the APK too. The fingerprint also skips the
+Android Maps key (`fingerprint.config.js`): it's in the EAS `preview` environment for the APK.
 
 `main` has a ruleset ("main: human gate"): changes land only through a PR approved by a code
 owner (`.github/CODEOWNERS`: Leo), and only admins can bypass it, through the PR. Adding the label `fixer:gh` to a bug issue Leo opened starts

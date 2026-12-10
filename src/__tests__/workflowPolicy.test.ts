@@ -851,7 +851,7 @@ describe('scripts/verify.sh', () => {
   });
 
   it('keeps the bundle out of the repo', () => {
-    expect(checked).toContain('npx expo export --platform ios --output-dir "$bundle_dir"');
+    expect(checked).toContain('npx expo export --platform all --output-dir "$bundle_dir"');
   });
 
   it('runs Expo Doctor for the same files as its workflow', () => {
@@ -1260,4 +1260,30 @@ it('installs Maestro only from a pinned version with a checksum check', () => {
   expect(step?.run).toMatch(/shasum -a 256 -c/);
   expect(step?.run?.indexOf('shasum')).toBeLessThan(step?.run?.indexOf('unzip') ?? -1);
   expect(text).not.toMatch(/curl[^\n]*\|\s*(ba)?sh/);
+});
+
+// The Android APK is on the preview channel too: every OTA ships both platforms, so every bundle
+// check (and the agent's) must build both, or an Android-only break first shows in the OTA job.
+describe('OTA platforms', () => {
+  const repoFile = (path: string) => readFileSync(join(__dirname, '../..', path), 'utf8');
+
+  it('publishes every update for iOS and Android', () => {
+    for (const file of ['.github/workflows/release.yml', '.eas/workflows/ship-main.yml']) {
+      const publish = repoFile(file).match(/eas-cli@\S+ update[\s\S]*?--non-interactive/g) ?? [];
+      expect(publish).toHaveLength(1);
+      expect(publish[0]).toContain('--platform all');
+    }
+  });
+
+  it('bundles both platforms wherever the bundle is checked', () => {
+    for (const file of [
+      '.github/workflows/ci.yml',
+      'scripts/verify.sh',
+      '.github/workflows/agent-fix.yml',
+    ]) {
+      const exports = repoFile(file).match(/expo export --platform \S+/g) ?? [];
+      expect(exports.length).toBeGreaterThan(0);
+      for (const command of exports) expect(command).toBe('expo export --platform all');
+    }
+  });
 });
