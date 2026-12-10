@@ -9,7 +9,7 @@ import {
   findScreen,
   launchApp,
   openTab,
-  pressHeaderButton,
+  headerButtonLabels,
 } from '../../../test/screen';
 
 beforeAll(async () => {
@@ -43,12 +43,9 @@ it('shows the tape icon and play counts, and none of the dropped extras, on a se
   // A tape shows as its icon, which VoiceOver reads.
   expect(setlist.getByLabelText('Tape')).toBeOnTheScreen();
   expect(setlist.queryByText(/^setlist\.fm/)).not.toBeOnTheScreen();
-  // The play counts show once the bar button turns them on.
-  await pressHeaderButton('Show play counts');
-  expect(await setlist.findByText('heard 2×')).toBeOnTheScreen();
-  expect(setlist.getByLabelText('heard 2 times')).toBeOnTheScreen();
-  // Back to the default, so the next tests start with the counts hidden.
-  await pressHeaderButton('Hide play counts');
+  // Radiohead's first show here: no song was heard before it, so no play counts button
+  // (setlistPlayCounts.test.tsx covers a later show).
+  expect(headerButtonLabels('Radiohead')).not.toContain('Show play counts');
 });
 
 it('reads a song with its number', async () => {

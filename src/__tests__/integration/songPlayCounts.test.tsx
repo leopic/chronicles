@@ -14,6 +14,8 @@ const SHOWS = [
   { id: 'heard-b', date: '09-12-2016' },
   { id: 'heard-c', date: '05-05-2018' },
   { id: 'heard-d', date: '05-05-2018' },
+  // A show stored with no date: it counts itself, and no other show counts it.
+  { id: 'heard-e', date: null },
 ];
 
 beforeAll(async () => {
@@ -22,7 +24,7 @@ beforeAll(async () => {
   db.exec(`INSERT INTO artists (mbid, name) VALUES ('${ARTIST}', 'Heard Band')`);
   for (const show of SHOWS) {
     db.exec(
-      `INSERT INTO setlists (id, artistMbid, eventDate) VALUES ('${show.id}', '${ARTIST}', '${show.date}')`,
+      `INSERT INTO setlists (id, artistMbid, eventDate) VALUES ('${show.id}', '${ARTIST}', ${show.date ? `'${show.date}'` : 'NULL'})`,
     );
     db.exec(`INSERT INTO sets (setlistId, songOrder) VALUES ('${show.id}', 0)`);
     db.exec(`INSERT INTO songs (setId, name, songOrder)
@@ -40,5 +42,10 @@ it('counts only the shows up to that one, in date order', async () => {
 
 it('breaks a same-day tie by setlist id, so each show gets its own count', async () => {
   expect(await plays('heard-c')).toEqual([3]);
+  expect(await plays('heard-d')).toEqual([4]);
+});
+
+it('counts a show with no date as its own first time, and leaves it out of the others', async () => {
+  expect(await plays('heard-e')).toEqual([1]);
   expect(await plays('heard-d')).toEqual([4]);
 });

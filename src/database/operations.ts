@@ -728,7 +728,8 @@ export class DatabaseOperations {
     return Array.from(setsMap.values());
   }
 
-  // For each song of this concert: at how many of my concerts by the same artist I heard it.
+  // For each song of this concert: at how many of my concerts by the same artist I heard it,
+  // up to and including this one (later shows don't count: it reads as "the Nth time").
   // A song stored without a position has no key to show a count under, so it is left out
   // (as 0 it would take the place of the set's first song).
   async getSongPlayCounts(
@@ -742,9 +743,10 @@ export class DatabaseOperations {
       JOIN setlists sl ON sl.id = st.setlistId
       -- Only shows up to and including this one, so the count reads as "the Nth time" that night.
       -- eventDate is dd-MM-yyyy, so compare it rebuilt as yyyy-MM-dd; two shows on the same day
-      -- (a festival double set) go by id.
+      -- (a festival double set) go by id. The show itself always counts, also with no date.
       JOIN setlists sl2 ON sl2.artistMbid = sl.artistMbid
-        AND (${SORTABLE_DATE('sl2')} < ${SORTABLE_DATE('sl')}
+        AND (sl2.id = sl.id
+          OR ${SORTABLE_DATE('sl2')} < ${SORTABLE_DATE('sl')}
           OR (${SORTABLE_DATE('sl2')} = ${SORTABLE_DATE('sl')} AND sl2.id <= sl.id))
       JOIN sets st2 ON st2.setlistId = sl2.id
       JOIN songs s2 ON s2.setId = st2.id AND s2.name = s.name
