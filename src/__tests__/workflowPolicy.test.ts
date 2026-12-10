@@ -1267,11 +1267,16 @@ it('installs Maestro only from a pinned version with a checksum check', () => {
 describe('OTA platforms', () => {
   const repoFile = (path: string) => readFileSync(join(__dirname, '../..', path), 'utf8');
 
-  it('publishes every update for iOS and Android', () => {
-    for (const file of ['.github/workflows/release.yml', '.eas/workflows/ship-main.yml']) {
+  // release.yml publishes for the platforms whose fingerprint didn't change (ota-platform.sh,
+  // checked in nextVersion.test.ts); by hand it's both.
+  it('publishes updates for iOS and Android', () => {
+    for (const [file, flag] of [
+      ['.github/workflows/release.yml', '--platform "$PLATFORM"'],
+      ['.eas/workflows/ship-main.yml', '--platform all'],
+    ]) {
       const publish = repoFile(file).match(/eas-cli@\S+ update[\s\S]*?--non-interactive/g) ?? [];
       expect(publish).toHaveLength(1);
-      expect(publish[0]).toContain('--platform all');
+      expect(publish[0]).toContain(flag);
     }
   });
 

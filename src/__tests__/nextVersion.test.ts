@@ -4,24 +4,34 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
 
-// The release version rules (release.yml): fingerprint → major, feat → minor, the rest → patch.
+// The release version rules (release.yml): iOS or Android fingerprint → major, feat → minor, the
+// rest → patch.
 const SCRIPT = join(__dirname, '../../.github/scripts/next-version.mjs');
 
 let dir: string;
 beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'next-version-'))));
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function next(last: string, lastFingerprint: string, fingerprint: string, subjects: string[]) {
+const A = 'a'.repeat(40);
+const B = 'b'.repeat(40);
+const C = 'c'.repeat(40);
+
+// iOS fingerprints as given; Android ones default to unchanged (C → C).
+function next(
+  last: string,
+  lastIos: string,
+  ios: string,
+  subjects: string[],
+  [lastAndroid, android] = [C, C],
+) {
   const file = join(dir, 'subjects.txt');
   writeFileSync(file, subjects.join('\n') + '\n');
-  return spawnSync('node', [SCRIPT, last, lastFingerprint, fingerprint, file], {
+  return spawnSync('node', [SCRIPT, last, lastIos, ios, lastAndroid, android, file], {
     encoding: 'utf8',
   });
 }
 
 const version = (...args: Parameters<typeof next>) => next(...args).stdout.trim();
-const A = 'a'.repeat(40);
-const B = 'b'.repeat(40);
 
 it('makes a patch for fixes, docs and everything else', () => {
   expect(version('v1.2.3', A, A, ['fix(venues): x (#1)'])).toBe('1.2.4');
@@ -37,18 +47,29 @@ it('does not take a word that only starts with feat for a feature', () => {
   expect(version('v1.2.3', A, A, ['feature flags: x', 'fix: feat: y'])).toBe('1.2.4');
 });
 
-it('makes a major when the native fingerprint changed, whatever the commits', () => {
+it('makes a major when the iOS native fingerprint changed, whatever the commits', () => {
   expect(version('v1.2.3', A, B, ['fix: x'])).toBe('2.0.0');
   expect(version('v1.2.3', A, B, ['feat: x'])).toBe('2.0.0');
 });
 
+it('makes a major when only the Android native fingerprint changed', () => {
+  expect(version('v1.2.3', A, A, ['fix: x'], [C, B])).toBe('2.0.0');
+  expect(version('v1.2.3', A, A, ['feat: x'], [C, B])).toBe('2.0.0');
+});
+
 it('fails without a fingerprint, rather than guess', () => {
-  const noLast = next('v1.2.3', '', B, ['fix: x']);
-  expect(noLast.status).toBe(1);
-  expect(noLast.stderr).toContain('Not a fingerprint (last release)');
-  const noCurrent = next('v1.2.3', A, '', ['fix: x']);
-  expect(noCurrent.status).toBe(1);
-  expect(noCurrent.stderr).toContain('Not a fingerprint: ');
+  const cases: [Parameters<typeof next>, string][] = [
+    [['v1.2.3', '', B, ['fix: x']], 'Not an iOS fingerprint (last release)'],
+    [['v1.2.3', A, '', ['fix: x']], 'Not an iOS fingerprint: '],
+    // A release made before Android counted has no Android line.
+    [['v1.2.3', A, A, ['fix: x'], ['', C]], 'Add a "<!-- fingerprint-android: <hash> -->" line'],
+    [['v1.2.3', A, A, ['fix: x'], [C, '']], 'Not an Android fingerprint: '],
+  ];
+  for (const [args, message] of cases) {
+    const result = next(...args);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(message);
+  }
 });
 
 it('fails on a last version it can not read', () => {
@@ -111,8 +132,10 @@ describe('release.yml', () => {
     const run = create?.run ?? '';
     const skip = run.indexOf('bash .github/scripts/app-changed.sh "$last" "$HEAD_SHA"');
     expect(skip).toBeGreaterThan(-1);
-    expect(run.slice(run.lastIndexOf('if [', skip), skip)).toContain(
-      '[ "$FINGERPRINT" = "$last_fingerprint" ]',
+    expect(run.slice(run.lastIndexOf('if [', skip), skip)).toContain('[ "$platform" = all ]');
+    // all only when both fingerprints match the last release's.
+    expect(run).toMatch(
+      /platform=\$\(bash \.github\/scripts\/ota-platform\.sh \\\n\s+"\$last_ios" "\$IOS_FINGERPRINT" "\$last_android" "\$ANDROID_FINGERPRINT"\)/,
     );
     const skipBlock = run.slice(skip, run.indexOf('fi', skip));
     // Exactly "= none": a flipped check (!=) would skip the real app changes.
@@ -158,19 +181,44 @@ describe('release.yml', () => {
     const publish = ota.steps.find((s) => s.name === 'Publish to preview');
     const run = publish?.run ?? '';
 
-    it('ships only a new release with no native change', () => {
+    it('ships a new release only to the platforms with no native change', () => {
       expect(ota.needs).toBe('release');
       expect(ota.if).toBe(
-        "needs.release.outputs.version != '' && needs.release.outputs.native == 'false'",
+        "needs.release.outputs.version != '' && needs.release.outputs.platform != 'none'",
       );
       expect(workflow.jobs.release.outputs).toEqual({
         version: '${{ steps.create.outputs.version }}',
-        native: '${{ steps.create.outputs.native }}',
+        platform: '${{ steps.create.outputs.platform }}',
       });
+      expect(workflow.jobs.fingerprint.outputs).toEqual({
+        ios: '${{ steps.fingerprint.outputs.ios }}',
+        android: '${{ steps.fingerprint.outputs.android }}',
+      });
+      const fingerprint = workflow.jobs.fingerprint.steps.find((s) => s.name === 'Fingerprint');
+      expect(fingerprint?.run).toContain('for platform in ios android; do');
+      expect(fingerprint?.run).toContain('fingerprint:generate --platform "$platform"');
       const create = workflow.jobs.release.steps.find((s) => s.run?.includes('gh release create'));
-      expect(create?.run).toMatch(
-        /native=false\n\s*\[ "\$FINGERPRINT" = "\$last_fingerprint" \] \|\| native=true/,
+      expect(create?.env).toMatchObject({
+        IOS_FINGERPRINT: '${{ needs.fingerprint.outputs.ios }}',
+        ANDROID_FINGERPRINT: '${{ needs.fingerprint.outputs.android }}',
+      });
+      expect(create?.run).toContain('echo "platform=$platform"');
+      // Both fingerprints go into the notes, for the next release to compare with.
+      expect(create?.run).toContain('echo "<!-- fingerprint: $IOS_FINGERPRINT -->"');
+      expect(create?.run).toContain('echo "<!-- fingerprint-android: $ANDROID_FINGERPRINT -->"');
+      // The header names the platform that needs a new build: ota-platform.sh prints the other.
+      const header = (platform: string) =>
+        new RegExp(`\\n\\s*${platform}\\) echo "\\*\\*([^*]+):\\*\\*`).exec(create?.run ?? '')?.[1];
+      expect(header('ios')).toBe('Android native change');
+      expect(header('android')).toBe('iOS native change');
+      expect(header('none')).toBe('Native change (iOS and Android)');
+      expect(create?.run).toContain('[ "$platform" = all ] || echo');
+      expect(create?.run).toContain(
+        "sed -n 's/^<!-- fingerprint-android: \\([0-9a-f]\\{40\\}\\) -->$/\\1/p'",
       );
+      expect(publish?.env?.PLATFORM).toBe('${{ needs.release.outputs.platform }}');
+      expect(run).toContain('--platform "$PLATFORM"');
+      expect(run).toContain('[[ "$PLATFORM" =~ ^(all|ios|android)$ ]]');
       // The outputs come after the release, so a failed create ships nothing.
       expect(create?.run?.indexOf('>> "$GITHUB_OUTPUT"')).toBeGreaterThan(
         create?.run?.indexOf('gh release create') ?? Infinity,
@@ -198,7 +246,7 @@ describe('release.yml', () => {
         /APP_VERSION="\$APP_VERSION" EXPO_PUBLIC_COMMIT=\S+ npx -y eas-cli@\S+ update/,
       );
       expect(update).toBeGreaterThan(keyCheck);
-      for (const flag of ['--channel preview', '--environment preview', '--platform all'])
+      for (const flag of ['--channel preview', '--environment preview', '--platform "$PLATFORM"'])
         expect(run).toContain(flag);
     });
   });
