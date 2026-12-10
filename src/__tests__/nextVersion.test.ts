@@ -198,7 +198,7 @@ describe('release.yml', () => {
         /APP_VERSION="\$APP_VERSION" EXPO_PUBLIC_COMMIT=\S+ npx -y eas-cli@\S+ update/,
       );
       expect(update).toBeGreaterThan(keyCheck);
-      for (const flag of ['--channel preview', '--environment preview', '--platform ios'])
+      for (const flag of ['--channel preview', '--environment preview', '--platform all'])
         expect(run).toContain(flag);
     });
   });

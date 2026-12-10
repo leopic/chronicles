@@ -321,7 +321,7 @@ jobs:
                add no dotfiles: any other change makes the whole fix refused. Do not touch
                unrelated code, and do not delete or loosen existing tests.
             4. Run `yarn test`, `yarn lint`, `npx tsc --noEmit` and
-               `npx expo export --platform ios --output-dir /tmp/export`. All must pass.
+               `npx expo export --platform all --output-dir /tmp/export`. All must pass.
             5. Write the PR text to ${{ runner.temp }}/agent-io/pr.md. Line 1 is the PR title,
                which becomes the squash commit, so write it as a conventional commit
                (`fix(scope): ...`). The rest is the body, in three sections with these headings:

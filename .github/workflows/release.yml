@@ -141,8 +141,12 @@ jobs:
           { echo "version=$version"; echo "native=$native"; } >> "$GITHUB_OUTPUT"
 
   # A JS-only release goes out as an OTA update to the preview channel, which the installed
-  # preview builds (simulator and Leo's iPhone) take on their next launches. A native change
-  # gets none: no installed build could run it, it needs a new build (CLAUDE.md, Shipping).
+  # preview builds (simulator, Leo's iPhone and the Android APK) take on their next launches. A
+  # native change gets none: no installed build could run it, it needs a new build (CLAUDE.md,
+  # Shipping). Only the iOS fingerprint decides that. Each platform's update still carries its own
+  # fingerprint as its runtime version, so a change to Android native code alone publishes an
+  # Android update no installed APK takes: safe, but the notes don't say it needs a new APK. And an
+  # iOS native change skips the update for the APK too, until the next JS-only release.
   # The same steps as ship-main.yml's update job, on a free GitHub runner: an update costs no
   # EAS build minutes. EXPO_TOKEN belongs to a robot user that only this job uses, in the
   # main-only `ota` environment. The install and `expo export` run every dependency's code
@@ -195,7 +199,7 @@ jobs:
           APP_VERSION="$APP_VERSION" EXPO_PUBLIC_COMMIT="${HEAD_SHA:0:7}" npx -y eas-cli@27.10.0 update \
             --channel preview \
             --environment preview \
-            --platform ios \
+            --platform all \
             --upload-source-maps \
             --message "$VERSION $(git log -1 --format=%s)" \
             --non-interactive

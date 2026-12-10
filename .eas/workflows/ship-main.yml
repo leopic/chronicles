@@ -90,7 +90,7 @@ jobs:
           APP_VERSION="$APP_VERSION" EXPO_PUBLIC_COMMIT="${COMMIT_SHA:0:7}" npx -y eas-cli@27.10.0 update \
             --channel preview \
             --environment preview \
-            --platform ios \
+            --platform all \
             --upload-source-maps \
             --message "$(printf '%s\n' "$COMMIT_MESSAGE" | head -n 1)" \
             --non-interactive

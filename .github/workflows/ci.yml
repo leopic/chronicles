@@ -93,11 +93,11 @@ jobs:
         if: ${{ !cancelled() }}
         run: yarn react-doctor --scope changed --base origin/main --blocking warning --no-score --no-supply-chain
 
-      # Builds the iOS JavaScript bundle the way an EAS update does. A broken import or
+      # Builds the iOS and Android JavaScript bundles the way an EAS update does. A broken import or
       # a missing asset fails here; tsc and Jest can both miss them.
       - name: Bundle
         if: ${{ !cancelled() && steps.scope.outputs.scope != 'ci' }}
-        run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/export"
+        run: npx expo export --platform all --output-dir "$RUNNER_TEMP/export"
 
   # Runs the agent-fix settings lock on a plain runner (no secrets), so the lock and its probes
   # are proven to execute here on every PR, not only on the first real agent run on main. The
