@@ -49,6 +49,7 @@ it('hides the play counts until the bar button shows them, and stores the choice
 
   await pressHeaderButton('Show play counts');
   await waitFor(() => expect(screen.getAllByText('heard 2×')).toHaveLength(2));
+  expect(screen.getAllByLabelText('heard 2 times')).toHaveLength(2);
   expect(await dbOperations.getMetadata('showSongPlayCounts')).toBe('true');
 
   await pressHeaderButton('Hide play counts');
