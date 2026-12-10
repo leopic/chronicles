@@ -222,3 +222,14 @@ it('updates "Last synced" after a sync', async () => {
 
   expect(await screen.findByText('5 minutes ago')).toBeOnTheScreen();
 });
+
+// The version row is plain text: no long-press, and no Demo screen to open.
+it('has no hidden Demo screen behind the version', async () => {
+  await openSettings();
+  expect(screen).toHavePathname('/settings');
+  await act(async () => fireEvent(screen.getByTestId('settings-version'), 'longPress'));
+  expect(screen).toHavePathname('/settings');
+
+  await act(async () => router.push('/(home)/demo'));
+  expect(screen.queryByTestId('demo-screen')).not.toBeOnTheScreen();
+});

@@ -75,3 +75,25 @@ export function buildWeekdayBarData(weekdays: StatsChartData['weekdays'], t: Tra
     value: weekdays.find((w) => w.weekday === i)?.concertDays ?? 0,
   }));
 }
+
+export type ConcertYear = { year: number; shows: number };
+
+// One entry per year from the first show to this year, with the years without a show at 0.
+export function buildConcertYears(yearSummaries: YearSummaries, thisYear: number): ConcertYear[] {
+  const dated = sortByYear(yearSummaries).filter((r) => /^\d{4}$/.test(r.year));
+  if (!dated.length) return [];
+  const showsByYear = new Map(dated.map((r) => [Number(r.year), r.shows]));
+  const firstYear = Number(dated[0].year);
+  const lastYear = Number(dated[dated.length - 1].year);
+
+  const played: ConcertYear[] = [];
+  for (let year = firstYear; year <= lastYear; year++) {
+    played.push({ year, shows: showsByYear.get(year) ?? 0 });
+  }
+  // The years since the last show, up to this one, are quiet ones too. None when the last
+  // show is dated after this year (a future setlist, or a device clock set back).
+  const sinceLastShow: ConcertYear[] = new Array(Math.max(0, thisYear - lastYear))
+    .fill(0)
+    .map((_, i) => ({ year: lastYear + 1 + i, shows: 0 }));
+  return [...played, ...sinceLastShow];
+}

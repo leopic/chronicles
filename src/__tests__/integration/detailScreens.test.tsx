@@ -7,9 +7,9 @@ import { getTestDatabase } from '../../../test/expoSqliteNode';
 import {
   findNativeHeader,
   findScreen,
-  headerButtonLabels,
   launchApp,
   openTab,
+  pressHeaderButton,
 } from '../../../test/screen';
 
 beforeAll(async () => {
@@ -26,9 +26,9 @@ beforeAll(async () => {
 
 beforeEach(launchApp);
 
-// No tape label, guests line, month strip, play counts or setlist.fm link. A guest still
-// shows under its own song, and a tape as its icon.
-it('shows none of the dropped extras on a setlist', async () => {
+// No tape label, guests line, month strip or setlist.fm link. A guest still shows under its own
+// song, a tape as its icon, and the play counts once the bar button turns them on.
+it('shows the tape icon and play counts, and none of the dropped extras, on a setlist', async () => {
   await openTab('(concerts)');
   const concerts = await findScreen('concerts-screen');
   await fireEvent.press(concerts.getByTestId('concert-set-1'));
@@ -42,11 +42,13 @@ it('shows none of the dropped extras on a setlist', async () => {
   expect(setlist.queryByText(/●/, { includeHiddenElements: true })).not.toBeOnTheScreen();
   // A tape shows as its icon, which VoiceOver reads.
   expect(setlist.getByLabelText('Tape')).toBeOnTheScreen();
-  // The bar has the recognition button once its facts load, and no play counts button.
-  await waitFor(() => expect(headerButtonLabels('Radiohead').length).toBeGreaterThan(0));
-  expect(headerButtonLabels('Radiohead')).not.toContain('Show play counts');
-  expect(setlist.queryByText(/^heard /)).not.toBeOnTheScreen();
   expect(setlist.queryByText(/^setlist\.fm/)).not.toBeOnTheScreen();
+  // The play counts show once the bar button turns them on.
+  await pressHeaderButton('Show play counts');
+  expect(await setlist.findByText('heard 2×')).toBeOnTheScreen();
+  expect(setlist.getByLabelText('heard 2 times')).toBeOnTheScreen();
+  // Back to the default, so the next tests start with the counts hidden.
+  await pressHeaderButton('Hide play counts');
 });
 
 it('reads a song with its number', async () => {
@@ -104,7 +106,7 @@ it('shows neither the venue initials nor its setlist.fm page', async () => {
 });
 
 // The city keeps its coordinates in the database, but the screen no longer prints them.
-it('shows no city coordinates, and no country flag', async () => {
+it('shows no city coordinates, and the country flag', async () => {
   await act(async () =>
     router.navigate({
       pathname: '/(venues)/city-detail',
@@ -117,19 +119,8 @@ it('shows no city coordinates, and no country flag', async () => {
   await act(async () =>
     router.navigate({ pathname: '/(venues)/country-detail', params: { country: 'Germany' } }),
   );
-  // On a phone the name is the native large title. It is "Germany" while the cities load too,
-  // so wait for them: the flag came with them.
-  expect(await screen.findByText('1 city')).toBeOnTheScreen();
-  expect(findNativeHeader('Germany')).toBeDefined();
-  expect(findNativeHeader('🇩🇪 Germany')).toBeUndefined();
-});
-
-it('shows no concert years on Stats', async () => {
-  await openTab('(stats)');
-  const stats = await findScreen('stats-screen');
-  // The charts are in: a missing section is not one still loading.
-  expect(await stats.findByText('MILESTONES')).toBeOnTheScreen();
-  expect(stats.queryByText('CONCERT YEARS')).not.toBeOnTheScreen();
+  // On a phone the name and flag are the native large title.
+  await waitFor(() => expect(findNativeHeader('🇩🇪 Germany')).toBeDefined());
 });
 
 // Every tab opens the same setlist screen, so the message looks the same in each.

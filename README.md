@@ -14,7 +14,7 @@ An iOS and Android app for your concert history. It syncs the concerts you've ma
     <td align="center">Artist</td>
   </tr>
   <tr>
-    <td><img src="docs/screenshots/setlist.jpg" alt="Setlist of a concert under the artist's photo" width="200"></td>
+    <td><img src="docs/screenshots/setlist.jpg" alt="Setlist of a concert under the artist's photo, with how often each song was heard live" width="200"></td>
     <td><img src="docs/screenshots/stats.jpg" alt="Stats: top 5 artists over time and milestones" width="200"></td>
     <td><img src="docs/screenshots/map.jpg" alt="Map of the cities with concerts, each with its number of shows" width="200"></td>
   </tr>
@@ -30,7 +30,7 @@ An iOS and Android app for your concert history. It syncs the concerts you've ma
 ## Features
 
 - Concert timeline with full setlists, covers and guest appearances
-- "On this day" for past shows around today's date, on the Dashboard and in a Home Screen widget
+- How often you heard each song live, and "on this day" for past shows around today's date, on the Dashboard and in a Home Screen widget
 - Artists as a photo grid that zooms into each artist, with the cities you saw them in on a map
 - Venues by continent, country and city, with every city and country on a map
 - Stats: shows per year, top artists over time, top day by era and milestones

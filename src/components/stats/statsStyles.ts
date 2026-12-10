@@ -92,6 +92,26 @@ export function createStatsStyles(colors: ChronicleColors) {
     milestoneArtist: { ...Type.headline, color: colors.textPrimary, flex: 1 },
     milestoneDate: { ...Type.footnote, color: colors.accent },
     milestoneVenue: { ...Type.footnote, color: colors.textMuted },
+    // ── Concert years ─────────────────────────────────────────────────
+    yearsSummary: { ...Type.subheadline, color: colors.textSecondary, marginBottom: Space.s12 },
+    yearGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.s8 },
+    yearCell: { width: 40, alignItems: 'center', gap: Space.s4 },
+    yearBox: {
+      width: 40,
+      height: 40,
+      ...Corner.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.accentSoft,
+    },
+    yearBoxQuiet: {
+      backgroundColor: 'transparent',
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: colors.border,
+    },
+    yearCount: { ...Type.captionStrong, color: colors.accent },
+    yearLabel: { ...Type.caption, color: colors.textMuted },
     // ── Tablet 2-column ───────────────────────────────────────────────
     twoColRow: { flexDirection: 'row', alignItems: 'flex-start' },
     twoColLeft: { flex: 1 },

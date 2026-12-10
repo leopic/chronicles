@@ -52,7 +52,8 @@ describe.each([
     place: 'country detail',
     href: '/(venues)/country-detail?country=Germany',
     testID: 'country-detail-screen',
-    title: 'Germany',
+    // The flag joins the title once the cities, which hold the country code, have loaded.
+    title: '🇩🇪 Germany',
     loadingTitle: 'Germany',
     subtitle: '1 city',
     load: 'getCitiesWithStats',
@@ -110,8 +111,7 @@ describe.each([
 
     expect(findNativeHeader(title)).toBeUndefined();
     expect(detail.getByTestId('back-button')).toBeOnTheScreen();
-    // The country's own name can also be on its cities' rows ("Germany" under Berlin).
-    expect(detail.getAllByText(title)[0]).toBeOnTheScreen();
+    expect(detail.getByText(title)).toBeOnTheScreen();
   });
 });
 
@@ -454,7 +454,7 @@ describe('setlist', () => {
 // brings it back.
 describe.each([
   { screen: 'continent', href: '/(venues)/continent-detail?continentName=Europe', title: 'Europe' },
-  { screen: 'country', href: '/(venues)/country-detail?country=Germany', title: 'Germany' },
+  { screen: 'country', href: '/(venues)/country-detail?country=Germany', title: '🇩🇪 Germany' },
   { screen: 'city', href: '/(venues)/city-detail?city=Berlin&country=Germany', title: 'Berlin' },
   { screen: 'venue', href: '/(venues)/concerts?venue=venue-2', title: 'Columbiahalle' },
   { screen: 'artist', href: '/(artists)/concerts?artist=artist-1', title: 'Radiohead' },
