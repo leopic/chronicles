@@ -18,7 +18,10 @@ interface Props {
   /** Under the native bar: room for the Android bar, which lies over the page (the screen's
    * scrollTitle.contentTop, 0 on iOS). */
   contentTop?: number;
-  /** Under the native bar: the round photo next to the name (an artist with no photo behind the
+  /** Under the native bar: the artist's header, a row set a little down (the venue's is the name
+   * and visits only). */
+  artist?: boolean;
+  /** With `artist`: the round photo next to the name (an artist with no photo behind the
    * header), so the header doesn't grow when the page loads. */
   photo?: boolean;
 }
@@ -45,11 +48,16 @@ function buildStyles(colors: ReturnType<typeof useChronicleColors>) {
     textLine: {
       justifyContent: 'center',
     },
-    pageHeaderRow: {
+    // Like the artist's artistRow.
+    artistRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: Space.s12,
       marginTop: Space.s4,
+    },
+    photo: {
+      width: PhotoSize.header,
+      height: PhotoSize.header,
     },
     yearChapter: {
       marginTop: Space.s20,
@@ -132,6 +140,7 @@ export default function ConcertListSkeleton({
   showHeader = true,
   underNativeBar = false,
   contentTop = 0,
+  artist = false,
   photo = false,
 }: Props) {
   const colors = useChronicleColors();
@@ -143,9 +152,9 @@ export default function ConcertListSkeleton({
         <ScrollView testID="loading-skeleton-scroll" contentInsetAdjustmentBehavior="automatic">
           <View style={{ height: contentTop }} testID="loading-skeleton-content-top" />
           <View style={styles.pageHeader}>
-            <View style={styles.pageHeaderRow}>
-              {photo && (
-                <View testID="loading-skeleton-photo">
+            <View style={artist ? styles.artistRow : undefined} testID="loading-skeleton-header">
+              {artist && photo && (
+                <View style={styles.photo} testID="loading-skeleton-photo">
                   <SkeletonBox
                     width={PhotoSize.header}
                     height={PhotoSize.header}
@@ -155,10 +164,16 @@ export default function ConcertListSkeleton({
               )}
               {/* One text line each, as tall as the name and the counts under it. */}
               <View>
-                <View style={[styles.textLine, { height: Type.title1.lineHeight }]}>
+                <View
+                  style={[styles.textLine, { height: Type.title1.lineHeight }]}
+                  testID="loading-skeleton-name"
+                >
                   <SkeletonBox width={180} height={22} borderRadius={Radius.full} />
                 </View>
-                <View style={[styles.textLine, { height: Type.subheadline.lineHeight }]}>
+                <View
+                  style={[styles.textLine, { height: Type.subheadline.lineHeight }]}
+                  testID="loading-skeleton-counts"
+                >
                   <SkeletonBox width={140} height={13} borderRadius={Radius.full} />
                 </View>
               </View>

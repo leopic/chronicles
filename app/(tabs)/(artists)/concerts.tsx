@@ -305,6 +305,7 @@ export default function ArtistConcertsListScreen() {
         <ConcertListSkeleton
           underNativeBar={nativeHeader}
           contentTop={scrollTitle.contentTop}
+          artist
           photo={!showHero}
         />
       </>
