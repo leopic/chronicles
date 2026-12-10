@@ -263,7 +263,7 @@ export default function VenueConcertsListScreen() {
     return (
       <>
         {bar}
-        <ConcertListSkeleton underNativeBar={nativeHeader} />
+        <ConcertListSkeleton underNativeBar={nativeHeader} contentTop={scrollTitle.contentTop} />
       </>
     );
   }
