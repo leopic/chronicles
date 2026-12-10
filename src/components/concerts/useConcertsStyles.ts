@@ -5,6 +5,7 @@ import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { Space } from '@/utils/spacing';
 import { RIVER_DOT_TOP } from '@/components/river';
 import { Corner, Radius } from '@/utils/radius';
+import { CHIP_RADIUS, CHIP_ROW, CHIP_SELECTED } from '@/utils/chip';
 
 // One StyleSheet for the whole screen: the screen calls this once and passes the result
 // down to its sections.
@@ -66,9 +67,10 @@ export function useConcertsStyles() {
       gap: Space.s8,
     },
     sortPill: {
+      ...CHIP_ROW,
       minHeight: TOUCH_TARGET,
       justifyContent: 'center',
-      borderRadius: Radius.full,
+      borderRadius: CHIP_RADIUS,
       paddingHorizontal: Space.s16,
       borderWidth: 1,
       borderColor: colors.border,
@@ -77,6 +79,7 @@ export function useConcertsStyles() {
     sortPillActive: {
       backgroundColor: colors.accentSoft,
       borderColor: colors.accent,
+      ...CHIP_SELECTED,
     },
     sortPillText: {
       ...Type.footnote,
@@ -91,7 +94,7 @@ export function useConcertsStyles() {
       gap: Space.s4,
       minHeight: TOUCH_TARGET,
       paddingHorizontal: Space.s16,
-      borderRadius: Radius.full,
+      borderRadius: CHIP_RADIUS,
       borderWidth: 1,
       borderColor: colors.border,
       backgroundColor: 'transparent',

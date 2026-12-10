@@ -1,7 +1,7 @@
 import { View, Text, Pressable } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import type { SortOption } from '@/utils/sort';
-import { SearchInput } from '@/components/ui';
+import { ChipCheck, SearchInput } from '@/components/ui';
 import type { VenueStyles } from './venueStyles';
 import { Haptic } from '@/utils/haptics';
 
@@ -67,6 +67,7 @@ export default function VenueControls({
                 accessibilityRole="button"
                 accessibilityState={{ selected: isActive }}
               >
+                <ChipCheck selected={isActive} />
                 <Text style={[styles.sortPillText, isActive && styles.sortPillTextActive]}>
                   {label}
                 </Text>

@@ -4,6 +4,7 @@ import { TOUCH_TARGET } from '@/utils/touchTarget';
 import type { ChronicleColors } from '@/utils/colors';
 import { Space } from '@/utils/spacing';
 import { Corner, Radius } from '@/utils/radius';
+import { CHIP_RADIUS, CHIP_ROW, CHIP_SELECTED } from '@/utils/chip';
 
 // One StyleSheet for the whole venues screen, created once per parent render and passed down.
 export function createVenueStyles(colors: ChronicleColors) {
@@ -85,9 +86,10 @@ export function createVenueStyles(colors: ChronicleColors) {
       paddingBottom: Space.s12,
     },
     sortPill: {
+      ...CHIP_ROW,
       minHeight: TOUCH_TARGET,
       justifyContent: 'center',
-      borderRadius: Radius.full,
+      borderRadius: CHIP_RADIUS,
       paddingHorizontal: Space.s16,
       borderWidth: 1,
       borderColor: colors.border,
@@ -96,6 +98,7 @@ export function createVenueStyles(colors: ChronicleColors) {
     sortPillActive: {
       backgroundColor: colors.accentSoft,
       borderColor: colors.accent,
+      ...CHIP_SELECTED,
     },
     sortPillText: {
       ...Type.footnote,

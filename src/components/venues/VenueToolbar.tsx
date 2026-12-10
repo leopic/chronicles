@@ -1,6 +1,9 @@
+import { Platform } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { headerSortMenu, type SortChoice } from '@/components/ui';
+import { headerSortMenu, useIconImage, type SortChoice } from '@/components/ui';
+import { sortMenuInHeader } from '@/utils/sortMenuInHeader';
+import { useChronicleColors } from '@/utils/colors';
 import type { SortOption } from '@/utils/sort';
 import type { GeoStats } from './types';
 
@@ -10,10 +13,13 @@ type Props = {
   onSortChange: (option: SortOption) => void;
 };
 
-// The Venues bar on an iPhone: the order (see sortMenuInHeader) and the globe menu (see
-// geoMenuInHeader).
+// The Venues bar on a phone: the order (see sortMenuInHeader, iOS only) and the globe menu (see
+// geoMenuInHeader). Android draws only image icons in the bar, so its globe is an Ionicons image;
+// its menu rows have no icons, as Material menus mostly don't.
 export default function VenueToolbar({ geoStats, sortOption, onSortChange }: Props) {
   const { t } = useTranslation();
+  const colors = useChronicleColors();
+  const androidGlobe = useIconImage('globe-outline');
   const choices: SortChoice[] = [
     { option: 'recent', label: t('sort.mostRecent') },
     { option: 'top', label: t('sort.mostVisits') },
@@ -21,15 +27,23 @@ export default function VenueToolbar({ geoStats, sortOption, onSortChange }: Pro
   ];
   const router = useRouter();
   return (
-    <Stack.Toolbar placement="right">
-      {headerSortMenu({
-        title: t('sort.menuTitle'),
-        choices,
-        selected: sortOption,
-        onSelect: onSortChange,
-      })}
+    <Stack.Toolbar
+      placement="right"
+      tintColor={Platform.OS === 'android' ? colors.textSecondary : undefined}
+      backgroundColor={Platform.OS === 'android' ? colors.background : undefined}
+    >
+      {sortMenuInHeader(true) &&
+        headerSortMenu({
+          title: t('sort.menuTitle'),
+          choices,
+          selected: sortOption,
+          onSelect: onSortChange,
+        })}
       {/* No counts until they load (the screen shows this bar while it loads). */}
-      <Stack.Toolbar.Menu icon="globe" accessibilityLabel={t('venues.browseByPlace')}>
+      <Stack.Toolbar.Menu
+        icon={Platform.OS === 'android' ? androidGlobe : 'globe'}
+        accessibilityLabel={t('venues.browseByPlace')}
+      >
         <Stack.Toolbar.MenuAction
           icon="globe.europe.africa"
           subtitle={

@@ -40,20 +40,34 @@ it('puts continents, countries and cities in a header menu on an iPhone', async 
   expect(stripButtons()).toEqual([]);
 });
 
-// The iPad has no native header, and Android no native menu without '@expo/ui'.
-it.each([
-  ['the iPad', true, 'ios'],
-  ['Android', false, 'android'],
-] as const)('keeps the buttons in the list on %s', async (_name, tablet, os) => {
-  mockIsTablet = tablet;
-  const platform = jest.replaceProperty(Platform, 'OS', os);
+// Android has the same globe menu in its top app bar ('@expo/ui' draws it), and keeps the sort
+// chips in the list: no Sort menu in the bar.
+it('puts them in a header menu on Android too, without a sort menu', async () => {
+  mockIsTablet = false;
+  const platform = jest.replaceProperty(Platform, 'OS', 'android');
   try {
     await launchApp();
     await openTab('(venues)');
     await findScreen('venues-screen');
-    expect(stripButtons()).toEqual(['nav-continents', 'nav-countries', 'nav-cities']);
-    expect(globeMenu()).toBeUndefined();
+    expect(globeMenu()?.menu?.items.map(({ title }) => title)).toEqual([
+      'Continents',
+      'Countries',
+      'Cities',
+    ]);
+    expect(stripButtons()).toEqual([]);
+    const items = (findNativeHeader('Venues')?.props.headerRightBarButtonItems ?? []) as MenuItem[];
+    expect(items.map(({ accessibilityLabel }) => accessibilityLabel)).toEqual(['Browse by place']);
   } finally {
     platform.restore();
   }
+});
+
+// The iPad has no native header.
+it('keeps the buttons in the list on the iPad', async () => {
+  mockIsTablet = true;
+  await launchApp();
+  await openTab('(venues)');
+  await findScreen('venues-screen');
+  expect(stripButtons()).toEqual(['nav-continents', 'nav-countries', 'nav-cities']);
+  expect(globeMenu()).toBeUndefined();
 });

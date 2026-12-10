@@ -461,6 +461,8 @@ export default function Setlist({ setlist, sets, onBackPress, scrollTitle }: Set
       >
         {scrollTitle && (
           <>
+            {/* Room for the Android bar, which lies over the page (iOS insets the page itself). */}
+            <View style={{ height: scrollTitle.contentTop }} />
             <View
               style={styles.pageTitle}
               onLayout={scrollTitle.onTitleLayout}

@@ -27,9 +27,6 @@ jest.mock('react-native-maps', () => {
   return { __esModule: true, default: MapView, Marker };
 });
 
-// The Android map's WebView has no native module under Jest; the iOS map is the one shown.
-jest.mock('react-native-webview', () => ({ WebView: () => null }));
-
 // Seed: Berlin has 4 concerts at two venues (Columbiahalle, Astra), New York 2, London 2.
 beforeAll(async () => {
   await seedDatabase();

@@ -17,7 +17,7 @@ export interface MapPin {
 
 // The view to start from: centred on the first pin (the busiest place), wide enough for a
 // continent; the rest is a pan away.
-const START_SPAN = 30;
+export const START_SPAN = 30;
 
 export function startRegion(pins: MapPin[]): Region {
   const [first] = pins;
@@ -49,7 +49,8 @@ export function cityRegion(pin: MapPin): Region {
 const FIT_MARGIN = 1.5;
 const FIT_MIN_SPAN = 0.5;
 
-export function fitRegion(pins: MapPin[]): Region {
+// minSpan: the closest it zooms in (START_SPAN keeps a lone country's pin from zooming to its city).
+export function fitRegion(pins: MapPin[], minSpan = FIT_MIN_SPAN): Region {
   if (pins.length === 0) return startRegion(pins);
   const latitudes = pins.map((pin) => pin.latitude);
   const longitudes = pins.map((pin) => pin.longitude);
@@ -61,9 +62,17 @@ export function fitRegion(pins: MapPin[]): Region {
     latitude: (south + north) / 2,
     longitude: (west + east) / 2,
     // MapKit rejects a span past the whole globe.
-    latitudeDelta: Math.min(Math.max((north - south) * FIT_MARGIN, FIT_MIN_SPAN), 180),
-    longitudeDelta: Math.min(Math.max((east - west) * FIT_MARGIN, FIT_MIN_SPAN), 360),
+    latitudeDelta: Math.min(Math.max((north - south) * FIT_MARGIN, minSpan), 180),
+    longitudeDelta: Math.min(Math.max((east - west) * FIT_MARGIN, minSpan), 360),
   };
+}
+
+// Whether to fit the map to the pins once it has its size (PlacesMap): not one pin, and not pins
+// closer together than minSpan (two countries next door), which the fit would zoom in past.
+export function fitPinsOnReady(pins: MapPin[], minSpan = FIT_MIN_SPAN): boolean {
+  if (pins.length < 2) return false;
+  const { latitudeDelta, longitudeDelta } = fitRegion(pins, minSpan);
+  return latitudeDelta > minSpan || longitudeDelta > minSpan;
 }
 
 // Room around the fitted pins, in points: half a long pill ("Hamburg · 2024, 2026") at the

@@ -373,7 +373,13 @@ export default function ArtistConcertsListScreen() {
         onScroll={nativeHeader ? scrollTitle.onScroll : undefined}
         scrollEventThrottle={16}
       >
-        {nativeHeader && <View style={styles.pageHeader}>{headerBody}</View>}
+        {nativeHeader && (
+          <>
+            {/* Room for the Android bar, which lies over the page (iOS insets the page itself). */}
+            <View style={{ height: scrollTitle.contentTop }} />
+            <View style={styles.pageHeader}>{headerBody}</View>
+          </>
+        )}
         {concerts.length === 0 ? (
           <View style={styles.emptyState}>
             <Text style={styles.emptyStateText}>{t('artists.noConcertsFound')}</Text>

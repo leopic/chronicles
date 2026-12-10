@@ -1,10 +1,11 @@
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import type { SortOption } from '@/utils/sort';
 import { useChronicleColors } from '@/utils/colors';
+import { ChipCheck } from '@/components/ui';
 import { Type } from '@/utils/typography';
 import { TOUCH_TARGET } from '@/utils/touchTarget';
 import { Space } from '@/utils/spacing';
-import { Radius } from '@/utils/radius';
+import { CHIP_RADIUS, CHIP_ROW, CHIP_SELECTED } from '@/utils/chip';
 
 type Props = {
   options: { value: SortOption; label: string }[];
@@ -25,15 +26,17 @@ export default function PlaceSortPills({ options, selected, onSelect }: Props) {
       paddingTop: Space.s12,
     },
     pill: {
+      ...CHIP_ROW,
       minHeight: TOUCH_TARGET,
       justifyContent: 'center',
-      borderRadius: Radius.full,
+      borderRadius: CHIP_RADIUS,
       paddingHorizontal: Space.s12,
       borderWidth: 1,
     },
     pillActive: {
       backgroundColor: colors.accentSoft,
       borderColor: colors.accent,
+      ...CHIP_SELECTED,
     },
     pillInactive: {
       backgroundColor: 'transparent',
@@ -64,6 +67,7 @@ export default function PlaceSortPills({ options, selected, onSelect }: Props) {
           accessibilityState={{ selected: selected === option.value }}
           accessibilityLabel={option.label}
         >
+          <ChipCheck selected={selected === option.value} />
           <Text style={selected === option.value ? styles.pillTextActive : styles.pillTextInactive}>
             {option.label}
           </Text>

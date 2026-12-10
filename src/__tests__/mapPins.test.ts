@@ -1,4 +1,10 @@
-import { fitRegion, pinsToFit, startRegion, type MapPin } from '@/components/mapPins';
+import {
+  fitPinsOnReady,
+  fitRegion,
+  pinsToFit,
+  startRegion,
+  type MapPin,
+} from '@/components/mapPins';
 
 const pin = (key: string, latitude: number, longitude: number, weight?: number): MapPin => ({
   key,
@@ -77,4 +83,25 @@ describe('pinsToFit', () => {
   it('keeps an empty list empty', () => {
     expect(pinsToFit([])).toEqual([]);
   });
+});
+
+it('zooms one pin in no closer than the minimum span it is given', () => {
+  expect(fitRegion([pin('ber', 52.52, 13.4)], 30)).toEqual({
+    latitude: 52.52,
+    longitude: 13.4,
+    latitudeDelta: 30,
+    longitudeDelta: 30,
+  });
+});
+
+it('fits the map to pins far enough apart, not to one pin or neighbours closer than the span', () => {
+  const berlin = pin('ber', 52.52, 13.4);
+  expect(fitPinsOnReady([berlin])).toBe(false);
+  // Amsterdam and Brussels: fitting them would zoom a countries map in to two cities.
+  const amsterdam = pin('ams', 52.37, 4.9);
+  const brussels = pin('bru', 50.85, 4.35);
+  expect(fitPinsOnReady([amsterdam, brussels], 30)).toBe(false);
+  expect(fitPinsOnReady([amsterdam, brussels])).toBe(true);
+  // Lisbon and Helsinki: wider than a continent's span.
+  expect(fitPinsOnReady([pin('lis', 38.7, -9.1), pin('hel', 60.2, 24.9)], 30)).toBe(true);
 });
