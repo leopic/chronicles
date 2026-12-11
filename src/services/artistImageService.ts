@@ -10,11 +10,29 @@ const MAX_IN_FLIGHT = 8;
 const MIN_SEARCH_GAP_MS = 120;
 // A photo download that hangs gives up its slot after this, so it can't hold up a sync.
 const PHOTO_TIMEOUT_MS = 10000;
-const IMAGE_SOURCE_VERSION = 'deezer-v1';
+// v2: the photo comes only from a hit with the artist's name (#381), so a photo saved by v1 can
+// be another artist's and is searched again.
+const IMAGE_SOURCE_VERSION = 'deezer-v2';
+// Hits to look through for the artist's name.
+const SEARCH_LIMIT = 10;
 
 // Deezer's photo path for an artist without a photo: the MD5 of an empty string. A removed photo
 // redirects there too, to the grey "no photo" image.
 const NO_PHOTO_HASH = 'd41d8cd98f00b204e9800998ecf8427e';
+
+/**
+ * The part of a name that tells two artists apart: no case, accents, spaces or punctuation, and
+ * "&" and "+" read as "and". A name of only punctuation ("!!!") stays as it is.
+ */
+export function artistNameKey(name: string): string {
+  const lower = name.trim().toLowerCase();
+  const key = lower
+    .normalize('NFKD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[&+]/g, ' and ')
+    .replace(/[^\p{L}\p{N}]+/gu, '');
+  return key || lower;
+}
 
 /**
  * Fetches an artist thumbnail from the Deezer search API using the artist name.
@@ -27,15 +45,24 @@ async function fetchImageUrlFromDeezer(artistName: string): Promise<string | nul
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
-    const resp = await fetch(`https://api.deezer.com/search/artist?q=${query}&limit=1`, {
-      signal: controller.signal,
-    });
+    const resp = await fetch(
+      `https://api.deezer.com/search/artist?q=${query}&limit=${SEARCH_LIMIT}`,
+      {
+        signal: controller.signal,
+      },
+    );
     clearTimeout(timer);
     if (!resp.ok) return undefined;
     const data = await resp.json();
     // Deezer answers an error (its quota, say) with 200 and an `error` object: the search failed.
     if (data?.error) return undefined;
-    const artist = data?.data?.[0];
+    // The first hit can be another artist: "Godspeed You! Black Emperor" finds "Black Emperor"
+    // first, and a user saw PJ Harvey's photo on Grinderman (#381). No photo beats a wrong one.
+    const key = artistNameKey(artistName);
+    const hits: Array<{ name?: string; picture_medium?: string }> = data?.data ?? [];
+    const artist = hits.find(
+      (hit) => typeof hit.name === 'string' && artistNameKey(hit.name) === key,
+    );
     if (!artist) return null;
     // picture_medium is 250×250 — plenty for our circular avatars
     const url: string | undefined = artist.picture_medium;

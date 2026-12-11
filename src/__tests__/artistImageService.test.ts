@@ -1,4 +1,6 @@
 import {
+  artistNameKey,
+  backfillMissingArtistImages,
   fetchAndStoreArtistImages,
   forgetArtistImageUri,
   getArtistImageUri,
@@ -16,6 +18,10 @@ jest.mock('@/database/operations', () => ({
     getArtistByMbid: jest.fn(),
     updateArtistImageUrl: jest.fn(),
     clearArtistImageUrl: jest.fn(),
+    getMetadata: jest.fn(),
+    upsertMetadata: jest.fn(),
+    clearAllArtistImages: jest.fn(),
+    getArtistsWithoutImages: jest.fn().mockResolvedValue([]),
   },
 }));
 
@@ -83,6 +89,69 @@ it.each<[string, () => Promise<unknown>]>([
   global.fetch = jest.fn(fail) as unknown as typeof fetch;
   expect(await getArtistImageUri('a')).toBeNull();
   expect(dbOperations.updateArtistImageUrl).not.toHaveBeenCalled();
+});
+
+// Deezer's first hit can be another artist (#381).
+it("takes the photo of the hit with the artist's name, not the first hit", async () => {
+  (dbOperations.getArtistByMbid as jest.Mock).mockResolvedValue({ mbid: 'a', name: 'Grinderman' });
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      data: [
+        { name: 'PJ Harvey', picture_medium: 'https://cdn.example/pj.jpg' },
+        { name: 'Grinderman', picture_medium: PHOTO },
+      ],
+    }),
+  });
+  expect(await getArtistImageUri('a')).toBe(PHOTO);
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('limit=10'), expect.anything());
+});
+
+it("finds no photo when no hit has the artist's name", async () => {
+  (dbOperations.getArtistByMbid as jest.Mock).mockResolvedValue({
+    mbid: 'a',
+    name: 'Godspeed You! Black Emperor',
+  });
+  global.fetch = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ data: [{ name: 'Black Emperor', picture_medium: PHOTO }] }),
+  });
+  expect(await getArtistImageUri('a')).toBeNull();
+  expect(dbOperations.updateArtistImageUrl).toHaveBeenCalledWith('a', '');
+});
+
+it.each([
+  ['Håkan Hellström', 'Hakan Hellstrom'],
+  ['Hannah Storm', 'Hannah storm'],
+  ['Florence + the Machine', 'Florence and The Machine'],
+  ['Simon & Garfunkel', 'Simon and Garfunkel'],
+  ["Guns N' Roses", 'Guns N Roses'],
+  [' AC/DC ', 'ACDC'],
+])('reads %j and %j as the same artist', (a, b) => {
+  expect(artistNameKey(a)).toBe(artistNameKey(b));
+});
+
+it.each([
+  ['Godspeed You! Black Emperor', 'Black Emperor'],
+  ['Grinderman', 'PJ Harvey'],
+  ['!!!', '!!'],
+  ['The The', 'The'],
+])('reads %j and %j as different artists', (a, b) => {
+  expect(artistNameKey(a)).not.toBe(artistNameKey(b));
+});
+
+// Photos saved before the name check can be another artist's (#381): search them all again.
+it('clears the photos saved before the name check, once', async () => {
+  (dbOperations.getMetadata as jest.Mock).mockResolvedValue('deezer-v1');
+  await backfillMissingArtistImages();
+  expect(dbOperations.clearAllArtistImages).toHaveBeenCalledTimes(1);
+  expect(dbOperations.upsertMetadata).toHaveBeenCalledWith('imageSource', 'deezer-v2');
+
+  jest.clearAllMocks();
+  (dbOperations.getMetadata as jest.Mock).mockResolvedValue('deezer-v2');
+  (dbOperations.getArtistsWithoutImages as jest.Mock).mockResolvedValue([]);
+  await backfillMissingArtistImages();
+  expect(dbOperations.clearAllArtistImages).not.toHaveBeenCalled();
 });
 
 it('forgets the saved photo of one artist', async () => {
