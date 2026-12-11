@@ -857,7 +857,6 @@ describe('scripts/verify.sh', () => {
   it('runs the tests again only when Node crashed a worker', () => {
     expect(verify).toMatch(/^\s*check Test retry_crashed yarn test$/m);
     expect(verify).toMatch(/^\s*check "Test \(CI files only\)" retry_crashed yarn test \$TESTS$/m);
-    expect(verify).toContain('crashed=$(node scripts/crashed-test-files.mjs "$report")');
   });
 
   it('keeps the bundle out of the repo', () => {

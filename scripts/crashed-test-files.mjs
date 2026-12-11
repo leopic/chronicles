@@ -26,7 +26,14 @@ const crashed = failed.filter(
     !(file.assertionResults ?? []).some((test) => test.status === 'failed'),
 );
 
-if (failed.length > 0 && crashed.length === failed.length) {
+// Jest can also fail outside the files (a teardown error); then the counts don't match.
+const onlyCrashes =
+  failed.length > 0 &&
+  crashed.length === failed.length &&
+  report.numFailedTests === 0 &&
+  report.numFailedTestSuites === crashed.length;
+
+if (onlyCrashes) {
   for (const file of crashed) process.stdout.write(`${file.name}\n`);
   process.exit(0);
 }

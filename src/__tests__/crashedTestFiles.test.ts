@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -31,16 +31,30 @@ const failing = (name: string): File => ({
   assertionResults: [{ status: 'failed' }],
 });
 
+// A Jest --json report: the counts come from the files unless given.
+const report = (files: File[], counts: object = {}) =>
+  JSON.stringify({
+    numFailedTests: files.reduce(
+      (n, file) =>
+        n +
+        (file.assertionResults ?? []).filter((t) => 'status' in t && t.status === 'failed').length,
+      0,
+    ),
+    numFailedTestSuites: files.filter((file) => file.status !== 'passed').length,
+    testResults: files,
+    ...counts,
+  });
+
 let dir: string;
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'crashed-tests-'));
 });
 afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-function classify(files: File[] | null) {
-  const report = join(dir, 'report.json');
-  if (files) writeFileSync(report, JSON.stringify({ testResults: files }));
-  return spawnSync('node', [script, report], { encoding: 'utf8' });
+function classify(files: File[] | null, counts: object = {}) {
+  const path = join(dir, 'report.json');
+  if (files) writeFileSync(path, report(files, counts));
+  return spawnSync('node', [script, path], { encoding: 'utf8' });
 }
 
 describe('crashed-test-files.mjs', () => {
@@ -65,6 +79,21 @@ describe('crashed-test-files.mjs', () => {
     expect(result.status).toBe(1);
   });
 
+  it('takes a bus error and a file with no test list as crashes too', () => {
+    const bus = { ...crashed('/b.test.tsx'), message: CRASH.replace('SIGSEGV', 'SIGBUS') };
+    const { assertionResults, ...noList } = crashed('/c.test.ts');
+    void assertionResults;
+    const result = classify([bus, noList]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe('/b.test.tsx\n/c.test.ts\n');
+  });
+
+  // e.g. a global teardown error: the files look like crashes, the counts say more failed.
+  it('refuses when the counts show a failure outside the crashed files', () => {
+    expect(classify([crashed('/b.test.tsx')], { numFailedTestSuites: 2 }).status).toBe(1);
+    expect(classify([crashed('/b.test.tsx')], { numFailedTests: 1 }).status).toBe(1);
+  });
+
   it('refuses a worker that was stopped, not crashed', () => {
     const result = classify([
       { ...crashed('/b.test.tsx'), message: CRASH.replace('SIGSEGV', 'SIGKILL') },
@@ -85,9 +114,12 @@ describe('retry_crashed in verify.sh', () => {
 
   // fake-jest writes the next report from the queue, then exits as Jest would; its arguments
   // go to calls.txt.
-  function run(reports: File[][]) {
+  // A null report: that run writes none (Jest crashed before it could).
+  function run(reports: (File[] | null)[], { stale }: { stale?: File[] } = {}) {
+    mkdirSync(join(dir, 'run'));
+    if (stale) writeFileSync(join(dir, 'run/test.json'), report(stale));
     reports.forEach((files, i) =>
-      writeFileSync(join(dir, `report${i}.json`), JSON.stringify({ testResults: files })),
+      writeFileSync(join(dir, `report${i}.json`), files ? report(files) : 'none'),
     );
     const fake = join(dir, 'fake-jest');
     writeFileSync(
@@ -95,6 +127,7 @@ describe('retry_crashed in verify.sh', () => {
       `#!/usr/bin/env bash
 n=$(cat "${dir}/n" 2>/dev/null || echo 0); echo $((n + 1)) > "${dir}/n"
 echo "$*" >> "${dir}/calls.txt"
+[ "$(cat "${dir}/report$n.json")" = none ] && exit 1
 for arg in "$@"; do case $arg in --outputFile=*) cp "${dir}/report$n.json" "\${arg#--outputFile=}" ;; esac; done
 node -e 'const r=require("${dir}/report'$n'.json");process.exit(r.testResults.some(f=>f.status!=="passed")?1:0)'
 `,
@@ -102,7 +135,10 @@ node -e 'const r=require("${dir}/report'$n'.json");process.exit(r.testResults.so
     );
     const result = spawnSync(
       'bash',
-      ['-c', `set -u; test_log_dir="${dir}"; ${fn}\nretry_crashed "${fake}" test src/x`],
+      [
+        '-c',
+        `set -u; test_log_dir="${dir}"; report_dir="${dir}/run"; ${fn}\nretry_crashed "${fake}" test src/x`,
+      ],
       { cwd: root, encoding: 'utf8' },
     );
     const calls = readFileSync(join(dir, 'calls.txt'), 'utf8').trim().split('\n');
@@ -117,7 +153,7 @@ node -e 'const r=require("${dir}/report'$n'.json");process.exit(r.testResults.so
     const { status, calls } = run([[passed('/a.test.ts'), crashed('/b.test.tsx')], []]);
     expect(status).toBe(0);
     expect(calls).toEqual([
-      `test src/x --json --outputFile=${dir}/test.json`,
+      `test src/x --json --outputFile=${dir}/run/test.json`,
       'test --runTestsByPath /b.test.tsx',
     ]);
   });
@@ -133,6 +169,13 @@ node -e 'const r=require("${dir}/report'$n'.json");process.exit(r.testResults.so
     expect(status).toBe(1);
     expect(calls).toHaveLength(1);
     expect(stderr).toContain(`full test output in ${dir}/test.log`);
+  });
+
+  // A report left from an earlier run must not count as this run's.
+  it('fails when this run wrote no report, whatever an old one says', () => {
+    const { status, calls } = run([null], { stale: [crashed('/b.test.tsx')] });
+    expect(status).toBe(1);
+    expect(calls).toHaveLength(1);
   });
 
   it('passes a clean run without running anything again', () => {
