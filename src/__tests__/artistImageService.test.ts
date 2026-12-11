@@ -232,6 +232,14 @@ describe('by a song the artist played', () => {
     expect(global.fetch).toHaveBeenCalledTimes(1);
   });
 
+  it('saves nothing when the song search of a sync fails, and still counts the artist', async () => {
+    deezer('fail');
+    const progress: number[] = [];
+    await fetchAndStoreArtistImages([{ mbid: 'a', name: 'Sleep' }], (done) => progress.push(done));
+    expect(dbOperations.updateArtistImageUrl).not.toHaveBeenCalled();
+    expect(progress).toEqual([1]);
+  });
+
   it('saves nothing when the song search fails, so it searches again later', async () => {
     deezer('fail');
     expect(await getArtistImageUri('a')).toBeNull();

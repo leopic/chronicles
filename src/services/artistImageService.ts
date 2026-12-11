@@ -118,7 +118,7 @@ async function fetchImageUrlBySong(
 }
 
 // With no photo by name, the song search, if the user saw the artist play a song of their own.
-async function fetchImageUrlBySongOf(
+async function fetchImageUrlBySignatureSong(
   mbid: string,
   name: string,
 ): Promise<string | null | undefined> {
@@ -155,7 +155,7 @@ async function lookUpArtistImageUri(mbid: string): Promise<string | null> {
   if (!name) return null;
 
   const byName = await fetchImageUrlFromDeezer(name);
-  const url = byName === null ? await fetchImageUrlBySongOf(mbid, name) : byName;
+  const url = byName === null ? await fetchImageUrlBySignatureSong(mbid, name) : byName;
   if (url === undefined) return null;
   await dbOperations.updateArtistImageUrl(mbid, url ?? '');
   return url;
@@ -181,7 +181,8 @@ function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
 /**
  * Finds, downloads and colors the photos of the given artists: the Deezer link is stored, the
  * photo goes into the image cache and its color is stored, so the screens show them at once.
- * Calls onProgress with a running (done, total) count after each artist.
+ * Calls onProgress with a running (done, total) count after each artist; an artist found by a
+ * song counts once its song search ends.
  */
 export async function fetchAndStoreArtistImages(
   artists: Array<{ mbid: string; name: string }>,
@@ -210,20 +211,20 @@ export async function fetchAndStoreArtistImages(
   // would start two searches per artist and could go over Deezer's limit.
   const bySong: Array<{ mbid: string; name: string; song: string }> = [];
   await forEachPaced(artists, MAX_IN_FLIGHT, MIN_SEARCH_GAP_MS, async ({ mbid, name }) => {
-    let later = false;
+    let deferred = false;
     try {
       const url = await fetchImageUrlFromDeezer(name);
       if (url === null) {
         const song = await dbOperations.getArtistSignatureSong(mbid);
         if (song) {
-          later = true;
+          deferred = true;
           bySong.push({ mbid, name, song });
           return;
         }
       }
       await store(mbid, url);
     } finally {
-      if (!later) progress();
+      if (!deferred) progress();
     }
   });
   await forEachPaced(bySong, MAX_IN_FLIGHT, MIN_SEARCH_GAP_MS, async ({ mbid, name, song }) => {
