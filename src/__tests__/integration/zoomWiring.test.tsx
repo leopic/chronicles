@@ -1,4 +1,5 @@
 import { Dimensions } from 'react-native';
+import { IMAGE_SOURCE_VERSION } from '@/services/artistImageService';
 import { router } from 'expo-router';
 import { Space } from '@/utils/spacing';
 import { act, fireEvent, within } from 'expo-router/testing-library';
@@ -37,7 +38,7 @@ beforeAll(async () => {
   (globalThis as { RN$Bridgeless?: boolean }).RN$Bridgeless = true;
   await seedDatabase();
   getTestDatabase().exec(`
-    INSERT OR REPLACE INTO metadata (key, value) VALUES ('imageSource', 'deezer-v1');
+    INSERT OR REPLACE INTO metadata (key, value) VALUES ('imageSource', '${IMAGE_SOURCE_VERSION}');
     UPDATE artists SET imageUrl = '', imageColor = '';
     UPDATE artists SET imageUrl = '${PHOTO}' WHERE mbid = 'artist-1';
   `);

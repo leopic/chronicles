@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { IMAGE_SOURCE_VERSION } from '@/services/artistImageService';
 import { screen, waitFor, within } from 'expo-router/testing-library';
 import { artistTint } from '@/utils/artistTint';
 import { chronicleLight } from '@/utils/colors';
@@ -36,7 +37,7 @@ beforeAll(async () => {
   // Radiohead and The Strokes have a photo color, nobody else has one. The photo source is
   // current, so the launch keeps these instead of fetching them again.
   getTestDatabase().exec(`
-    INSERT OR REPLACE INTO metadata (key, value) VALUES ('imageSource', 'deezer-v1');
+    INSERT OR REPLACE INTO metadata (key, value) VALUES ('imageSource', '${IMAGE_SOURCE_VERSION}');
     UPDATE artists SET imageUrl = '', imageColor = '';
     UPDATE artists SET imageUrl = '${PHOTO}', imageColor = '${WINE}' WHERE mbid = 'artist-1';
     UPDATE artists SET imageUrl = '${PHOTO}', imageColor = '${TEAL}' WHERE mbid = 'artist-2';

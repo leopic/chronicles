@@ -21,7 +21,13 @@ beforeEach(() => {
       ? {
           ok: true,
           json: async () => ({
-            data: [{ picture_medium: 'https://cdn.example/artist/x/250x250-000000-80-0-0.jpg' }],
+            // The hit has the searched name: the app takes only a hit with the artist's name.
+            data: [
+              {
+                name: new URL(url).searchParams.get('q'),
+                picture_medium: 'https://cdn.example/artist/x/250x250-000000-80-0-0.jpg',
+              },
+            ],
           }),
         }
       : { ok: true, arrayBuffer: async () => photo.buffer.slice(0) },

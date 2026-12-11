@@ -22,7 +22,7 @@ beforeAll(async () => {
   // Radiohead have a photo, Daft Punk have none. The photo source is current, so the launch
   // keeps these instead of fetching them again.
   getTestDatabase().exec(`
-    INSERT OR REPLACE INTO metadata (key, value) VALUES ('imageSource', 'deezer-v1');
+    INSERT OR REPLACE INTO metadata (key, value) VALUES ('imageSource', '${artistImageService.IMAGE_SOURCE_VERSION}');
     UPDATE artists SET imageUrl = '', imageColor = '';
     UPDATE artists SET imageUrl = '${PHOTO}' WHERE mbid = 'artist-1';
   `);

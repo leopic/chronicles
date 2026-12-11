@@ -1,4 +1,5 @@
 import { StyleSheet } from 'react-native';
+import { IMAGE_SOURCE_VERSION } from '@/services/artistImageService';
 import { router } from 'expo-router';
 import { act, fireEvent, waitFor } from 'expo-router/testing-library';
 import { encode } from 'jpeg-js';
@@ -23,7 +24,7 @@ beforeAll(async () => {
   // Radiohead's photo color is known, The Strokes' photo has none, Daft Punk's is not found yet.
   // The photo source is current, so the launch keeps these photos instead of fetching them again.
   getTestDatabase().exec(`
-    INSERT OR REPLACE INTO metadata (key, value) VALUES ('imageSource', 'deezer-v1');
+    INSERT OR REPLACE INTO metadata (key, value) VALUES ('imageSource', '${IMAGE_SOURCE_VERSION}');
     UPDATE artists SET imageUrl = '';
     UPDATE artists SET imageUrl = '${PHOTO}', imageColor = '${WINE}' WHERE mbid = 'artist-1';
     UPDATE artists SET imageUrl = '${PHOTO}', imageColor = '' WHERE mbid = 'artist-2';
