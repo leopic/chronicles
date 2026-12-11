@@ -133,8 +133,13 @@ describe('Maestro flows', () => {
 
 describe('e2e-android.yml', () => {
   const workflow = parse(readFileSync(join(root, '.github/workflows/e2e-android.yml'), 'utf8'));
-  const steps: { uses?: string; with?: Record<string, unknown>; env?: Record<string, string> }[] =
-    workflow.jobs.maestro.steps;
+  const steps: {
+    name?: string;
+    uses?: string;
+    run?: string;
+    with?: Record<string, unknown>;
+    env?: Record<string, string>;
+  }[] = workflow.jobs.maestro.steps;
 
   it('runs PR code read-only, with no secrets and no saved token', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' });
@@ -145,14 +150,18 @@ describe('e2e-android.yml', () => {
 
   // The seed needs adb root, which a google_apis_playstore image refuses.
   it('runs the flows on a rootable emulator, as an emulator serial', () => {
-    const emulator = steps.find((s) =>
-      s.uses?.startsWith('reactivecircus/android-emulator-runner@'),
-    );
-    expect(emulator?.with?.target).toBe('google_apis');
-    expect(emulator?.env).toMatchObject({
-      E2E_PLATFORM: 'android',
-      ANDROID_SERIAL: 'emulator-5554',
-    });
-    expect(emulator?.with?.script).toContain('.maestro/scripts/run-seeded.sh');
+    const start = steps.find((s) => s.name === 'Start emulator');
+    expect(start?.env?.IMAGE).toMatch(/;google_apis;/);
+    const flows = steps.find((s) => s.name === 'Run seeded flows');
+    expect(flows?.env).toMatchObject({ E2E_PLATFORM: 'android', ANDROID_SERIAL: 'emulator-5554' });
+    expect(flows?.run).toContain('.maestro/scripts/run-seeded.sh');
+  });
+
+  // The repo allows only GitHub's own actions (and two named ones): any other fails the run
+  // before it starts.
+  it('uses only GitHub-owned actions', () => {
+    for (const step of steps) {
+      if (step.uses) expect(step.uses).toMatch(/^actions\//);
+    }
   });
 });

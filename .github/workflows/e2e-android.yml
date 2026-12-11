@@ -92,24 +92,35 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Plain SDK tools, not an emulator action: the repo allows only GitHub's own actions.
       # google_apis, not google_apis_playstore: seed-db.sh needs adb root.
-      # Each script line runs on its own; the first that fails ends the step, with the logcat
-      # saved for the upload below.
+      - name: Start emulator
+        env:
+          IMAGE: system-images;android-35;google_apis;x86_64
+        run: |
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" emulator "$IMAGE" > /dev/null
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n e2e -k "$IMAGE" -d pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd e2e -port 5554 -no-window -no-snapshot -noaudio \
+            -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          adb -s emulator-5554 wait-for-device
+          timeout 300 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
+            adb -s emulator-5554 shell settings put global "$scale" 0
+          done
+
       - name: Run seeded flows
-        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
           ANDROID_SERIAL: emulator-5554
           E2E_PLATFORM: android
-        with:
-          api-level: 35
-          target: google_apis
-          arch: x86_64
-          profile: pixel_7
-          disable-animations: true
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
-          script: |
-            .maestro/scripts/install-android.sh android/app/build/outputs/apk/release/app-release.apk || { adb logcat -d > "$HOME/logcat.txt"; exit 1; }
-            .maestro/scripts/run-seeded.sh || { adb logcat -d > "$HOME/logcat.txt"; exit 1; }
+        run: |
+          .maestro/scripts/install-android.sh android/app/build/outputs/apk/release/app-release.apk
+          .maestro/scripts/run-seeded.sh
+
+      - name: Save logcat
+        if: failure()
+        run: adb -s emulator-5554 logcat -d > "$HOME/logcat.txt" || true
 
       # Screenshots and logs only, never the APK, kept for a day.
       - name: Upload Maestro output
@@ -120,4 +131,5 @@ jobs:
           path: |
             ~/.maestro/tests/
             ~/logcat.txt
+            ${{ runner.temp }}/emulator.log
           retention-days: 1
