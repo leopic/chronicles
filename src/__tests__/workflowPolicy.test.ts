@@ -810,8 +810,11 @@ describe('scripts/verify.sh', () => {
     job.steps
       .filter((step) => step.run && !setup.includes(step.name ?? ''))
       .map((step) => withoutOutputDir(withoutComments(step.run ?? '')));
-  // Only real `check <Name> <command>` lines count, not comments or other text.
-  const checked = [...verify.matchAll(/^\s*check (?:"[^"]+"|\S+) (.+)$/gm)].map((m) => m[1]);
+  // Only real `check <Name> <command>` lines count, not comments or other text. The tests run
+  // through retry_crashed, which runs the same command (and again if Node crashed a worker).
+  const checked = [...verify.matchAll(/^\s*check (?:"[^"]+"|\S+) (.+)$/gm)].map((m) =>
+    m[1].replace(/^retry_crashed /, ''),
+  );
 
   it('runs every check of the CI job', () => {
     const ciCommands = commands(read('ci.yml').jobs.check);
@@ -845,9 +848,19 @@ describe('scripts/verify.sh', () => {
         expect(step.if).toBe('${{ !cancelled() }}');
     expect(verify).toContain('done < <(bash .github/scripts/ci-scope.sh)');
     expect(verify).toMatch(
-      /if \[ "\$scope" = ci \]; then[\s\S]*?check "Test \(CI files only\)" yarn test \$TESTS/,
+      /if \[ "\$scope" = ci \]; then[\s\S]*?check "Test \(CI files only\)" retry_crashed yarn test \$TESTS/,
     );
     expect(verify).toMatch(/if \[ "\$scope" != ci \]; then\s*check Bundle /);
+  });
+
+  // A V8 crash in Node 24 kills a Jest worker now and then; only that gets a second run.
+  it('runs the tests again only when Node crashed a worker', () => {
+    expect(verify).toMatch(/^\s*check Test retry_crashed yarn test$/m);
+    expect(verify).toMatch(/^\s*check "Test \(CI files only\)" retry_crashed yarn test \$TESTS$/m);
+    // Each run gets its own report, so two pushes at once can't read each other's.
+    expect(verify).toMatch(/^report_dir=\$\(mktemp -d\)$/m);
+    expect(verify).toMatch(/^trap '[^']*"\$report_dir"[^']*' EXIT$/m);
+    expect(verify).toContain('local report="$report_dir/test.json"');
   });
 
   it('keeps the bundle out of the repo', () => {
