@@ -30,11 +30,9 @@ name: Venues → Continents → continent detail → back chain
 # On an iPhone the place screens have the native bar's back button.
 - assertVisible:
     id: "continent-detail-screen"
-- tapOn:
-    id: "BackButton"
+- runFlow: subflows/back.yaml
 - assertVisible:
     id: "continents-screen"
-- tapOn:
-    id: "BackButton"
+- runFlow: subflows/back.yaml
 - assertVisible:
     id: "venues-screen"

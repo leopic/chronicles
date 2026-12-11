@@ -1,0 +1,16 @@
+appId: com.leopicado.chronicles
+---
+# Goes back one screen the way a person does on each platform: on an iPhone the native bar's
+# back button, on Android the system back button (Android's bar has no "BackButton" id).
+# Maestro runs only the flows at the top of .maestro/, so this file is never a test of its own.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          id: "BackButton"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
