@@ -137,6 +137,16 @@ describe("Deezer's quota", () => {
 
   // Right after an update cleared every photo, the screens' searches came on top of the sync's
   // paced ones and went over Deezer's quota (#381).
+  it('waits no longer than the gap when the clock is set back', async () => {
+    global.fetch = jest.fn().mockResolvedValue(FOUND);
+    await getArtistImageUri('a');
+    jest.setSystemTime(Date.now() - 60 * 60 * 1000);
+    const next = getArtistImageUri('b');
+    await jest.advanceTimersByTimeAsync(200);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    await next;
+  });
+
   it("paces a screen's searches together with a sync's", async () => {
     const starts: number[] = [];
     global.fetch = jest.fn(async () => {

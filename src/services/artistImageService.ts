@@ -53,7 +53,8 @@ let lastSearchStart = -Infinity;
 let searchTurns = Promise.resolve();
 function waitForSearchTurn(): Promise<void> {
   searchTurns = searchTurns.then(async () => {
-    const wait = lastSearchStart + MIN_SEARCH_GAP_MS - Date.now();
+    // Capped at the gap: a clock set back would otherwise hold every search for that long.
+    const wait = Math.min(lastSearchStart + MIN_SEARCH_GAP_MS - Date.now(), MIN_SEARCH_GAP_MS);
     if (wait > 0) await sleep(wait);
     lastSearchStart = Date.now();
   });
