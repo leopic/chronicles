@@ -55,6 +55,10 @@ every check of CI's job, plus Expo Doctor when `package.json`, `yarn.lock` or
 `app.config.js` changed. It runs them all, lists the failures and blocks the push, so a red
 build shows up in under a minute here, not after CI. It checks the working tree, so commit
 first. A policy test fails when CI gains a check that `verify.sh` lacks.
+The test output also goes to `$TMPDIR/chronicles-verify/test.log`, because a push shows only
+its end. Node 24 sometimes crashes a Jest worker on macOS (a V8 bug, nodejs/node#64841); when
+that is the only failure, `verify.sh` runs those files once more
+(`scripts/crashed-test-files.mjs`). A failed test still blocks the push.
 
 `expo-doctor` also runs in CI.
 

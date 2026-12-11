@@ -51,14 +51,37 @@ done < <(bash .github/scripts/ci-scope.sh)
 bundle_dir=$(mktemp -d)
 trap 'rm -rf "$bundle_dir"' EXIT
 
+# A push shows only the end of this output, so the test run also goes to a log that stays.
+test_log_dir="${TMPDIR:-/tmp}/chronicles-verify"
+mkdir -p "$test_log_dir"
+
+# Runs the tests; if Node crashed a Jest worker and nothing else failed, runs those files once
+# more (scripts/crashed-test-files.mjs says why). A failed test still fails the check.
+retry_crashed() {
+  local report="$test_log_dir/test.json" log="$test_log_dir/test.log"
+  rm -f "$report"
+  "$@" --json --outputFile="$report" 2>&1 | tee "$log"
+  [ "${PIPESTATUS[0]}" -eq 0 ] && return 0
+  local crashed
+  if ! crashed=$(node scripts/crashed-test-files.mjs "$report"); then
+    echo "verify: full test output in $log" >&2
+    return 1
+  fi
+  echo "verify: Node crashed a Jest worker, not a test; running these files again:" >&2
+  echo "$crashed" >&2
+  # shellcheck disable=SC2086 # One path per line; test paths have no spaces.
+  "$1" "$2" --runTestsByPath $crashed 2>&1 | tee -a "$log"
+  [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "verify: full test output in $log" >&2; return 1; }
+}
+
 check Install yarn install --immutable
 check Lint yarn lint
 check "Markdown format" npx prettier --check '**/*.md'
 if [ "$scope" = ci ]; then
   # shellcheck disable=SC2086 # TESTS is a list of test files.
-  check "Test (CI files only)" yarn test $TESTS
+  check "Test (CI files only)" retry_crashed yarn test $TESTS
 else
-  check Test yarn test
+  check Test retry_crashed yarn test
 fi
 check Typecheck npx tsc --noEmit
 check "React Doctor" yarn react-doctor --scope changed --base origin/main --blocking warning --no-score --no-supply-chain
