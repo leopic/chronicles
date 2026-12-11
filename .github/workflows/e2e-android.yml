@@ -104,8 +104,13 @@ jobs:
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n e2e -k "$IMAGE" -d pixel_7
           nohup "$ANDROID_HOME/emulator/emulator" -avd e2e -port 5554 -no-window -no-snapshot -noaudio \
             -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emulator.log" 2>&1 &
-          adb -s emulator-5554 wait-for-device
-          timeout 300 bash -c 'until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          # Bounded waits: a run once hung here for 28 min on a plain wait-for-device. On a timeout
+          # the emulator's own log says why.
+          if ! timeout 600 bash -c 'adb -s emulator-5554 wait-for-device && until [ "$(adb -s emulator-5554 shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'; then
+            echo "The emulator didn't boot in 10 min. Its log:" >&2
+            tail -100 "$RUNNER_TEMP/emulator.log" >&2
+            exit 1
+          fi
           for scale in window_animation_scale transition_animation_scale animator_duration_scale; do
             adb -s emulator-5554 shell settings put global "$scale" 0
           done
