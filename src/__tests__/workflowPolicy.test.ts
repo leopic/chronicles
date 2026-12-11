@@ -857,6 +857,10 @@ describe('scripts/verify.sh', () => {
   it('runs the tests again only when Node crashed a worker', () => {
     expect(verify).toMatch(/^\s*check Test retry_crashed yarn test$/m);
     expect(verify).toMatch(/^\s*check "Test \(CI files only\)" retry_crashed yarn test \$TESTS$/m);
+    // Each run gets its own report, so two pushes at once can't read each other's.
+    expect(verify).toMatch(/^report_dir=\$\(mktemp -d\)$/m);
+    expect(verify).toMatch(/^trap '[^']*"\$report_dir"[^']*' EXIT$/m);
+    expect(verify).toContain('local report="$report_dir/test.json"');
   });
 
   it('keeps the bundle out of the repo', () => {

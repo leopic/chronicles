@@ -127,6 +127,7 @@ describe('retry_crashed in verify.sh', () => {
       `#!/usr/bin/env bash
 n=$(cat "${dir}/n" 2>/dev/null || echo 0); echo $((n + 1)) > "${dir}/n"
 echo "$*" >> "${dir}/calls.txt"
+printf '%s\\n' "$@" >> "${dir}/args.txt"
 [ "$(cat "${dir}/report$n.json")" = none ] && exit 1
 for arg in "$@"; do case $arg in --outputFile=*) cp "${dir}/report$n.json" "\${arg#--outputFile=}" ;; esac; done
 node -e 'const r=require("${dir}/report'$n'.json");process.exit(r.testResults.some(f=>f.status!=="passed")?1:0)'
@@ -156,6 +157,14 @@ node -e 'const r=require("${dir}/report'$n'.json");process.exit(r.testResults.so
       `test src/x --json --outputFile=${dir}/run/test.json`,
       'test --runTestsByPath /b.test.tsx',
     ]);
+  });
+
+  // Each path is one argument, even with a space in it.
+  it('keeps a crashed path whole', () => {
+    const { status } = run([[crashed('/a b/x.test.ts')], []]);
+    expect(status).toBe(0);
+    const args = readFileSync(join(dir, 'args.txt'), 'utf8').split('\n');
+    expect(args).toContain('/a b/x.test.ts');
   });
 
   it('fails when the second run fails too', () => {
