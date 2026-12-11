@@ -2,6 +2,7 @@ import {
   artistNameKey,
   backfillMissingArtistImages,
   fetchAndStoreArtistImages,
+  IMAGE_SOURCE_VERSION,
   forgetArtistImageUri,
   getArtistImageUri,
 } from '@/services/artistImageService';
@@ -146,6 +147,7 @@ it('clears the photos saved before the name check, once', async () => {
   await backfillMissingArtistImages();
   expect(dbOperations.clearAllArtistImages).toHaveBeenCalledTimes(1);
   expect(dbOperations.upsertMetadata).toHaveBeenCalledWith('imageSource', 'deezer-v2');
+  expect(IMAGE_SOURCE_VERSION).toBe('deezer-v2');
 
   jest.clearAllMocks();
   (dbOperations.getMetadata as jest.Mock).mockResolvedValue('deezer-v2');

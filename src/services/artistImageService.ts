@@ -12,7 +12,7 @@ const MIN_SEARCH_GAP_MS = 120;
 const PHOTO_TIMEOUT_MS = 10000;
 // v2: the photo comes only from a hit with the artist's name (#381), so a photo saved by v1 can
 // be another artist's and is searched again.
-const IMAGE_SOURCE_VERSION = 'deezer-v2';
+export const IMAGE_SOURCE_VERSION = 'deezer-v2';
 // Hits to look through for the artist's name.
 const SEARCH_LIMIT = 10;
 
