@@ -334,6 +334,25 @@ export class DatabaseOperations {
     return rows.map((r) => r.mbid);
   }
 
+  /**
+   * The song the user saw the artist play most often, leaving out covers and tapes: Deezer finds
+   * the artist by it when their name doesn't (#381). Null for an artist with no song of their own.
+   */
+  async getArtistSignatureSong(mbid: string): Promise<string | null> {
+    const row = await this.db.getFirstAsync<{ name: string }>(
+      `SELECT MIN(trim(so.name)) AS name FROM songs so
+       JOIN sets s ON s.id = so.setId
+       JOIN setlists sl ON sl.id = s.setlistId
+       WHERE sl.artistMbid = ? AND so.coverArtistMbid IS NULL AND (so.tape IS NULL OR so.tape = 0)
+         AND trim(coalesce(so.name, '')) != ''
+       GROUP BY lower(trim(so.name))
+       ORDER BY COUNT(*) DESC, lower(trim(so.name))
+       LIMIT 1`,
+      [mbid],
+    );
+    return row?.name ?? null;
+  }
+
   /** Returns artists whose image has never been fetched OR previously failed. */
   async getArtistsWithoutImages(): Promise<{ mbid: string; name: string }[]> {
     const rows = await this.db.getAllAsync<{ mbid: string; name: string }>(
