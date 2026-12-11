@@ -54,7 +54,11 @@ if [ "${E2E_PLATFORM:-ios}" = android ]; then
   # The app's files are private; root reads them. A google_apis image allows root, a
   # google_apis_playstore one doesn't.
   adb root >/dev/null
-  adb wait-for-device
+  # adbd restarts as root: wait-for-device can still see the old one, so wait for root itself.
+  for _ in $(seq 1 30); do
+    [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && break
+    sleep 1
+  done
   adb shell am force-stop "$APP_ID"
   DIR="/data/data/$APP_ID/files/SQLite"
   if ! adb shell test -f "$DIR/$DB_NAME"; then

@@ -93,7 +93,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       # google_apis, not google_apis_playstore: seed-db.sh needs adb root.
-      # Each script line runs on its own; the first that fails ends the step.
+      # Each script line runs on its own; the first that fails ends the step, with the logcat
+      # saved for the upload below.
       - name: Run seeded flows
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         env:
@@ -107,7 +108,7 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
           script: |
-            .maestro/scripts/install-android.sh android/app/build/outputs/apk/release/app-release.apk
+            .maestro/scripts/install-android.sh android/app/build/outputs/apk/release/app-release.apk || { adb logcat -d > "$HOME/logcat.txt"; exit 1; }
             .maestro/scripts/run-seeded.sh || { adb logcat -d > "$HOME/logcat.txt"; exit 1; }
 
       # Screenshots and logs only, never the APK, kept for a day.

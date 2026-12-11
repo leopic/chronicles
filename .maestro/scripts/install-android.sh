@@ -5,6 +5,7 @@
 
 set -euo pipefail
 
+APK="${1:?usage: install-android.sh <apk>}"
 APP_ID="com.leopicado.chronicles"
 
 if [[ "${ANDROID_SERIAL:-}" != emulator-* ]]; then
@@ -13,14 +14,15 @@ if [[ "${ANDROID_SERIAL:-}" != emulator-* ]]; then
 fi
 export ANDROID_SERIAL
 
-adb install -r "$1"
+adb install -r "$APK"
+adb logcat -c
 # am start, not monkey: monkey can fail right after an install.
 adb shell am start -W -n "$APP_ID/.MainActivity" >/dev/null
-adb root >/dev/null
-adb wait-for-device
+# The file exists before its tables do: wait for the line the app logs once the tables and
+# migrations are in (src/database/database.ts), or the seed can find no tables.
 for _ in $(seq 1 60); do
-  adb shell test -f "/data/data/$APP_ID/files/SQLite/setlistfm.db" && exit 0
+  adb logcat -d -s ReactNativeJS:W | grep -q "Database initialized successfully" && exit 0
   sleep 2
 done
-echo "App database never appeared" >&2
+echo "The app never logged 'Database initialized successfully'" >&2
 exit 1
