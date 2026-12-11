@@ -13,8 +13,9 @@ const PHOTO_TIMEOUT_MS = 10000;
 // v2: the photo comes only from a hit with the artist's name (#381), so a photo saved by v1 can
 // be another artist's and is searched again.
 export const IMAGE_SOURCE_VERSION = 'deezer-v2';
-// Hits to look through for the artist's name.
-const SEARCH_LIMIT = 10;
+// Hits to look through for the artist's name: the band Sleep is hit 12 for "Sleep". Of 73 names
+// tried, 69 had their match in the first 10 and 71 in the first 15 or 25.
+const SEARCH_LIMIT = 25;
 
 // Deezer's photo path for an artist without a photo: the MD5 of an empty string. A removed photo
 // redirects there too, to the grey "no photo" image.
