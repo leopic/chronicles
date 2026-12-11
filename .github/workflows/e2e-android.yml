@@ -27,11 +27,11 @@ env:
   EXPO_PUBLIC_OBSERVE_ENVIRONMENT: e2e
 
 jobs:
-  maestro:
-    name: Maestro (Android)
-    # Linux with KVM: free on public repos, and the emulator runs at native speed.
+  build:
+    name: Build (Android)
+    # Linux: free on public repos.
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -72,6 +72,51 @@ jobs:
       - name: Build release APK
         working-directory: android
         run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+
+      # Handed to the test job, kept for a day.
+      - name: Upload the APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: chronicles-apk
+          path: android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 1
+          # A re-run uploads it again; a missing file is a broken build, not "no app".
+          overwrite: true
+          if-no-files-found: error
+
+  maestro:
+    name: Maestro (Android)
+    needs: build
+    # A fresh runner: the emulator gets all of it, and "Re-run failed jobs" runs only this job
+    # with the same APK, so a flaky run costs minutes, not a build.
+    # Linux with KVM: the emulator runs at native speed.
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      # Only the flows, fixtures and scripts: this job installs nothing from the project.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .maestro
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: chronicles-apk
+          path: ${{ runner.temp }}/apk
+
+      - name: Place the APK
+        run: mv "$RUNNER_TEMP/apk/app-release.apk" "$RUNNER_TEMP/chronicles.apk"
+
+      # Maestro runs on Java 17.
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      # seed-db.sh edits the database copy with sqlite3.
+      - name: Check sqlite3
+        run: command -v sqlite3 || { sudo apt-get update -q && sudo apt-get install -yq sqlite3; }
 
       # Pinned release zip with a checksum, as in e2e.yml.
       - name: Install Maestro
@@ -120,7 +165,7 @@ jobs:
           ANDROID_SERIAL: emulator-5554
           E2E_PLATFORM: android
         run: |
-          .maestro/scripts/install-android.sh android/app/build/outputs/apk/release/app-release.apk
+          .maestro/scripts/install-android.sh "$RUNNER_TEMP/chronicles.apk"
           .maestro/scripts/run-seeded.sh
 
       - name: Save logcat

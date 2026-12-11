@@ -132,20 +132,41 @@ describe('Maestro flows', () => {
 });
 
 describe('e2e-android.yml', () => {
-  const workflow = parse(readFileSync(join(root, '.github/workflows/e2e-android.yml'), 'utf8'));
-  const steps: {
+  type Step = {
     name?: string;
     uses?: string;
     run?: string;
     with?: Record<string, unknown>;
     env?: Record<string, string>;
-  }[] = workflow.jobs.maestro.steps;
+  };
+  const workflow = parse(readFileSync(join(root, '.github/workflows/e2e-android.yml'), 'utf8'));
+  const build: Step[] = workflow.jobs.build.steps;
+  const steps: Step[] = workflow.jobs.maestro.steps;
 
   it('runs PR code read-only, with no secrets and no saved token', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(JSON.stringify(workflow)).not.toContain('secrets.');
+    for (const job of [build, steps]) {
+      const checkout = job.find((s) => s.uses?.startsWith('actions/checkout@'));
+      expect(checkout?.with?.['persist-credentials']).toBe(false);
+    }
+  });
+
+  // A re-run of the test job alone reuses the APK, so a flaky run costs minutes, not a build.
+  it('runs the flows on a fresh runner, with the APK the build job made', () => {
+    expect(workflow.jobs.maestro.needs).toBe('build');
+    const upload = build.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
+    const download = steps.find((s) => s.uses?.startsWith('actions/download-artifact@'));
+    expect(upload?.with?.name).toBe('chronicles-apk');
+    expect(download?.with?.name).toBe('chronicles-apk');
+    expect(build.some((s) => s.run?.includes('assembleRelease'))).toBe(true);
+  });
+
+  it('installs nothing from the project in the test job', () => {
+    const runs = steps.map((s) => s.run ?? '').join('\n');
+    expect(runs).not.toMatch(/\b(yarn|npm|npx|pnpm|gradlew)\b/);
     const checkout = steps.find((s) => s.uses?.startsWith('actions/checkout@'));
-    expect(checkout?.with?.['persist-credentials']).toBe(false);
+    expect(checkout?.with?.['sparse-checkout']).toBe('.maestro');
   });
 
   // The seed needs adb root, which a google_apis_playstore image refuses.
@@ -160,7 +181,7 @@ describe('e2e-android.yml', () => {
   // The repo allows only GitHub's own actions (and two named ones): any other fails the run
   // before it starts.
   it('uses only GitHub-owned actions', () => {
-    for (const step of steps) {
+    for (const step of [...build, ...steps]) {
       if (step.uses) expect(step.uses).toMatch(/^actions\//);
     }
   });
