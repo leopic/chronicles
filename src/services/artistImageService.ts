@@ -8,6 +8,10 @@ const FETCH_TIMEOUT_MS = 5000;
 // most every 120 ms (about 8 a second), so a sync's own searches stay under it.
 const MAX_IN_FLIGHT = 8;
 const MIN_SEARCH_GAP_MS = 120;
+// Deezer counts its quota over 5 seconds: after "Quota limit exceeded", a search waits that out
+// and tries once more.
+const QUOTA_RETRY_MS = 5000;
+const DEEZER_QUOTA_ERROR = 4;
 // A photo download that hangs gives up its slot after this, so it can't hold up a sync.
 const PHOTO_TIMEOUT_MS = 10000;
 // v2: the photo comes only from a hit with the artist's name (#381), so a photo saved by v1 can
@@ -22,12 +26,15 @@ const SEARCH_LIMIT = 25;
 const NO_PHOTO_HASH = 'd41d8cd98f00b204e9800998ecf8427e';
 
 /**
- * The part of a name that tells two artists apart: no case, accents, spaces or punctuation, and
- * "&" and "+" read as "and". A name of only punctuation ("!!!") stays as it is.
+ * The part of a name that tells two artists apart: no case, accents, spaces or punctuation, no
+ * leading "The", and "&" and "+" read as "and". A name of only punctuation ("!!!") stays as it is.
  */
 export function artistNameKey(name: string): string {
   const lower = name.trim().toLowerCase();
+  // Deezer has "The Bridge City Sinners" for setlist.fm's "Bridge City Sinners". "The The" keeps
+  // its "The", so it stays apart from "The".
   const key = lower
+    .replace(/^the\s+(?!the$)/, '')
     .normalize('NFKD')
     .replace(/\p{M}/gu, '')
     .replace(/[&+]/g, ' and ')
@@ -37,9 +44,36 @@ export function artistNameKey(name: string): string {
 
 type DeezerArtist = { name?: string; picture_medium?: string };
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// Every Deezer search waits its turn here, a sync's and a screen's alike: one start per gap keeps
+// them under Deezer's quota together. A screen's own searches used to come on top of a sync's
+// paced ones, and right after an update cleared every photo, Deezer refused some (#381).
+let lastSearchStart = -Infinity;
+let searchTurns = Promise.resolve();
+function waitForSearchTurn(): Promise<void> {
+  searchTurns = searchTurns.then(async () => {
+    // Capped at the gap: a clock set back would otherwise hold every search for that long.
+    const wait = Math.min(lastSearchStart + MIN_SEARCH_GAP_MS - Date.now(), MIN_SEARCH_GAP_MS);
+    if (wait > 0) await sleep(wait);
+    lastSearchStart = Date.now();
+  });
+  return searchTurns;
+}
+
+export function resetSearchPacingForTests(): void {
+  lastSearchStart = -Infinity;
+  searchTurns = Promise.resolve();
+}
+
 // A Deezer search's hits, or undefined when the search failed (no network, a timeout, an error
 // status): then nothing is known.
-async function searchDeezer<T>(path: string, query: string): Promise<T[] | undefined> {
+async function searchDeezer<T>(
+  path: string,
+  query: string,
+  retryOnQuota = true,
+): Promise<T[] | undefined> {
+  await waitForSearchTurn();
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
@@ -53,7 +87,11 @@ async function searchDeezer<T>(path: string, query: string): Promise<T[] | undef
     if (!resp.ok) return undefined;
     const data = await resp.json();
     // Deezer answers an error (its quota, say) with 200 and an `error` object: the search failed.
-    if (data?.error) return undefined;
+    if (data?.error) {
+      if (!retryOnQuota || data.error.code !== DEEZER_QUOTA_ERROR) return undefined;
+      await sleep(QUOTA_RETRY_MS);
+      return searchDeezer<T>(path, query, false);
+    }
     return data?.data ?? [];
   } catch {
     clearTimeout(timer);

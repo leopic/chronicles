@@ -5,6 +5,7 @@ import {
   IMAGE_SOURCE_VERSION,
   forgetArtistImageUri,
   getArtistImageUri,
+  resetSearchPacingForTests,
 } from '@/services/artistImageService';
 import { dbOperations } from '@/database/operations';
 import { storeArtistPhotoColor } from '@/services/artistColorService';
@@ -31,6 +32,7 @@ const PHOTO = 'https://cdn-images.dzcdn.net/images/artist/abc/250x250-000000-80-
 
 beforeEach(() => {
   jest.clearAllMocks();
+  resetSearchPacingForTests();
   // Not looked up yet.
   (dbOperations.getArtistByMbid as jest.Mock).mockResolvedValue({ mbid: 'a', name: 'Lagwagon' });
   (dbOperations.getArtistSignatureSong as jest.Mock).mockResolvedValue(null);
@@ -90,8 +92,79 @@ it.each<[string, () => Promise<unknown>]>([
   ],
 ])('saves nothing when the search fails (%s), so it searches again later', async (_, fail) => {
   global.fetch = jest.fn(fail) as unknown as typeof fetch;
-  expect(await getArtistImageUri('a')).toBeNull();
+  // Fake timers: a quota answer waits 5 s before its one retry.
+  jest.useFakeTimers();
+  try {
+    const lookup = getArtistImageUri('a');
+    await jest.advanceTimersByTimeAsync(10000);
+    expect(await lookup).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
   expect(dbOperations.updateArtistImageUrl).not.toHaveBeenCalled();
+});
+
+describe("Deezer's quota", () => {
+  const QUOTA = {
+    ok: true,
+    json: async () => ({ error: { type: 'Exception', message: 'Quota limit exceeded', code: 4 } }),
+  };
+  const FOUND = {
+    ok: true,
+    json: async () => ({ data: [{ name: 'Lagwagon', picture_medium: PHOTO }] }),
+  };
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('waits out the quota and searches once more', async () => {
+    global.fetch = jest.fn().mockResolvedValueOnce(QUOTA).mockResolvedValueOnce(FOUND);
+    const lookup = getArtistImageUri('a');
+    await jest.advanceTimersByTimeAsync(4900);
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(200);
+    expect(await lookup).toBe(PHOTO);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('gives up after one retry and saves nothing', async () => {
+    global.fetch = jest.fn().mockResolvedValue(QUOTA);
+    const lookup = getArtistImageUri('a');
+    await jest.advanceTimersByTimeAsync(20000);
+    expect(await lookup).toBeNull();
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(dbOperations.updateArtistImageUrl).not.toHaveBeenCalled();
+  });
+
+  // Right after an update cleared every photo, the screens' searches came on top of the sync's
+  // paced ones and went over Deezer's quota (#381).
+  it('waits no longer than the gap when the clock is set back', async () => {
+    global.fetch = jest.fn().mockResolvedValue(FOUND);
+    await getArtistImageUri('a');
+    jest.setSystemTime(Date.now() - 60 * 60 * 1000);
+    const next = getArtistImageUri('b');
+    await jest.advanceTimersByTimeAsync(200);
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    await next;
+  });
+
+  it("paces a screen's searches together with a sync's", async () => {
+    const starts: number[] = [];
+    global.fetch = jest.fn(async () => {
+      starts.push(Date.now());
+      return FOUND;
+    }) as unknown as typeof fetch;
+    (dbOperations.getArtistByMbid as jest.Mock).mockImplementation(async (mbid: string) => ({
+      mbid,
+      name: 'Lagwagon',
+    }));
+    const sync = fetchAndStoreArtistImages(artistsNamed(4));
+    const screens = Promise.all(['s1', 's2', 's3'].map((mbid) => getArtistImageUri(mbid)));
+    await jest.advanceTimersByTimeAsync(5000);
+    await Promise.all([sync, screens]);
+    expect(starts).toHaveLength(7);
+    const gaps = starts.slice(1).map((start, i) => start - starts[i]);
+    expect(Math.min(...gaps)).toBeGreaterThanOrEqual(120);
+  });
 });
 
 // Deezer's first hit can be another artist (#381).
@@ -147,6 +220,8 @@ it.each([
   ['Simon & Garfunkel', 'Simon and Garfunkel'],
   ["Guns N' Roses", 'Guns N Roses'],
   [' AC/DC ', 'ACDC'],
+  ['The Strokes', 'Strokes'],
+  ['Bridge City Sinners', 'The Bridge City Sinners'],
   ['КИНО', 'кино'],
   ['ＹＯＡＳＯＢＩ', 'YOASOBI'],
 ])('reads %j and %j as the same artist', (a, b) => {
