@@ -105,7 +105,7 @@ it("takes the photo of the hit with the artist's name, not the first hit", async
     }),
   });
   expect(await getArtistImageUri('a')).toBe(PHOTO);
-  expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('limit=10'), expect.anything());
+  expect(global.fetch).toHaveBeenCalledWith(expect.stringContaining('limit=25'), expect.anything());
 });
 
 it('takes the next hit with the same name when the first has no photo', async () => {
