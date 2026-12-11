@@ -60,14 +60,13 @@ async function fetchImageUrlFromDeezer(artistName: string): Promise<string | nul
     // first, and a user saw PJ Harvey's photo on Grinderman (#381). No photo beats a wrong one.
     const key = artistNameKey(artistName);
     const hits: Array<{ name?: string; picture_medium?: string }> = data?.data ?? [];
-    const artist = hits.find(
-      (hit) => typeof hit.name === 'string' && artistNameKey(hit.name) === key,
-    );
-    if (!artist) return null;
+    // Deezer can list one name twice, the first without a photo: take the first that has one.
     // picture_medium is 250×250 — plenty for our circular avatars
-    const url: string | undefined = artist.picture_medium;
-    if (!url || url.includes('default') || url.includes(NO_PHOTO_HASH)) return null;
-    return url;
+    const url = hits
+      .filter((hit) => typeof hit.name === 'string' && artistNameKey(hit.name) === key)
+      .map((hit) => hit.picture_medium)
+      .find((photo) => !!photo && !photo.includes('default') && !photo.includes(NO_PHOTO_HASH));
+    return url ?? null;
   } catch {
     clearTimeout(timer);
     return undefined;
