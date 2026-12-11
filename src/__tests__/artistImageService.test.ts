@@ -10,8 +10,10 @@ import {
 import { dbOperations } from '@/database/operations';
 import { storeArtistPhotoColor } from '@/services/artistColorService';
 import { Image } from 'expo-image';
+import { Observe } from 'expo-observe';
 
 jest.mock('expo-image', () => ({ Image: { prefetch: jest.fn().mockResolvedValue(true) } }));
+jest.mock('expo-observe', () => ({ Observe: { logEvent: jest.fn() } }));
 jest.mock('@/services/artistColorService', () => ({
   storeArtistPhotoColor: jest.fn().mockResolvedValue(undefined),
 }));
@@ -25,6 +27,7 @@ jest.mock('@/database/operations', () => ({
     clearAllArtistImages: jest.fn(),
     getArtistsWithoutImages: jest.fn().mockResolvedValue([]),
     getArtistSignatureSong: jest.fn(),
+    getArtistPhotoCounts: jest.fn(),
   },
 }));
 
@@ -36,6 +39,11 @@ beforeEach(() => {
   // Not looked up yet.
   (dbOperations.getArtistByMbid as jest.Mock).mockResolvedValue({ mbid: 'a', name: 'Lagwagon' });
   (dbOperations.getArtistSignatureSong as jest.Mock).mockResolvedValue(null);
+  (dbOperations.getArtistPhotoCounts as jest.Mock).mockResolvedValue({
+    withPhoto: 40,
+    noPhoto: 2,
+    notLooked: 1,
+  });
   global.fetch = jest.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ data: [{ name: 'Lagwagon', picture_medium: PHOTO }] }),
@@ -467,5 +475,100 @@ describe('pacing', () => {
 
     expect(Image.prefetch).toHaveBeenCalledWith(PHOTO, 'disk');
     expect(progress).toHaveBeenLastCalledWith(1, 1);
+  });
+});
+
+// Blank photos show up in the Observe dashboard, not only in a tester's report (#381).
+describe('the Observe report', () => {
+  const answers: Record<string, unknown> = {
+    Lagwagon: { data: [{ name: 'Lagwagon', picture_medium: PHOTO }] },
+    Sleep: { data: [{ name: 'Lana Del Rey', picture_medium: PHOTO }] },
+    Water: { data: [] },
+  };
+  beforeEach(() => {
+    global.fetch = jest.fn(async (url: string) => {
+      const q = new URL(url).searchParams.get('q') ?? '';
+      if (q === 'Broken') throw new TypeError('Network request failed');
+      if (url.includes('/search/artist')) return { ok: true, json: async () => answers[q] };
+      // The song search, for Sleep.
+      return {
+        ok: true,
+        json: async () => ({
+          data: [{ title: 'Dragonaut', artist: { name: 'Sleep', picture_medium: PHOTO } }],
+        }),
+      };
+    }) as unknown as typeof fetch;
+    (dbOperations.getArtistSignatureSong as jest.Mock).mockImplementation(async (mbid: string) =>
+      mbid === 'sleep' ? 'Dragonaut' : null,
+    );
+  });
+
+  const ARTISTS = [
+    { mbid: 'lagwagon', name: 'Lagwagon' },
+    { mbid: 'sleep', name: 'Sleep' },
+    { mbid: 'water', name: 'Water' },
+    { mbid: 'broken', name: 'Broken' },
+  ];
+
+  it('sends one event per sync, with how each artist went and the library totals', async () => {
+    await fetchAndStoreArtistImages(ARTISTS);
+    expect(Observe.logEvent).toHaveBeenCalledTimes(1);
+    expect(Observe.logEvent).toHaveBeenCalledWith('artist.photos', {
+      body: 'water no match\nbroken failed',
+      attributes: {
+        source: 'sync',
+        searched: 4,
+        byName: 1,
+        bySong: 1,
+        noPhoto: 1,
+        failed: 1,
+        quotaRefusals: 0,
+        libraryWithPhoto: 40,
+        libraryNoPhoto: 2,
+        libraryNotLooked: 1,
+      },
+    });
+  });
+
+  it('tags the start-up search as the backfill', async () => {
+    (dbOperations.getMetadata as jest.Mock).mockResolvedValue(IMAGE_SOURCE_VERSION);
+    (dbOperations.getArtistsWithoutImages as jest.Mock).mockResolvedValue(ARTISTS.slice(0, 1));
+    await backfillMissingArtistImages();
+    expect(Observe.logEvent).toHaveBeenCalledWith(
+      'artist.photos',
+      expect.objectContaining({ attributes: expect.objectContaining({ source: 'backfill' }) }),
+    );
+  });
+
+  it("counts Deezer's quota answers, also the ones a retry got past", async () => {
+    jest.useFakeTimers();
+    try {
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce({
+          ok: true,
+          json: async () => ({ error: { message: 'Quota limit exceeded', code: 4 } }),
+        })
+        .mockResolvedValue({ ok: true, json: async () => answers.Lagwagon });
+      const sync = fetchAndStoreArtistImages(ARTISTS.slice(0, 1));
+      await jest.advanceTimersByTimeAsync(10000);
+      await sync;
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(Observe.logEvent).toHaveBeenCalledWith(
+      'artist.photos',
+      expect.objectContaining({
+        attributes: expect.objectContaining({ byName: 1, quotaRefusals: 1 }),
+      }),
+    );
+  });
+
+  it('never stops a sync when the report fails', async () => {
+    (Observe.logEvent as jest.Mock).mockImplementationOnce(() => {
+      throw new Error('observe down');
+    });
+    await expect(fetchAndStoreArtistImages(ARTISTS.slice(0, 1))).resolves.toBeUndefined();
+    expect(dbOperations.updateArtistImageUrl).toHaveBeenCalledWith('lagwagon', PHOTO);
   });
 });

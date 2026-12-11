@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { Observe } from 'expo-observe';
 import { dbOperations } from '@/database/operations';
 import { storeArtistPhotoColor } from '@/services/artistColorService';
 import { forEachPaced } from '@/utils/forEachPaced';
@@ -50,6 +51,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // them under Deezer's quota together. A screen's own searches used to come on top of a sync's
 // paced ones, and right after an update cleared every photo, Deezer refused some (#381).
 let lastSearchStart = -Infinity;
+// Quota answers so far, for the photo report: a pass reports the ones that came during it.
+let quotaRefusals = 0;
 let searchTurns = Promise.resolve();
 function waitForSearchTurn(): Promise<void> {
   searchTurns = searchTurns.then(async () => {
@@ -88,6 +91,7 @@ async function searchDeezer<T>(
     const data = await resp.json();
     // Deezer answers an error (its quota, say) with 200 and an `error` object: the search failed.
     if (data?.error) {
+      if (data.error.code === DEEZER_QUOTA_ERROR) quotaRefusals++;
       if (!retryOnQuota || data.error.code !== DEEZER_QUOTA_ERROR) return undefined;
       await sleep(QUOTA_RETRY_MS);
       return searchDeezer<T>(path, query, false);
@@ -222,16 +226,64 @@ function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
  * Calls onProgress with a running (done, total) count after each artist; an artist found by a
  * song counts once its song search ends.
  */
+type PhotoPassSource = 'sync' | 'backfill';
+
+/**
+ * Tells Observe how a photo pass went and how many of the library's artists still have no photo,
+ * so blank photos show up in the dashboard, not only in a tester's report (#381). One event per
+ * pass. The body lists the artists left without a photo by MusicBrainz id, not by name.
+ */
+function startPhotoReport(source: PhotoPassSource, searched: number) {
+  const quotaBefore = quotaRefusals;
+  const counts = { byName: 0, bySong: 0, noPhoto: 0, failed: 0 };
+  const blank: string[] = [];
+  return {
+    count(mbid: string, url: string | null | undefined, by: 'name' | 'song') {
+      if (url === undefined) {
+        counts.failed++;
+        blank.push(`${mbid} failed`);
+      } else if (url === null) {
+        counts.noPhoto++;
+        blank.push(`${mbid} no match`);
+      } else if (by === 'name') counts.byName++;
+      else counts.bySong++;
+    },
+    async send() {
+      try {
+        const library = await dbOperations.getArtistPhotoCounts();
+        Observe.logEvent('artist.photos', {
+          // At most 100 lines: a first sync can search hundreds of artists.
+          body: blank.slice(0, 100).join('\n'),
+          attributes: {
+            source,
+            searched,
+            ...counts,
+            quotaRefusals: quotaRefusals - quotaBefore,
+            libraryWithPhoto: library.withPhoto,
+            libraryNoPhoto: library.noPhoto,
+            libraryNotLooked: library.notLooked,
+          },
+        });
+      } catch {
+        // Only a report: it never stops a sync.
+      }
+    },
+  };
+}
+
 export async function fetchAndStoreArtistImages(
   artists: Array<{ mbid: string; name: string }>,
   onProgress?: (done: number, total: number) => void,
+  source: PhotoPassSource = 'sync',
 ): Promise<void> {
   let done = 0;
+  const report = startPhotoReport(source, artists.length);
   const progress = () => {
     done++;
     onProgress?.(done, artists.length);
   };
-  const store = async (mbid: string, url: string | null | undefined) => {
+  const store = async (mbid: string, url: string | null | undefined, by: 'name' | 'song') => {
+    report.count(mbid, url, by);
     if (url !== undefined) await dbOperations.updateArtistImageUrl(mbid, url ?? '');
     if (url) {
       // Both are best effort: a screen fetches what is missing when it shows the photo.
@@ -260,18 +312,19 @@ export async function fetchAndStoreArtistImages(
           return;
         }
       }
-      await store(mbid, url);
+      await store(mbid, url, 'name');
     } finally {
       if (!deferred) progress();
     }
   });
   await forEachPaced(bySong, MAX_IN_FLIGHT, MIN_SEARCH_GAP_MS, async ({ mbid, name, song }) => {
     try {
-      await store(mbid, await fetchImageUrlBySong(name, song));
+      await store(mbid, await fetchImageUrlBySong(name, song), 'song');
     } finally {
       progress();
     }
   });
+  await report.send();
 }
 
 /**
@@ -290,7 +343,7 @@ export async function backfillMissingArtistImages(): Promise<void> {
 
     const artists = await dbOperations.getArtistsWithoutImages();
     if (artists.length > 0) {
-      await fetchAndStoreArtistImages(artists);
+      await fetchAndStoreArtistImages(artists, undefined, 'backfill');
     }
   } catch {
     // silently ignore — best-effort background task
