@@ -530,6 +530,22 @@ describe('the Observe report', () => {
     });
   });
 
+  it('lists at most 100 blank artists in the body', async () => {
+    jest.useFakeTimers();
+    try {
+      const sync = fetchAndStoreArtistImages(
+        Array.from({ length: 150 }, (_, i) => ({ mbid: `w${i}`, name: 'Water' })),
+      );
+      await jest.advanceTimersByTimeAsync(60000);
+      await sync;
+    } finally {
+      jest.useRealTimers();
+    }
+    const [, event] = (Observe.logEvent as jest.Mock).mock.calls[0];
+    expect(event.body.split('\n')).toHaveLength(100);
+    expect(event.attributes).toEqual(expect.objectContaining({ searched: 150, noPhoto: 150 }));
+  });
+
   it('tags the start-up search as the backfill', async () => {
     (dbOperations.getMetadata as jest.Mock).mockResolvedValue(IMAGE_SOURCE_VERSION);
     (dbOperations.getArtistsWithoutImages as jest.Mock).mockResolvedValue(ARTISTS.slice(0, 1));

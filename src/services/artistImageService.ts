@@ -51,7 +51,8 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // them under Deezer's quota together. A screen's own searches used to come on top of a sync's
 // paced ones, and right after an update cleared every photo, Deezer refused some (#381).
 let lastSearchStart = -Infinity;
-// Quota answers so far, for the photo report: a pass reports the ones that came during it.
+// Quota answers so far, for the photo report: a pass reports the ones that came while it ran,
+// from any search (a screen's too), and a refused retry counts again.
 let quotaRefusals = 0;
 let searchTurns = Promise.resolve();
 function waitForSearchTurn(): Promise<void> {
@@ -220,12 +221,6 @@ function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-/**
- * Finds, downloads and colors the photos of the given artists: the Deezer link is stored, the
- * photo goes into the image cache and its color is stored, so the screens show them at once.
- * Calls onProgress with a running (done, total) count after each artist; an artist found by a
- * song counts once its song search ends.
- */
 type PhotoPassSource = 'sync' | 'backfill';
 
 /**
@@ -248,6 +243,8 @@ function startPhotoReport(source: PhotoPassSource, searched: number) {
       } else if (by === 'name') counts.byName++;
       else counts.bySong++;
     },
+    // An artist whose work threw (its song lookup, say) lands in no count, so the counts can add
+    // up to less than `searched`.
     async send() {
       try {
         const library = await dbOperations.getArtistPhotoCounts();
@@ -271,6 +268,12 @@ function startPhotoReport(source: PhotoPassSource, searched: number) {
   };
 }
 
+/**
+ * Finds, downloads and colors the photos of the given artists: the Deezer link is stored, the
+ * photo goes into the image cache and its color is stored, so the screens show them at once.
+ * Calls onProgress with a running (done, total) count after each artist; an artist found by a
+ * song counts once its song search ends.
+ */
 export async function fetchAndStoreArtistImages(
   artists: Array<{ mbid: string; name: string }>,
   onProgress?: (done: number, total: number) => void,
