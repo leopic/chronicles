@@ -35,19 +35,16 @@ export function artistNameKey(name: string): string {
   return key || lower;
 }
 
-/**
- * Fetches an artist thumbnail from the Deezer search API using the artist name.
- * Returns null if no match is found or the artist has no photo on Deezer, and undefined when the
- * search failed (no network, a timeout, an error status): then nothing is known, and nothing is
- * saved, so a later lookup searches again.
- */
-async function fetchImageUrlFromDeezer(artistName: string): Promise<string | null | undefined> {
-  const query = encodeURIComponent(artistName.trim());
+type DeezerArtist = { name?: string; picture_medium?: string };
+
+// A Deezer search's hits, or undefined when the search failed (no network, a timeout, an error
+// status): then nothing is known.
+async function searchDeezer<T>(path: string, query: string): Promise<T[] | undefined> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
   try {
     const resp = await fetch(
-      `https://api.deezer.com/search/artist?q=${query}&limit=${SEARCH_LIMIT}`,
+      `https://api.deezer.com/${path}?q=${encodeURIComponent(query)}&limit=${SEARCH_LIMIT}`,
       {
         signal: controller.signal,
       },
@@ -57,21 +54,76 @@ async function fetchImageUrlFromDeezer(artistName: string): Promise<string | nul
     const data = await resp.json();
     // Deezer answers an error (its quota, say) with 200 and an `error` object: the search failed.
     if (data?.error) return undefined;
-    // The first hit can be another artist: "Godspeed You! Black Emperor" finds "Black Emperor"
-    // first, and a user saw PJ Harvey's photo on Grinderman (#381). No photo beats a wrong one.
-    const key = artistNameKey(artistName);
-    const hits: Array<{ name?: string; picture_medium?: string }> = data?.data ?? [];
-    // Deezer can list one name twice, the first without a photo: take the first that has one.
-    // picture_medium is 250×250 — plenty for our circular avatars
-    const url = hits
-      .filter((hit) => typeof hit.name === 'string' && artistNameKey(hit.name) === key)
-      .map((hit) => hit.picture_medium)
-      .find((photo) => !!photo && !photo.includes('default') && !photo.includes(NO_PHOTO_HASH));
-    return url ?? null;
+    return data?.data ?? [];
   } catch {
     clearTimeout(timer);
     return undefined;
   }
+}
+
+function isUsablePhoto(photo: string | undefined): photo is string {
+  return !!photo && !photo.includes('default') && !photo.includes(NO_PHOTO_HASH);
+}
+
+/**
+ * Fetches an artist thumbnail from the Deezer search API using the artist name.
+ * Returns null if no match is found or the artist has no photo on Deezer, and undefined when the
+ * search failed (no network, a timeout, an error status): then nothing is known, and nothing is
+ * saved, so a later lookup searches again.
+ */
+async function fetchImageUrlFromDeezer(artistName: string): Promise<string | null | undefined> {
+  const hits = await searchDeezer<DeezerArtist>('search/artist', artistName.trim());
+  if (!hits) return undefined;
+  // The first hit can be another artist: "Godspeed You! Black Emperor" finds "Black Emperor"
+  // first, and a user saw PJ Harvey's photo on Grinderman (#381). No photo beats a wrong one.
+  const key = artistNameKey(artistName);
+  // Deezer can list one name twice, the first without a photo: take the first that has one.
+  // picture_medium is 250×250 — plenty for our circular avatars
+  const url = hits
+    .filter((hit) => typeof hit.name === 'string' && artistNameKey(hit.name) === key)
+    .map((hit) => hit.picture_medium)
+    .find(isUsablePhoto);
+  return url ?? null;
+}
+
+/**
+ * Finds the artist's photo through a song they played. Deezer's search for "<artist> <song>"
+ * finds artists its name search misses (the band Sleep, by "Dragonaut"), and a track with both
+ * the artist's name and the song's title is that artist, not another act with the same name.
+ * Returns null or undefined as fetchImageUrlFromDeezer does.
+ */
+async function fetchImageUrlBySong(
+  artistName: string,
+  song: string,
+): Promise<string | null | undefined> {
+  const hits = await searchDeezer<{ title?: string; artist?: DeezerArtist }>(
+    'search',
+    `${artistName.trim()} ${song.trim()}`,
+  );
+  if (!hits) return undefined;
+  const artistKey = artistNameKey(artistName);
+  const songKey = artistNameKey(song);
+  const url = hits
+    .filter(
+      (hit) =>
+        typeof hit.title === 'string' &&
+        // A live or remastered take keeps the title first: "Dragonaut (Live)".
+        artistNameKey(hit.title).startsWith(songKey) &&
+        typeof hit.artist?.name === 'string' &&
+        artistNameKey(hit.artist.name) === artistKey,
+    )
+    .map((hit) => hit.artist?.picture_medium)
+    .find(isUsablePhoto);
+  return url ?? null;
+}
+
+// With no photo by name, the song search, if the user saw the artist play a song of their own.
+async function fetchImageUrlBySignatureSong(
+  mbid: string,
+  name: string,
+): Promise<string | null | undefined> {
+  const song = await dbOperations.getArtistSignatureSong(mbid);
+  return song ? fetchImageUrlBySong(name, song) : null;
 }
 
 // Rows, cards and screens can ask for the same artist at once: one Deezer search each.
@@ -102,7 +154,8 @@ async function lookUpArtistImageUri(mbid: string): Promise<string | null> {
   const name = artist?.name;
   if (!name) return null;
 
-  const url = await fetchImageUrlFromDeezer(name);
+  const byName = await fetchImageUrlFromDeezer(name);
+  const url = byName === null ? await fetchImageUrlBySignatureSong(mbid, name) : byName;
   if (url === undefined) return null;
   await dbOperations.updateArtistImageUrl(mbid, url ?? '');
   return url;
@@ -128,31 +181,57 @@ function withTimeout<T>(work: Promise<T>, ms: number, fallback: T): Promise<T> {
 /**
  * Finds, downloads and colors the photos of the given artists: the Deezer link is stored, the
  * photo goes into the image cache and its color is stored, so the screens show them at once.
- * Calls onProgress with a running (done, total) count after each artist.
+ * Calls onProgress with a running (done, total) count after each artist; an artist found by a
+ * song counts once its song search ends.
  */
 export async function fetchAndStoreArtistImages(
   artists: Array<{ mbid: string; name: string }>,
   onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
   let done = 0;
+  const progress = () => {
+    done++;
+    onProgress?.(done, artists.length);
+  };
+  const store = async (mbid: string, url: string | null | undefined) => {
+    if (url !== undefined) await dbOperations.updateArtistImageUrl(mbid, url ?? '');
+    if (url) {
+      // Both are best effort: a screen fetches what is missing when it shows the photo.
+      await Promise.all([
+        withTimeout(
+          Image.prefetch(url, 'disk').catch(() => false),
+          PHOTO_TIMEOUT_MS,
+          false,
+        ),
+        storeArtistPhotoColor(mbid, url),
+      ]);
+    }
+  };
+  // The song searches run after the name searches, paced the same way: one paced pass for both
+  // would start two searches per artist and could go over Deezer's limit.
+  const bySong: Array<{ mbid: string; name: string; song: string }> = [];
   await forEachPaced(artists, MAX_IN_FLIGHT, MIN_SEARCH_GAP_MS, async ({ mbid, name }) => {
+    let deferred = false;
     try {
       const url = await fetchImageUrlFromDeezer(name);
-      if (url !== undefined) await dbOperations.updateArtistImageUrl(mbid, url ?? '');
-      if (url) {
-        // Both are best effort: a screen fetches what is missing when it shows the photo.
-        await Promise.all([
-          withTimeout(
-            Image.prefetch(url, 'disk').catch(() => false),
-            PHOTO_TIMEOUT_MS,
-            false,
-          ),
-          storeArtistPhotoColor(mbid, url),
-        ]);
+      if (url === null) {
+        const song = await dbOperations.getArtistSignatureSong(mbid);
+        if (song) {
+          deferred = true;
+          bySong.push({ mbid, name, song });
+          return;
+        }
       }
+      await store(mbid, url);
     } finally {
-      done++;
-      onProgress?.(done, artists.length);
+      if (!deferred) progress();
+    }
+  });
+  await forEachPaced(bySong, MAX_IN_FLIGHT, MIN_SEARCH_GAP_MS, async ({ mbid, name, song }) => {
+    try {
+      await store(mbid, await fetchImageUrlBySong(name, song));
+    } finally {
+      progress();
     }
   });
 }

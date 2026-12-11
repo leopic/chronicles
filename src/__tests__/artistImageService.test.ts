@@ -23,6 +23,7 @@ jest.mock('@/database/operations', () => ({
     upsertMetadata: jest.fn(),
     clearAllArtistImages: jest.fn(),
     getArtistsWithoutImages: jest.fn().mockResolvedValue([]),
+    getArtistSignatureSong: jest.fn(),
   },
 }));
 
@@ -32,6 +33,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   // Not looked up yet.
   (dbOperations.getArtistByMbid as jest.Mock).mockResolvedValue({ mbid: 'a', name: 'Lagwagon' });
+  (dbOperations.getArtistSignatureSong as jest.Mock).mockResolvedValue(null);
   global.fetch = jest.fn().mockResolvedValue({
     ok: true,
     json: async () => ({ data: [{ name: 'Lagwagon', picture_medium: PHOTO }] }),
@@ -174,6 +176,96 @@ it('clears the photos saved before the name check, once', async () => {
   (dbOperations.getArtistsWithoutImages as jest.Mock).mockResolvedValue([]);
   await backfillMissingArtistImages();
   expect(dbOperations.clearAllArtistImages).not.toHaveBeenCalled();
+});
+
+describe('by a song the artist played', () => {
+  const SONG_PHOTO = 'https://cdn-images.dzcdn.net/images/artist/sleep/250x250-000000-80-0-0.jpg';
+  const track = (title: string, artist: string, photo = SONG_PHOTO) => ({
+    title,
+    artist: { name: artist, picture_medium: photo },
+  });
+  // The name search finds no "Sleep"; the song search answers with `tracks`.
+  const deezer = (tracks: unknown[] | 'fail') =>
+    (global.fetch = jest.fn(async (url: string) => {
+      if (url.includes('/search/artist')) {
+        return {
+          ok: true,
+          json: async () => ({ data: [{ name: 'Lana Del Rey', picture_medium: PHOTO }] }),
+        };
+      }
+      if (tracks === 'fail') throw new TypeError('Network request failed');
+      return { ok: true, json: async () => ({ data: tracks }) };
+    }) as unknown as typeof fetch);
+
+  beforeEach(() => {
+    (dbOperations.getArtistByMbid as jest.Mock).mockResolvedValue({ mbid: 'a', name: 'Sleep' });
+    (dbOperations.getArtistSignatureSong as jest.Mock).mockResolvedValue('Dragonaut');
+  });
+
+  it("takes the photo of the track's artist when both the name and the title match", async () => {
+    deezer([track('Dragonaut (Live)', 'Sleep')]);
+    expect(await getArtistImageUri('a')).toBe(SONG_PHOTO);
+    expect(dbOperations.getArtistSignatureSong).toHaveBeenCalledWith('a');
+    expect((global.fetch as jest.Mock).mock.calls[1][0]).toContain(
+      `/search?q=${encodeURIComponent('Sleep Dragonaut')}`,
+    );
+    expect(dbOperations.updateArtistImageUrl).toHaveBeenCalledWith('a', SONG_PHOTO);
+  });
+
+  it.each([
+    ['another artist plays the song', [track('Dragonaut', 'Sleep Token')]],
+    ['the artist, but another song', [track('Aquarian', 'Sleep')]],
+    [
+      'the artist has no photo',
+      [track('Dragonaut', 'Sleep', 'https://cdn.example/d41d8cd98f00b204e9800998ecf8427e/x.jpg')],
+    ],
+  ])('finds no photo when %s', async (_, tracks) => {
+    deezer(tracks);
+    expect(await getArtistImageUri('a')).toBeNull();
+    expect(dbOperations.updateArtistImageUrl).toHaveBeenCalledWith('a', '');
+  });
+
+  it('searches no song when the user saw the artist play none of their own', async () => {
+    (dbOperations.getArtistSignatureSong as jest.Mock).mockResolvedValue(null);
+    deezer([track('Dragonaut', 'Sleep')]);
+    expect(await getArtistImageUri('a')).toBeNull();
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves nothing when the song search of a sync fails, and still counts the artist', async () => {
+    deezer('fail');
+    const progress: number[] = [];
+    await fetchAndStoreArtistImages([{ mbid: 'a', name: 'Sleep' }], (done) => progress.push(done));
+    expect(dbOperations.updateArtistImageUrl).not.toHaveBeenCalled();
+    expect(progress).toEqual([1]);
+  });
+
+  it('saves nothing when the song search fails, so it searches again later', async () => {
+    deezer('fail');
+    expect(await getArtistImageUri('a')).toBeNull();
+    expect(dbOperations.updateArtistImageUrl).not.toHaveBeenCalled();
+  });
+
+  // Two searches in one paced pass would start two per artist and could go over Deezer's limit.
+  it('runs the song searches of a sync after all its name searches, and counts each artist once', async () => {
+    deezer([track('Dragonaut', 'Sleep')]);
+    const progress: number[] = [];
+    await fetchAndStoreArtistImages(
+      [
+        { mbid: 'a', name: 'Sleep' },
+        { mbid: 'b', name: 'Sleep' },
+      ],
+      (done) => progress.push(done),
+    );
+    const kinds = (global.fetch as jest.Mock).mock.calls
+      .map(([url]) => String(url))
+      .filter((url) => url.includes('/search'))
+      .map((url) => (url.includes('/search/artist') ? 'name' : 'song'));
+    expect(kinds).toEqual(['name', 'name', 'song', 'song']);
+    expect(progress).toEqual([1, 2]);
+    expect(dbOperations.updateArtistImageUrl).toHaveBeenCalledWith('a', SONG_PHOTO);
+    expect(dbOperations.updateArtistImageUrl).toHaveBeenCalledWith('b', SONG_PHOTO);
+  });
 });
 
 it('forgets the saved photo of one artist', async () => {
