@@ -353,6 +353,22 @@ export class DatabaseOperations {
     return row?.name ?? null;
   }
 
+  /** How many artists have a photo, have none ('' = searched, nothing found), or wait for a search. */
+  async getArtistPhotoCounts(): Promise<{ withPhoto: number; noPhoto: number; notLooked: number }> {
+    const row = await this.db.getFirstAsync<{
+      withPhoto: number;
+      noPhoto: number;
+      notLooked: number;
+    }>(
+      `SELECT
+         COALESCE(SUM(imageUrl IS NOT NULL AND imageUrl != ''), 0) AS withPhoto,
+         COALESCE(SUM(imageUrl = ''), 0) AS noPhoto,
+         COALESCE(SUM(imageUrl IS NULL), 0) AS notLooked
+       FROM artists WHERE mbid != '' AND name IS NOT NULL AND name != ''`,
+    );
+    return row ?? { withPhoto: 0, noPhoto: 0, notLooked: 0 };
+  }
+
   /** Returns artists whose image has never been fetched OR previously failed. */
   async getArtistsWithoutImages(): Promise<{ mbid: string; name: string }[]> {
     const rows = await this.db.getAllAsync<{ mbid: string; name: string }>(
