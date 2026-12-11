@@ -52,6 +52,54 @@ describe('Android scripts', () => {
       expect(calls).toBe('');
     }
   });
+
+  // The database file exists before its tables: the install waits for the app's log line.
+  // This stand-in adb logs the line from poll READY_AT on (never when unset), then lots of other
+  // lines, like a busy emulator.
+  describe('install-android.sh', () => {
+    beforeEach(() => {
+      writeFileSync(
+        join(dir, 'adb'),
+        `#!/bin/bash
+echo "$*" >> "${dir}/calls.txt"
+if [ "$1 $2" = "logcat -d" ]; then
+  n=$(( $(cat "${dir}/polls" 2>/dev/null || echo 0) + 1 )); echo $n > "${dir}/polls"
+  [ -n "\${READY_AT:-}" ] && [ $n -ge "$READY_AT" ] && echo "W ReactNativeJS: Database initialized successfully"
+  for i in $(seq 1 5000); do echo "W ReactNativeJS: noise $i"; done
+fi
+exit 0
+`,
+        { mode: 0o755 },
+      );
+      writeFileSync(join(dir, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    });
+
+    function install(readyAt?: number) {
+      const result = spawnSync('bash', [join(maestro, 'scripts/install-android.sh'), 'app.apk'], {
+        env: {
+          ...process.env,
+          PATH: `${dir}:${process.env.PATH}`,
+          ANDROID_SERIAL: 'emulator-5554',
+          E2E_WAIT_TRIES: '5',
+          ...(readyAt ? { READY_AT: String(readyAt) } : {}),
+        },
+        encoding: 'utf8',
+      });
+      const polls = existsSync(join(dir, 'polls')) ? readFileSync(join(dir, 'polls'), 'utf8') : '0';
+      return { status: result.status, stderr: result.stderr, polls: Number(polls) };
+    }
+
+    it('waits until the app logs that its tables are in', () => {
+      expect(install(3)).toMatchObject({ status: 0, polls: 3 });
+    });
+
+    it('fails when the app never logs it', () => {
+      const { status, stderr, polls } = install();
+      expect(status).toBe(1);
+      expect(polls).toBe(5);
+      expect(stderr).toContain('Database initialized successfully');
+    });
+  });
 });
 
 describe('Maestro flows', () => {

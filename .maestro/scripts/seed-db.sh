@@ -55,10 +55,15 @@ if [ "${E2E_PLATFORM:-ios}" = android ]; then
   # google_apis_playstore one doesn't.
   adb root >/dev/null
   # adbd restarts as root: wait-for-device can still see the old one, so wait for root itself.
+  ROOT=""
   for _ in $(seq 1 30); do
-    [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && break
+    [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && ROOT=1 && break
     sleep 1
   done
+  if [ -z "$ROOT" ]; then
+    echo "Error: adbd never ran as root. Is the emulator a google_apis image (not google_apis_playstore)?" >&2
+    exit 1
+  fi
   adb shell am force-stop "$APP_ID"
   DIR="/data/data/$APP_ID/files/SQLite"
   if ! adb shell test -f "$DIR/$DB_NAME"; then
