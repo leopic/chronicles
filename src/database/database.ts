@@ -49,6 +49,11 @@ export class DatabaseManager {
     if (!cols.some((c) => c.name === 'imageColor')) {
       await this.db.execAsync(`ALTER TABLE artists ADD COLUMN imageColor TEXT`);
     }
+    // When the photo search last ran (ms), so an artist with no photo is searched again only
+    // now and then, not on every start (#390).
+    if (!cols.some((c) => c.name === 'imageSearchedAt')) {
+      await this.db.execAsync(`ALTER TABLE artists ADD COLUMN imageSearchedAt INTEGER`);
+    }
   }
 
   getDatabase(): SQLite.SQLiteDatabase {

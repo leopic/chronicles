@@ -11,7 +11,8 @@ export const CREATE_TABLES_SQL = `
     disambiguation TEXT,
     url TEXT,
     imageUrl TEXT,
-    imageColor TEXT
+    imageColor TEXT,
+    imageSearchedAt INTEGER
   );
 
   -- Countries table

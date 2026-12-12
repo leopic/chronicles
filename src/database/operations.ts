@@ -146,6 +146,9 @@ interface ConcertDateRow {
   venueId?: string;
 }
 
+/** How long an artist with no photo waits before the next Deezer search for one: 30 days. */
+export const PHOTO_SEARCH_RETRY_MS = 30 * 24 * 60 * 60 * 1000;
+
 // The SQL for a setlist's date ('DD-MM-YYYY') as a julian day.
 const EVENT_JULIAN_DAY = `julianday(
   substr(sl.eventDate, 7, 4) || '-' || substr(sl.eventDate, 4, 2) || '-' || substr(sl.eventDate, 1, 2)
@@ -297,10 +300,10 @@ export class DatabaseOperations {
 
   async updateArtistImageUrl(mbid: string, imageUrl: string): Promise<void> {
     // A new photo needs its color found again.
-    await this.db.runAsync(`UPDATE artists SET imageUrl = ?, imageColor = NULL WHERE mbid = ?`, [
-      imageUrl,
-      mbid,
-    ]);
+    await this.db.runAsync(
+      `UPDATE artists SET imageUrl = ?, imageColor = NULL, imageSearchedAt = ? WHERE mbid = ?`,
+      [imageUrl, Date.now(), mbid],
+    );
   }
 
   /** Forgets the artist's photo, so the next lookup searches for it again. */
@@ -369,10 +372,16 @@ export class DatabaseOperations {
     return row ?? { withPhoto: 0, noPhoto: 0, notLooked: 0 };
   }
 
-  /** Returns artists whose image has never been fetched OR previously failed. */
-  async getArtistsWithoutImages(): Promise<{ mbid: string; name: string }[]> {
+  /**
+   * Returns artists whose image was never looked up (or the lookup failed), and artists with no
+   * photo whose last search is older than PHOTO_SEARCH_RETRY_MS: Deezer may have one by now, but
+   * searching them on every start only spends the quota (#390).
+   */
+  async getArtistsWithoutImages(now = Date.now()): Promise<{ mbid: string; name: string }[]> {
     const rows = await this.db.getAllAsync<{ mbid: string; name: string }>(
-      `SELECT mbid, name FROM artists WHERE mbid != '' AND (imageUrl IS NULL OR imageUrl = '')`,
+      `SELECT mbid, name FROM artists WHERE mbid != '' AND (imageUrl IS NULL OR
+         (imageUrl = '' AND (imageSearchedAt IS NULL OR imageSearchedAt <= ?)))`,
+      [now - PHOTO_SEARCH_RETRY_MS],
     );
     return rows.filter((r) => r.name);
   }
