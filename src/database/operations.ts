@@ -380,8 +380,10 @@ export class DatabaseOperations {
   async getArtistsWithoutImages(now = Date.now()): Promise<{ mbid: string; name: string }[]> {
     const rows = await this.db.getAllAsync<{ mbid: string; name: string }>(
       `SELECT mbid, name FROM artists WHERE mbid != '' AND (imageUrl IS NULL OR
-         (imageUrl = '' AND (imageSearchedAt IS NULL OR imageSearchedAt <= ?)))`,
-      [now - PHOTO_SEARCH_RETRY_MS],
+         (imageUrl = '' AND (imageSearchedAt IS NULL OR imageSearchedAt <= ? OR
+           -- A stamp in the future (the clock was ahead) would wait until the clock catches up.
+           imageSearchedAt > ?)))`,
+      [now - PHOTO_SEARCH_RETRY_MS, now],
     );
     return rows.filter((r) => r.name);
   }

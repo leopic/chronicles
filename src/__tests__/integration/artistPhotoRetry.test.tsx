@@ -15,6 +15,7 @@ beforeAll(async () => {
     ('retry-recent', 'Searched Yesterday', '', ${NOW - DAY}),
     ('retry-old', 'Searched Long Ago', '', ${NOW - PHOTO_SEARCH_RETRY_MS}),
     ('retry-undated', 'Searched Before The Date Was Kept', '', NULL),
+    ('retry-future', 'Searched While The Clock Was Ahead', '', ${NOW + 300 * DAY}),
     ('retry-photo', 'Has A Photo', 'https://cdn.example/old.jpg', ${NOW - 400 * DAY})`);
 });
 
@@ -22,7 +23,7 @@ it('searches again only the artists never looked up or with no photo for 30 days
   const mbids = (await new DatabaseOperations().getArtistsWithoutImages(NOW))
     .map((a) => a.mbid)
     .sort();
-  expect(mbids).toEqual(['retry-never', 'retry-old', 'retry-undated']);
+  expect(mbids).toEqual(['retry-future', 'retry-never', 'retry-old', 'retry-undated']);
 });
 
 it('stamps the search, so a "no photo" result waits 30 days', async () => {
