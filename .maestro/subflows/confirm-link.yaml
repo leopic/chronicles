@@ -1,0 +1,13 @@
+appId: com.leopicado.chronicles
+---
+# iOS 27 asks 'Open in "Chronicles"?' before it opens a chronicles:// link, and the alert
+# covers the app until someone answers. Taps Open when the alert shows; older iOS and Android
+# don't ask, and the step goes on.
+# Maestro runs only the flows at the top of .maestro/, so this file is never a test of its own.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Open"
+          optional: true
