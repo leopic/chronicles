@@ -42,7 +42,16 @@ it('keeps the photo, color and search stamp of an artist a new concert brings ag
         country: { code: 'DE', name: 'Germany' },
       },
     },
-    sets: { set: [{ song: [{ name: 'Airbag' }] }] },
+    sets: {
+      set: [
+        {
+          song: [
+            { name: 'Airbag' },
+            { name: 'Wish You Were Here', cover: { mbid: 'sync-new-cover', name: 'Pink Floyd' } },
+          ],
+        },
+      ],
+    },
   } as unknown as Setlist;
 
   expect(
@@ -58,4 +67,12 @@ it('keeps the photo, color and search stamp of an artist a new concert brings ag
     imageColor: '#123456',
     imageSearchedAt: SEARCHED_AT,
   });
+});
+
+it('still adds an artist it has never seen, with no photo yet', () => {
+  expect(
+    getTestDatabase()
+      .prepare(`SELECT name, imageUrl FROM artists WHERE mbid = 'sync-new-cover'`)
+      .get(),
+  ).toEqual({ name: 'Pink Floyd', imageUrl: null });
 });
