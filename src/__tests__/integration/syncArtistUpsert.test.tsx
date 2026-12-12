@@ -3,7 +3,8 @@ import type { Setlist, SetlistsResponse } from '@/types/api';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
 
-// A sync that brings a new concert keeps the photo of its artists (#392).
+// A sync that brings a new concert keeps the photo of its artists (#392), and the fields a
+// credit leaves out (#394).
 const PHOTO = 'https://cdn.example/radiohead.jpg';
 const SEARCHED_AT = Date.UTC(2026, 11, 1);
 
@@ -11,7 +12,8 @@ beforeAll(async () => {
   await seedDatabase();
   getTestDatabase().exec(
     `UPDATE artists SET imageUrl = '${PHOTO}', imageColor = '#123456',
-       imageSearchedAt = ${SEARCHED_AT} WHERE mbid = 'artist-1'`,
+       imageSearchedAt = ${SEARCHED_AT} WHERE mbid = 'artist-1';
+     UPDATE artists SET tmid = 42, disambiguation = 'NYC band' WHERE mbid = 'artist-2'`,
   );
 });
 
@@ -103,11 +105,15 @@ it('keeps the sort name and URL a cover credit leaves out', async () => {
 
   expect(
     getTestDatabase()
-      .prepare(`SELECT name, sortName, url FROM artists WHERE mbid = 'artist-2'`)
+      .prepare(
+        `SELECT tmid, name, sortName, disambiguation, url FROM artists WHERE mbid = 'artist-2'`,
+      )
       .get(),
   ).toEqual({
+    tmid: 42,
     name: 'The Strokes',
     sortName: 'Strokes, The',
+    disambiguation: 'NYC band',
     url: 'https://www.setlist.fm/setlists/the-strokes.html',
   });
 });
