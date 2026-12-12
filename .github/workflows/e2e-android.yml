@@ -63,6 +63,7 @@ jobs:
           java-version: 17
 
       # This commit's JS, as the release build would embed it: a cached APK gets it swapped in.
+      # Not minified, then Hermes bytecode: what Gradle does with Hermes on (TaskConfiguration.kt).
       - name: Bundle JS
         env:
           JS: ${{ runner.temp }}/js
@@ -75,6 +76,7 @@ jobs:
             --entry-file "$ENTRY" \
             --bundle-output "$JS/assets/index.android.bundle" \
             --assets-dest "$JS/res" \
+            --minify false \
             --bytecode
           # The config expo-constants embeds: its `extra` is not in the fingerprint (fingerprint.config.js).
           node node_modules/expo-constants/scripts/getAppConfig.js "$PWD" "$JS/assets" android false production

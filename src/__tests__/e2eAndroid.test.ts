@@ -191,6 +191,16 @@ describe('e2e-android.yml', () => {
       );
     });
 
+    // A hit must run the same JS a miss would: Gradle bundles unminified, then compiles to bytecode.
+    it('bundles the JS as Gradle does, into the folder the key and the swap read', () => {
+      const bundle = byName('Bundle JS');
+      expect(bundle.env?.JS).toBe('${{ runner.temp }}/js');
+      expect(bundle.run).toContain('--minify false');
+      expect(bundle.run).toContain('--bytecode');
+      expect(bundle.run).toContain('--assets-dest "$JS/res"');
+      expect(byName('Swap in current JS bundle').run).toContain('"$RUNNER_TEMP/js"');
+    });
+
     it('builds and saves only on a miss, and swaps the JS only on a hit', () => {
       expect(byName('Swap in current JS bundle').if).toBe(
         "steps.apk-cache.outputs.cache-hit == 'true'",
