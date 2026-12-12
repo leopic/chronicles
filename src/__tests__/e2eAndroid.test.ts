@@ -114,6 +114,11 @@ describe('e2e-android.yml', () => {
   const build: Step[] = workflow.jobs.build.steps;
   const steps: Step[] = workflow.jobs.maestro.steps;
 
+  // Like e2e.yml: by hand or from another workflow, never on every PR (a cold run is ~19 min).
+  it('runs only on demand', () => {
+    expect(Object.keys(workflow.on).sort()).toEqual(['workflow_call', 'workflow_dispatch']);
+  });
+
   it('runs PR code read-only, with no secrets and no saved token', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' });
     expect(JSON.stringify(workflow)).not.toContain('secrets.');
