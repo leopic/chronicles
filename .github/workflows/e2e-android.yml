@@ -56,26 +56,69 @@ jobs:
       - name: Install
         run: yarn install --immutable
 
+      # The native build only depends on what @expo/fingerprint hashes (native deps, app config,
+      # plugins…), not on JS, as in e2e.yml. Computed before prebuild, while android/ doesn't exist.
+      - name: Fingerprint native project
+        id: fingerprint
+        run: |
+          HASH=$(npx @expo/fingerprint fingerprint:generate --platform android | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>console.log(JSON.parse(s).hash))")
+          echo "key=android-release-apk-x86_64-$HASH" >> "$GITHUB_OUTPUT"
+
+      - name: Restore native build
+        id: apk-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: e2e-build/cached.apk
+          key: ${{ steps.fingerprint.outputs.key }}
+
+      # A release APK embeds its JS bundle, so a cached build would run stale JS: swap this
+      # commit's bundle in. A bundle that needs a new image can't be swapped (exit 3): build it.
+      - name: Swap in current JS bundle
+        id: swap
+        if: steps.apk-cache.outputs.cache-hit == 'true'
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          status=0
+          .github/scripts/swap-android-bundle.sh e2e-build/cached.apk e2e-build/app-release.apk "$BUILD_TOOLS" || status=$?
+          if [ "$status" = 3 ]; then echo "build=true" >> "$GITHUB_OUTPUT"; elif [ "$status" != 0 ]; then exit "$status"; fi
+
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.apk-cache.outputs.cache-hit != 'true' || steps.swap.outputs.build == 'true'
         with:
           distribution: temurin
           java-version: 17
 
       # android/ is generated (gitignored), so CI creates it from app.config.js.
       - name: Prebuild Android project
+        if: steps.apk-cache.outputs.cache-hit != 'true' || steps.swap.outputs.build == 'true'
         run: npx expo prebuild --platform android --no-install
 
       # Only the emulator's architecture: a quarter of the native build.
       - name: Build release APK
+        if: steps.apk-cache.outputs.cache-hit != 'true' || steps.swap.outputs.build == 'true'
         working-directory: android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          mkdir -p ../e2e-build
+          cp app/build/outputs/apk/release/app-release.apk ../e2e-build/app-release.apk
+
+      # Only on a miss: on a hit the key is taken, and a build for a new image saves nothing new.
+      - name: Save native build
+        if: steps.apk-cache.outputs.cache-hit != 'true'
+        run: cp e2e-build/app-release.apk e2e-build/cached.apk
+
+      - if: steps.apk-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: e2e-build/cached.apk
+          key: ${{ steps.fingerprint.outputs.key }}
 
       # Handed to the test job, kept for a day.
       - name: Upload the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: chronicles-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: e2e-build/app-release.apk
           retention-days: 1
           # A re-run uploads it again; a missing file is a broken build, not "no app".
           overwrite: true
