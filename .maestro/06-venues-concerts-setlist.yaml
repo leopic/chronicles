@@ -34,12 +34,10 @@ name: Venues → venue concerts → setlist → back chain
 - assertVisible:
     id: "setlist-screen"
 # On an iPhone the setlist has the native bar's back button.
-- tapOn:
-    id: "BackButton"
+- runFlow: subflows/back.yaml
 - assertVisible:
     id: "venue-concerts-screen"
 # On an iPhone the venue has the native bar's back button.
-- tapOn:
-    id: "BackButton"
+- runFlow: subflows/back.yaml
 - assertVisible:
     id: "venues-screen"

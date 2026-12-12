@@ -30,7 +30,6 @@ name: Venues → Countries → country detail → back
 - assertVisible:
     id: "countries-screen"
 # On an iPhone the place lists have the native bar's back button.
-- tapOn:
-    id: "BackButton"
+- runFlow: subflows/back.yaml
 - assertVisible:
     id: "venues-screen"

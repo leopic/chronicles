@@ -28,7 +28,6 @@ name: Concerts → setlist → back
 - assertVisible:
     id: "setlist-screen"
 # On an iPhone the setlist has the native bar's back button.
-- tapOn:
-    id: "BackButton"
+- runFlow: subflows/back.yaml
 - assertVisible:
     id: "concerts-screen"
