@@ -281,11 +281,20 @@ export class DatabaseOperations {
   }
 
   // Artist operations
+  // An upsert, not INSERT OR REPLACE: REPLACE deletes the row, so every new concert cleared its
+  // artist's photo, color and search stamp, and the photo was searched again (#392). The photo
+  // columns are set for a new artist only; an existing one keeps its own.
   async insertArtist(artist: DBArtist): Promise<void> {
     await this.db.runAsync(
-      `INSERT OR REPLACE INTO artists
+      `INSERT INTO artists
        (mbid, tmid, name, sortName, disambiguation, url, imageUrl)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(mbid) DO UPDATE SET
+         tmid = excluded.tmid,
+         name = excluded.name,
+         sortName = excluded.sortName,
+         disambiguation = excluded.disambiguation,
+         url = excluded.url`,
       [
         artist.mbid,
         artist.tmid || null,
