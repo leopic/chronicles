@@ -102,66 +102,49 @@ exit 0
   });
 });
 
-// A cached APK gets this commit's JS (#372). The Expo and Android tools are stand-ins: npx writes
-// a bundle and one image, aapt2 lists the APK's images from HAVE, signing copies the file.
+// A cached APK gets this commit's JS (#372). zipalign, keytool and apksigner are stand-ins.
 describe('swap-android-bundle.sh', () => {
   let dir: string;
   beforeEach(() => {
     dir = mkdtempSync(join(tmpdir(), 'swap-bundle-'));
     const tool = (name: string, body: string) =>
       writeFileSync(join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
-    tool(
-      'npx',
-      `while [ $# -gt 0 ]; do case "$1" in --bundle-output) b=$2;; --assets-dest) a=$2;; esac; shift; done
-# Long and repetitive, so zip would deflate it unless told to store it.
-printf 'new-bundle%.0s' {1..500} > "$b"; mkdir -p "$a/drawable-mdpi"; echo png > "$a/drawable-mdpi/src_assets_logo.png"`,
-    );
-    tool(
-      'node',
-      `if [ "$1" = -e ]; then echo /app/index.ts; else echo '{"name":"Chronicles"}' > "$3/app.config"; fi`,
-    );
-    tool('aapt2', `for r in $HAVE; do echo "    resource 0x7f08 drawable/$r"; done`);
     tool('zipalign', `cp "$4" "$5"`);
     tool('keytool', 'true');
     tool('apksigner', 'while [ "$1" != --out ]; do shift; done; cp "$3" "$2"');
-    // The cached APK: an old bundle.
+    // The cached APK holds an old bundle; the JS dir this commit's bundle and config. Long and
+    // repetitive, so zip would deflate the bundle unless told to store it.
     spawnSync('bash', [
       '-c',
-      `mkdir -p "${dir}/old/assets" && echo old-bundle > "${dir}/old/assets/index.android.bundle" && cd "${dir}/old" && zip -q -0 ../cached.apk assets/index.android.bundle`,
+      `set -e; cd "${dir}"; mkdir -p old/assets js/assets
+       echo old-bundle > old/assets/index.android.bundle
+       (cd old && zip -q -0 ../cached.apk assets/index.android.bundle)
+       printf 'new-bundle%.0s' {1..500} > js/assets/index.android.bundle
+       echo '{"name":"Chronicles"}' > js/assets/app.config`,
     ]);
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
-  function swap(have: string) {
-    return spawnSync(
+  it('puts the new bundle, stored, and the app config into the APK', () => {
+    const result = spawnSync(
       'bash',
       [
         join(root, '.github/scripts/swap-android-bundle.sh'),
         join(dir, 'cached.apk'),
+        join(dir, 'js'),
         join(dir, 'out.apk'),
         dir,
       ],
-      { env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, HAVE: have }, encoding: 'utf8' },
+      { env: { ...process.env, PATH: `${dir}:${process.env.PATH}` }, encoding: 'utf8' },
     );
-  }
-
-  it('puts the new bundle, stored, and the app config into the APK', () => {
-    const result = swap('src_assets_logo other_image');
     expect(result.status).toBe(0);
-    const listing = spawnSync('unzip', ['-v', join(dir, 'out.apk')], { encoding: 'utf8' }).stdout;
+    const out = join(dir, 'out.apk');
+    const listing = spawnSync('unzip', ['-v', out], { encoding: 'utf8' }).stdout;
     expect(listing).toMatch(/Stored .* assets\/index\.android\.bundle/);
-    expect(listing).toContain('assets/app.config');
-    const bundle = spawnSync('unzip', ['-p', join(dir, 'out.apk'), 'assets/index.android.bundle'], {
-      encoding: 'utf8',
-    }).stdout;
-    expect(bundle).toBe('new-bundle'.repeat(500));
-  });
-
-  it('exits 3, and writes nothing, when the bundle needs an image the APK lacks', () => {
-    const result = swap('other_image');
-    expect(result.status).toBe(3);
-    expect(result.stderr).toContain('src_assets_logo');
-    expect(existsSync(join(dir, 'out.apk'))).toBe(false);
+    const file = (name: string) =>
+      spawnSync('unzip', ['-p', out, name], { encoding: 'utf8' }).stdout;
+    expect(file('assets/index.android.bundle')).toBe('new-bundle'.repeat(500));
+    expect(file('assets/app.config')).toBe('{"name":"Chronicles"}\n');
   });
 });
 
@@ -183,20 +166,43 @@ describe('e2e-android.yml', () => {
   });
 
   // Like e2e.yml: the native build is reused by fingerprint, with this commit's JS swapped in.
-  it('builds the APK only on a cache miss, or for a new image', () => {
-    const byName = (name: string) => build.find((s) => s.name === name) as Step & { if?: string };
-    const restore = build.find((s) => s.uses?.startsWith('actions/cache/restore@'));
-    expect(restore?.with?.key).toBe('${{ steps.fingerprint.outputs.key }}');
-    expect(byName('Swap in current JS bundle').if).toBe(
-      "steps.apk-cache.outputs.cache-hit == 'true'",
-    );
-    for (const name of ['Prebuild Android project', 'Build release APK']) {
-      expect(byName(name).if).toBe(
-        "steps.apk-cache.outputs.cache-hit != 'true' || steps.swap.outputs.build == 'true'",
+  describe('native build cache', () => {
+    type CacheStep = Step & { if?: string };
+    const byName = (name: string) => build.find((s) => s.name === name) as CacheStep;
+    const restore = byName('Restore native build');
+    const save = byName('Save native build');
+    const miss = "steps.apk-cache.outputs.cache-hit != 'true'";
+
+    it('saves and restores the same file under the same key', () => {
+      expect(restore.uses).toMatch(/^actions\/cache\/restore@/);
+      expect(save.uses).toMatch(/^actions\/cache\/save@/);
+      expect(restore.with?.key).toBe('${{ steps.fingerprint.outputs.key }}');
+      expect(save.with).toEqual(restore.with);
+    });
+
+    // A changed image keeps its name, so only the key can tell the cached APK is out of date.
+    it('keys the cache on the native fingerprint and the bundled images', () => {
+      const run = byName('Fingerprint native build').run ?? '';
+      expect(run).toContain('@expo/fingerprint fingerprint:generate --platform android');
+      expect(run).toContain('$RUNNER_TEMP/js/res');
+      expect(run).toMatch(/key=.*\$HASH-\$IMAGES/);
+      expect(build.indexOf(byName('Bundle JS'))).toBeLessThan(
+        build.indexOf(byName('Fingerprint native build')),
       );
-    }
-    const upload = build.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
-    expect(upload?.with?.path).toBe('e2e-build/app-release.apk');
+    });
+
+    it('builds and saves only on a miss, and swaps the JS only on a hit', () => {
+      expect(byName('Swap in current JS bundle').if).toBe(
+        "steps.apk-cache.outputs.cache-hit == 'true'",
+      );
+      for (const name of ['Prebuild Android project', 'Build release APK', 'Save native build']) {
+        expect(byName(name).if).toBe(miss);
+      }
+      const java = build.find((s) => s.uses?.startsWith('actions/setup-java@')) as CacheStep;
+      expect(java.if).toBeUndefined();
+      const upload = build.find((s) => s.uses?.startsWith('actions/upload-artifact@'));
+      expect(upload?.with?.path).toBe('e2e-build/app-release.apk');
+    });
   });
 
   it('runs PR code read-only, with no secrets and no saved token', () => {
