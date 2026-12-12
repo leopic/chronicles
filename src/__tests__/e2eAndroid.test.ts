@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { parse } from 'yaml';
@@ -99,35 +99,6 @@ exit 0
       expect(polls).toBe(5);
       expect(stderr).toContain('Database initialized successfully');
     });
-  });
-});
-
-describe('Maestro flows', () => {
-  const flows = readdirSync(maestro).filter((f) => f.endsWith('.yaml'));
-
-  it('go back through the shared subflow, not the iOS button', () => {
-    for (const flow of flows) {
-      expect(readFileSync(join(maestro, flow), 'utf8')).not.toContain('BackButton');
-    }
-  });
-
-  it('run only subflows that exist', () => {
-    for (const flow of flows) {
-      const targets = readFileSync(join(maestro, flow), 'utf8').match(/runFlow: (\S+\.yaml)/g);
-      for (const target of targets ?? []) {
-        expect(existsSync(join(maestro, target.replace('runFlow: ', '')))).toBe(true);
-      }
-    }
-  });
-
-  it('go back with the bar button on iOS and the system back on Android', () => {
-    // A flow file is a header, `---`, then the steps.
-    const [, body] = readFileSync(join(maestro, 'subflows/back.yaml'), 'utf8').split(/^---$/m);
-    const steps: { runFlow: { when: { platform: string }; commands: unknown[] } }[] = parse(body);
-    const byPlatform = Object.fromEntries(
-      steps.map((s) => [s.runFlow.when.platform, s.runFlow.commands]),
-    );
-    expect(byPlatform).toEqual({ iOS: [{ tapOn: { id: 'BackButton' } }], Android: ['back'] });
   });
 });
 

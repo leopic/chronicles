@@ -47,6 +47,22 @@ describe('Maestro flows', () => {
     }
   });
 
+  it('go back through the shared subflow, not the iOS button', () => {
+    for (const flow of flows) {
+      expect([flow, read(flow).includes('BackButton')]).toEqual([flow, false]);
+    }
+  });
+
+  it('go back with the bar button on iOS and the system back on Android', () => {
+    const list = steps('subflows/back.yaml') as {
+      runFlow: { when: { platform: string }; commands: unknown[] };
+    }[];
+    const byPlatform = Object.fromEntries(
+      list.map((s) => [s.runFlow.when.platform, s.runFlow.commands]),
+    );
+    expect(byPlatform).toEqual({ iOS: [{ tapOn: { id: 'BackButton' } }], Android: ['back'] });
+  });
+
   it('tap Open on iOS only, and go on when there is no alert', () => {
     expect(steps('subflows/confirm-link.yaml')).toEqual([
       {
