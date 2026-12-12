@@ -11,13 +11,17 @@ name: Venues → Countries → country detail → back
       id: ".*-screen"
     timeout: 15000
 # Open the tab by link, not by its name: a minimized tab bar shows only the open tab (#215).
-- openLink: "chronicles:///(tabs)/(venues)"
-- runFlow: subflows/confirm-link.yaml
-# A link doesn't wait for the app the way a tap does: wait for the screen.
-- extendedWaitUntil:
-    visible:
-      id: "venues-screen"
-    timeout: 10000
+# On a slow runner the first link after launch can get lost (no screen, no alert): open it again.
+- retry:
+    maxRetries: 2
+    commands:
+      - openLink: "chronicles:///(tabs)/(venues)"
+      - runFlow: subflows/confirm-link.yaml
+      # A link doesn't wait for the app the way a tap does: wait for the screen.
+      - extendedWaitUntil:
+          visible:
+            id: "venues-screen"
+          timeout: 10000
 # On an iPhone the way into places is the globe menu in the header.
 - tapOn: "Browse by place"
 - tapOn:

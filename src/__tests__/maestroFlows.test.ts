@@ -11,20 +11,31 @@ const read = (file: string) => readFileSync(join(maestro, file), 'utf8');
 
 // A flow file is a header, `---`, then the steps.
 const steps = (file: string): unknown[] => parse(read(file).split(/^---$/m)[1]);
+const isStep = (step: unknown, name: string): step is Record<string, unknown> =>
+  typeof step === 'object' && step !== null && name in step;
 
 describe('Maestro flows', () => {
   // iOS 27 asks 'Open in "Chronicles"?' before it opens a link, and the alert covers the app.
-  it('answer the iOS alert right after every link they open', () => {
+  // On a slow runner the first link after launch can also get lost, so each one is retried until
+  // its screen shows.
+  it('open every link in a retry: link, answer the iOS alert, wait for the screen', () => {
     let links = 0;
     for (const flow of flows) {
-      const list = steps(flow);
-      list.forEach((step, i) => {
-        if (typeof step === 'object' && step && 'openLink' in step) {
-          links++;
-          expect([flow, list[i + 1]]).toEqual([flow, { runFlow: 'subflows/confirm-link.yaml' }]);
-        }
-      });
+      const top = steps(flow);
+      expect([flow, top.some((s) => isStep(s, 'openLink'))]).toEqual([flow, false]);
+      for (const step of top) {
+        if (!isStep(step, 'retry')) continue;
+        const { maxRetries, commands } = step.retry as { maxRetries: number; commands: unknown[] };
+        if (!commands.some((s) => isStep(s, 'openLink'))) continue;
+        links++;
+        expect([flow, maxRetries]).toEqual([flow, 2]);
+        expect([flow, Object.keys(commands[0] as object)]).toEqual([flow, ['openLink']]);
+        expect([flow, commands[1]]).toEqual([flow, { runFlow: 'subflows/confirm-link.yaml' }]);
+        expect([flow, Object.keys(commands[2] as object)]).toEqual([flow, ['extendedWaitUntil']]);
+        expect(commands).toHaveLength(3);
+      }
     }
+    expect(links).toBe(flows.filter((f) => read(f).includes('openLink')).length);
     expect(links).toBeGreaterThan(0);
   });
 
