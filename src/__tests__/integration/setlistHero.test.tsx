@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { act, fireEvent, waitFor } from 'expo-router/testing-library';
+import { act, fireEvent, waitFor, within } from 'expo-router/testing-library';
 import * as artistImageService from '@/services/artistImageService';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
@@ -63,6 +63,24 @@ it('puts the back link and badge on pills over the photo on the iPad', async () 
   // The back link sits on a pill, so it reads whatever the photo shows behind it.
   expect(await screen.findByTestId('back-pill')).toBeOnTheScreen();
   expect(await screen.findByTestId('badge-chip')).toBeOnTheScreen();
+});
+
+it('keeps the setlist and its photo in a centered column on the iPad', async () => {
+  mockIsTablet = true;
+  await act(async () => router.push('/(concerts)/set-1'));
+  const screen = await findScreen('setlist-screen');
+
+  // A full-width photo only 280 pt tall showed as a thin stripe on a wide window.
+  const column = await screen.findByTestId('setlist-reading-column');
+  expect(column).toHaveStyle({ maxWidth: 640, alignSelf: 'center' });
+  expect(
+    within(column).getByTestId('artist-hero-photo', { includeHiddenElements: true }),
+  ).toBeTruthy();
+});
+
+it('keeps the phone setlist without a column, under the native bar', async () => {
+  const screen = await openSetlist('set-1');
+  expect(screen.queryByTestId('setlist-reading-column')).toBeNull();
 });
 
 it('shows no photo for an artist without one', async () => {

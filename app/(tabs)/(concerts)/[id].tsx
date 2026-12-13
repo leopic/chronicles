@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Text, StyleSheet } from 'react-native';
+import { Text, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Stack, useIsPreview, useRouter, useLocalSearchParams } from 'expo-router';
 import { dbOperations } from '@/database/operations';
@@ -11,6 +11,7 @@ import SetlistSkeleton from '@/components/skeletons/SetlistSkeleton';
 import { useTranslation } from 'react-i18next';
 import { Space } from '@/utils/spacing';
 import { useTabletLayout } from '@/utils/tablet';
+import { READING_WIDTH } from '@/utils/readingWidth';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useArtistTint } from '@/utils/useArtistTint';
 import { useScreenReady } from '@/utils/useScreenReady';
@@ -28,6 +29,8 @@ export default function SetlistDetailScreen() {
     },
     // "Not found" sits in the middle of the screen, like an empty state.
     notFound: { justifyContent: 'center' },
+    // On a wide screen the setlist reads in a centered column (photo included).
+    readingColumn: { flex: 1, width: '100%', maxWidth: READING_WIDTH, alignSelf: 'center' },
   });
 
   const router = useRouter();
@@ -98,15 +101,26 @@ export default function SetlistDetailScreen() {
     );
   }
 
+  const content = (
+    <Setlist
+      setlist={setlist}
+      sets={sets}
+      onBackPress={nativeBar ? undefined : () => router.back()}
+      scrollTitle={nativeBar ? scrollTitle : undefined}
+    />
+  );
+
   return (
     <SafeAreaView edges={edges} style={styles.container} testID="setlist-screen">
       {bar}
-      <Setlist
-        setlist={setlist}
-        sets={sets}
-        onBackPress={nativeBar ? undefined : () => router.back()}
-        scrollTitle={nativeBar ? scrollTitle : undefined}
-      />
+      {/* Phone: no wrapper, so the native bar still finds the scroll view under it. */}
+      {isTablet ? (
+        <View style={styles.readingColumn} testID="setlist-reading-column">
+          {content}
+        </View>
+      ) : (
+        content
+      )}
     </SafeAreaView>
   );
 }
