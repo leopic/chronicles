@@ -72,7 +72,7 @@ it('keeps the setlist and its photo in a centered column on the iPad', async () 
 
   // A full-width photo only 280 pt tall showed as a thin stripe on a wide window.
   const column = await screen.findByTestId('setlist-reading-column');
-  expect(column).toHaveStyle({ maxWidth: 640, alignSelf: 'center' });
+  expect(column).toHaveStyle({ flex: 1, width: '100%', maxWidth: 640, alignSelf: 'center' });
   expect(
     within(column).getByTestId('artist-hero-photo', { includeHiddenElements: true }),
   ).toBeTruthy();
