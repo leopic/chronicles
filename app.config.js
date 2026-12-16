@@ -42,6 +42,9 @@ module.exports = {
       backgroundColor: "#0D0D1A"
     },
     ios: {
+      // Icon Composer document: light, dark, tinted and clear looks. Made by
+      // scripts/app-icon.mjs; the top-level PNG stays for Android.
+      icon: "./assets/AppIcon.icon",
       supportsTablet: true,
       bundleIdentifier: "com.leopicado.chronicles"
     },
