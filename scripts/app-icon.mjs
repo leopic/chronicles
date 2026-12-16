@@ -15,8 +15,10 @@
 //
 // Usage: node scripts/app-icon.mjs [output.icon]   (default: assets/AppIcon.icon)
 // iconDocument.test.ts fails when the committed icon and this script differ.
+import { Buffer } from 'node:buffer';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 
@@ -161,4 +163,4 @@ mkdirSync(join(OUT, 'Assets'), { recursive: true });
 for (const [name, body] of Object.entries(LAYERS)) writeFileSync(join(OUT, 'Assets', name), body);
 writeFileSync(join(OUT, 'Assets', 'glow.png'), glowPng());
 writeFileSync(join(OUT, 'icon.json'), `${JSON.stringify(icon, null, 2)}\n`);
-console.log(`Wrote ${OUT}`);
+process.stdout.write(`Wrote ${OUT}\n`);
