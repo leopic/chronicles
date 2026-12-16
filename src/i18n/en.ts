@@ -195,9 +195,8 @@ export default {
     syncNowLabel: 'Sync now',
     syncNow: 'Sync Now',
     syncing: 'Syncing…',
-    dashboard: 'Dashboard',
-    showOnThisDay: 'This time of year',
-    showOnThisDayDetail: "Past shows within a week of today's date, at the top.",
+    display: 'Display',
+    displayDetail: 'Song numbers, play counts, this time of year',
     about: 'About',
     version: 'Version',
     update: 'Update',
@@ -211,6 +210,21 @@ export default {
     clearConfirmMessage:
       'This will permanently delete all your concert history and restart the app. This cannot be undone.',
     clearEverything: 'Clear Everything',
+  },
+
+  // Settings → Display: how setlists and the dashboard look
+  display: {
+    title: 'Display',
+    setlists: 'Setlists',
+    numberShow: 'Number through the whole show',
+    numberShowDetail: 'The encore carries on from the main set.',
+    numberSet: 'Number each set from 01',
+    numberSetDetail: 'As setlist.fm draws its sets.',
+    showPlayCounts: 'Play counts',
+    showPlayCountsDetail: "“heard 3×” next to the songs you've heard before.",
+    dashboard: 'Dashboard',
+    showOnThisDay: 'This time of year',
+    showOnThisDayDetail: "Past shows within a week of today's date, at the top.",
   },
 
   // Artists
@@ -354,8 +368,6 @@ export default {
     heard: 'heard {{count}}×',
     heardLabel_one: 'heard {{count}} time',
     heardLabel_other: 'heard {{count}} times',
-    showPlayCounts: 'Show play counts',
-    hidePlayCounts: 'Hide play counts',
   },
 
   // Stats

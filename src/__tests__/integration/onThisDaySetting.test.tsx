@@ -10,7 +10,7 @@ import { seedDatabase } from '../../../test/database';
 import { launchApp, pressHeaderButton } from '../../../test/screen';
 
 // The "On this day" card on the dashboard is a device setting: on by default, off from
-// Settings for people who have the widget.
+// Settings → Display for people who have the widget.
 // Seed: set-1 is Radiohead on 15-03-2024, so on Mar 15, 2026 it is 2 years ago.
 
 const CARD = '2 years ago today: Radiohead';
@@ -33,16 +33,17 @@ it('shows the card by default', async () => {
   expect(await screen.findByLabelText(CARD)).toBeOnTheScreen();
 });
 
-it('hides the card once it is switched off in Settings, and keeps it off', async () => {
+it('hides the card once it is switched off in Settings → Display, and keeps it off', async () => {
   await launchApp();
   expect(await screen.findByLabelText(CARD)).toBeOnTheScreen();
 
   await pressHeaderButton('Open settings');
-  const toggle = await screen.findByTestId('settings-on-this-day-switch');
+  await fireEvent.press(await screen.findByTestId('settings-display-row'));
+  const toggle = await screen.findByTestId('display-on-this-day-switch');
   expect(toggle.props.value).toBe(true);
   await fireEvent(toggle, 'valueChange', false);
 
-  await act(async () => router.back());
+  await act(async () => router.dismissTo('/(home)'));
   await waitFor(() => expect(screen.queryByLabelText(CARD)).not.toBeOnTheScreen());
   expect(await dbOperations.getMetadata('showOnThisDayCard')).toBe('false');
 });

@@ -159,7 +159,7 @@ it('gives back buttons 44 pt targets', async () => {
 
 // On a phone the back button is the native bar's, which iOS sizes; the iPad keeps this header.
 it('gives the iPad settings back button a 44 pt target', async () => {
-  const Header = () => <SettingsHeader styles={useSettingsStyles()} />;
+  const Header = () => <SettingsHeader styles={useSettingsStyles()} title="Settings" />;
   await renderRouter({ index: Header });
   expectTouchTarget(screen.getByTestId('back-button'));
 });

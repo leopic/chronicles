@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { dbOperations } from '@/database/operations';
 
 // Whether the dashboard shows the "On this day" card. Stored on the device (metadata table);
-// on by default, so people without the widget still see it. Settings changes it while the
-// dashboard stays mounted under it, so screens read it through useShowOnThisDayCard().
+// on by default, so people without the widget still see it. Settings → Display changes it
+// while the dashboard stays mounted under it, so screens read it through useShowOnThisDayCard().
 const KEY = 'showOnThisDayCard';
 
 let show = true;

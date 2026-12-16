@@ -12,7 +12,7 @@ import { useSettingsStyles } from '@/components/settings/useSettingsStyles';
 import SettingsHeader from '@/components/settings/SettingsHeader';
 import AccountSection from '@/components/settings/AccountSection';
 import SyncSection from '@/components/settings/SyncSection';
-import DashboardSection from '@/components/settings/DashboardSection';
+import DisplayRow from '@/components/settings/DisplayRow';
 import AboutSection from '@/components/settings/AboutSection';
 import DataSection from '@/components/settings/DataSection';
 import { Haptic } from '@/utils/haptics';
@@ -117,7 +117,7 @@ export default function SettingsScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         {/* Header */}
-        {!nativeHeader && <SettingsHeader styles={styles} />}
+        {!nativeHeader && <SettingsHeader styles={styles} title={t('settings.title')} />}
 
         <TabScrollView
           testID="settings-scroll"
@@ -147,8 +147,8 @@ export default function SettingsScreen() {
               void handleSync();
             }}
           />
-          {/* ── Dashboard ───────────────────────────────────────────────── */}
-          <DashboardSection styles={styles} />
+          {/* ── Display: how setlists and the dashboard look ────────────── */}
+          <DisplayRow styles={styles} />
           {/* ── About ───────────────────────────────────────────────────── */}
           <AboutSection styles={styles} />
           {/* ── Danger zone ─────────────────────────────────────────────── */}

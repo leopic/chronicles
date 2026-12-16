@@ -43,6 +43,8 @@ export function useSettingsStyles() {
       paddingTop: Space.s32,
       paddingBottom: Space.s8,
     },
+    // A section without a label: the same gap above its first row.
+    sectionSpacer: { height: Space.s32 },
     // ── Rows ─────────────────────────────────────────────────────────────
     row: {
       flexDirection: 'row',

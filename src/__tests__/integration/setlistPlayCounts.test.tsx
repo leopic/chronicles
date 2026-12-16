@@ -4,16 +4,10 @@ import { dbOperations } from '@/database/operations';
 import { resetShowSongPlayCountsForTests } from '@/settings/songPlayCounts';
 import { seedDatabase } from '../../../test/database';
 import { getTestDatabase } from '../../../test/expoSqliteNode';
-import {
-  findNativeHeader,
-  findScreen,
-  headerButtonLabels,
-  launchApp,
-  pressHeaderButton,
-} from '../../../test/screen';
+import { findNativeHeader, findScreen, headerButtonLabels, launchApp } from '../../../test/screen';
 
-// "heard 2×" next to a song heard before is hidden until the button in the setlist's bar turns
-// it on; the choice is stored on the device.
+// "heard 2×" next to a song heard before is hidden until Settings → Display turns it on; the
+// choice is stored on the device. The setlist's bar has no button for it.
 
 let mockIsTablet = false;
 jest.mock('@/utils/tablet', () => ({
@@ -42,19 +36,28 @@ async function openSetlist(id: string) {
   return findScreen('setlist-screen');
 }
 
-it('hides the play counts until the bar button shows them, and stores the choice', async () => {
+async function switchPlayCounts(value: boolean) {
+  await act(async () => router.navigate('/(home)/display'));
+  const toggle = await screen.findByTestId('display-play-counts-switch');
+  expect(toggle.props.value).toBe(!value);
+  await fireEvent(toggle, 'valueChange', value);
+}
+
+it('hides the play counts until Settings → Display shows them, and stores the choice', async () => {
   const setlist = await openSetlist('set-5');
   expect(await setlist.findByText('No Surprises')).toBeOnTheScreen();
   expect(setlist.queryByText('heard 2×')).not.toBeOnTheScreen();
 
-  await pressHeaderButton('Show play counts');
+  await switchPlayCounts(true);
+  expect(await dbOperations.getMetadata('showSongPlayCounts')).toBe('true');
+  await act(async () => router.navigate('/(concerts)/set-5'));
   await waitFor(() => expect(screen.getAllByText('heard 2×')).toHaveLength(2));
   expect(screen.getAllByLabelText('heard 2 times')).toHaveLength(2);
-  expect(await dbOperations.getMetadata('showSongPlayCounts')).toBe('true');
 
-  await pressHeaderButton('Hide play counts');
-  await waitFor(() => expect(screen.queryByText('heard 2×')).not.toBeOnTheScreen());
+  await switchPlayCounts(false);
   expect(await dbOperations.getMetadata('showSongPlayCounts')).toBe('false');
+  await act(async () => router.navigate('/(concerts)/set-5'));
+  await waitFor(() => expect(screen.queryByText('heard 2×')).not.toBeOnTheScreen());
 });
 
 it('reads a stored "on" when the app starts', async () => {
@@ -64,30 +67,19 @@ it('reads a stored "on" when the app starts', async () => {
   await waitFor(() => expect(screen.getAllByText('heard 2×')).toHaveLength(2));
 });
 
-it('has no button on a setlist without a song heard before', async () => {
-  const setlist = await openSetlist('set-2');
-  expect(await setlist.findByTestId('setlist-scroll')).toBeOnTheScreen();
-  // The bar is there (with its back button); only the play counts button is missing.
-  expect(findNativeHeader('The Strokes')).toBeDefined();
-  expect(headerButtonLabels('The Strokes')).not.toContain('Show play counts');
+it('keeps only the recognition badge in the phone bar', async () => {
+  const setlist = await openSetlist('set-5');
+  expect(await setlist.findByText('No Surprises')).toBeOnTheScreen();
+  expect(findNativeHeader('Radiohead')).toBeDefined();
+  const labels = headerButtonLabels('Radiohead');
+  expect(labels).not.toContain('Show play counts');
+  expect(labels).not.toContain('Hide play counts');
+  expect(screen.queryByTestId('play-counts-button')).not.toBeOnTheScreen();
 });
 
-it('has no button in the iPad bar on a setlist without a song heard before', async () => {
-  mockIsTablet = true;
-  const setlist = await openSetlist('set-2');
-  expect(await setlist.findByTestId('setlist-scroll')).toBeOnTheScreen();
-  expect(setlist.queryByTestId('play-counts-button')).not.toBeOnTheScreen();
-});
-
-it('has the button in its own bar on the iPad', async () => {
+it('has no play counts button in the iPad bar', async () => {
   mockIsTablet = true;
   const setlist = await openSetlist('set-5');
-  const button = await setlist.findByTestId('play-counts-button');
-  expect(button).not.toBeSelected();
-  expect(button).toHaveAccessibleName('Show play counts');
-
-  await fireEvent.press(button);
-  await waitFor(() => expect(screen.getAllByText('heard 2×')).toHaveLength(2));
-  expect(screen.getByTestId('play-counts-button')).toBeSelected();
-  expect(screen.getByTestId('play-counts-button')).toHaveAccessibleName('Hide play counts');
+  expect(await setlist.findByText('No Surprises')).toBeOnTheScreen();
+  expect(setlist.queryByTestId('play-counts-button')).not.toBeOnTheScreen();
 });
