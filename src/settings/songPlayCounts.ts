@@ -2,8 +2,8 @@ import { useSyncExternalStore } from 'react';
 import { dbOperations } from '@/database/operations';
 
 // Whether a setlist shows "heard 3×" next to the songs heard before. Stored on the device
-// (metadata table); off by default, so a long setlist stays calm. The button in the setlist's
-// bar changes it, and every open setlist reads it through useShowSongPlayCounts().
+// (metadata table); off by default, so a long setlist stays calm. Settings → Display changes
+// it, and every open setlist reads it through useShowSongPlayCounts().
 const KEY = 'showSongPlayCounts';
 
 let show = false;

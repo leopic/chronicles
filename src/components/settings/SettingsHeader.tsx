@@ -6,7 +6,14 @@ import { Icon } from '@/components/ui';
 import type { SettingsStyles } from './useSettingsStyles';
 import { IconSize } from '@/utils/iconSize';
 
-export default function SettingsHeader({ styles }: { styles: SettingsStyles }) {
+// The iPad's own header for Settings and the screens it opens; phones use the native bar.
+export default function SettingsHeader({
+  styles,
+  title,
+}: {
+  styles: SettingsStyles;
+  title: string;
+}) {
   const { t } = useTranslation();
   const colors = useChronicleColors();
   const router = useRouter();
@@ -26,7 +33,7 @@ export default function SettingsHeader({ styles }: { styles: SettingsStyles }) {
           color={colors.accent}
         />
       </Pressable>
-      <Text style={styles.headerTitle}>{t('settings.title')}</Text>
+      <Text style={styles.headerTitle}>{title}</Text>
     </View>
   );
 }
