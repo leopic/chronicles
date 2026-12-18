@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { WidgetEnvironment } from 'expo-widgets';
 import OnThisDayWidget, { type OnThisDayAndroidProps } from '@/widgets/OnThisDayWidget.android';
 import ConcertCountWidget, {
@@ -12,7 +15,8 @@ import {
   type WidgetNode,
 } from '../../../test/widgetLayout';
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const { withUpdatePeriod, REFRESH_MS } = require('../../../plugins/withWidgetRefresh');
+const withWidgetRefresh = require('../../../plugins/withWidgetRefresh');
+const { withUpdatePeriod, REFRESH_MS } = withWidgetRefresh;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { getWidgetInfoResourceName } = require('expo-widgets/plugin/build/android/resourceNames');
 
@@ -57,6 +61,7 @@ const day = (artistName: string, more: WidgetMatch[] = []): OnThisDayWidgetProps
 const snapshot = (...days: OnThisDayWidgetProps[]): OnThisDayAndroidProps => ({
   entries: days.map((props, i) => ({ start: midnight + i * 24 * HOUR, props })),
   page: 0,
+  pageStart: 0,
 });
 
 const onThisDay = androidWidgetLayout<OnThisDayAndroidProps>(OnThisDayWidget);
@@ -108,11 +113,12 @@ describe('the Android On this day widget', () => {
     const press = widgetElements(onThisDay(props, env()))
       .flatMap(modifiersOf)
       .find((m) => m.$type === 'clickable')?.eventListener;
-    expect(press?.()).toEqual({ page: 1 });
-    expect(widgetTexts(onThisDay({ ...props, page: 1 }, env()))).toEqual(
+    expect(press?.()).toEqual({ page: 1, pageStart: midnight });
+    const pressed = { ...props, pageStart: midnight };
+    expect(widgetTexts(onThisDay({ ...pressed, page: 1 }, env()))).toEqual(
       expect.arrayContaining(['Daft Punk', '2 of 3 ›']),
     );
-    expect(widgetTexts(onThisDay({ ...props, page: 3 }, env()))).toContain('Radiohead');
+    expect(widgetTexts(onThisDay({ ...pressed, page: 3 }, env()))).toContain('Radiohead');
   });
 
   it('moves on to the next concert every 2 hours by itself', () => {
@@ -121,6 +127,25 @@ describe('the Android On this day widget', () => {
     expect(widgetTexts(onThisDay(props, env()))).toContain('Radiohead');
     at(midnight + 2 * HOUR);
     expect(widgetTexts(onThisDay(props, env()))).toContain('Daft Punk');
+  });
+
+  // Presses yesterday don't move today's widget on: it starts at the most recent concert.
+  it('starts each day at its first concert, whatever was pressed the day before', () => {
+    const props = {
+      ...snapshot(day('Kraftwerk'), day('Radiohead', [match('Daft Punk')])),
+      page: 1,
+      pageStart: midnight,
+    };
+    at(midnight + 24 * HOUR + 60 * 1000);
+    expect(widgetTexts(onThisDay(props, env()))).toContain('Radiohead');
+  });
+
+  // The app hasn't run for longer than the days it gave: no old concert as "today".
+  it('asks to open the app once its last day has passed', () => {
+    at(midnight + 2 * 24 * HOUR);
+    expect(widgetTexts(onThisDay(snapshot(day('Radiohead'), day('Daft Punk')), env()))).toContain(
+      "Open Chronicles to see today's concert",
+    );
   });
 
   it('has no button on a day with one concert', () => {
@@ -141,7 +166,7 @@ describe('the Android On this day widget', () => {
   });
 
   it('asks to open the app before it has any days', () => {
-    expect(widgetTexts(onThisDay({ entries: [], page: 0 }, env()))).toContain(
+    expect(widgetTexts(onThisDay({ entries: [], page: 0, pageStart: 0 }, env()))).toContain(
       "Open Chronicles to see today's concert",
     );
     expect(widgetTexts(onThisDay(undefined as never, env()))).toContain(
@@ -183,7 +208,10 @@ describe('the Android count widget', () => {
 
   it('shows the counts, the busiest year and the artist seen most', () => {
     at(midnight);
-    const tree = count({ entries: [{ start: midnight, props: counts(18, 24) }], page: 0 }, env());
+    const tree = count(
+      { entries: [{ start: midnight, props: counts(18, 24) }], page: 0, pageStart: 0 },
+      env(),
+    );
     expect(widgetTexts(tree)).toEqual(
       expect.arrayContaining([
         '214',
@@ -199,7 +227,12 @@ describe('the Android count widget', () => {
   it("fills the bar with this year's share of the busiest year", () => {
     at(midnight);
     expect(
-      progressOf(count({ entries: [{ start: midnight, props: counts(18, 24) }], page: 0 }, env())),
+      progressOf(
+        count(
+          { entries: [{ start: midnight, props: counts(18, 24) }], page: 0, pageStart: 0 },
+          env(),
+        ),
+      ),
     ).toBe(0.75);
   });
 
@@ -212,19 +245,48 @@ describe('the Android count widget', () => {
       },
     ];
     at(new Date(2027, 0, 1, 0, 30).getTime());
-    const tree = count({ entries, page: 0 }, env());
+    const tree = count({ entries, page: 0, pageStart: 0 }, env());
     expect(widgetTexts(tree)).toContain('in 2027');
     expect(progressOf(tree)).toBe(0);
   });
 
   it('asks to open the app before it has any numbers', () => {
-    expect(widgetTexts(count({ entries: [], page: 0 }, env()))).toContain(
+    expect(widgetTexts(count({ entries: [], page: 0, pageStart: 0 }, env()))).toContain(
       'Open Chronicles to count your concerts',
     );
   });
 });
 
 describe('the Android widget refresh', () => {
+  // The mod as prebuild runs it, on widget files like the ones expo-widgets writes.
+  const runRefresh = async (files: Record<string, string>) => {
+    const root = mkdtempSync(join(tmpdir(), 'widget-refresh-'));
+    const xml = join(root, 'app/src/main/res/xml');
+    mkdirSync(xml, { recursive: true });
+    for (const [name, body] of Object.entries(files)) writeFileSync(join(xml, name), body);
+    const config = withWidgetRefresh({ name: 'app', slug: 'app' }, { widgets: ['on_this_day'] });
+    await config.mods.android.dangerous({
+      ...config,
+      modRequest: { platform: 'android', platformProjectRoot: root, projectRoot: root },
+    });
+    return { read: () => readFileSync(join(xml, 'on_this_day_info.xml'), 'utf8'), root };
+  };
+
+  it('sets the redraw period in the files expo-widgets wrote', async () => {
+    const { read, root } = await runRefresh({
+      'on_this_day_info.xml': '<appwidget-provider android:updatePeriodMillis="0" />',
+    });
+    expect(read()).toBe(`<appwidget-provider android:updatePeriodMillis="${REFRESH_MS}" />`);
+    rmSync(root, { recursive: true });
+  });
+
+  it('fails the build when the file or its attribute is missing', async () => {
+    await expect(runRefresh({})).rejects.toThrow('is missing');
+    await expect(runRefresh({ 'on_this_day_info.xml': '<appwidget-provider />' })).rejects.toThrow(
+      'no android:updatePeriodMillis',
+    );
+  });
+
   it('sets the redraw period in the widget info', () => {
     expect(withUpdatePeriod('<appwidget-provider android:updatePeriodMillis="0" />')).toBe(
       `<appwidget-provider android:updatePeriodMillis="${REFRESH_MS}" />`,

@@ -32,7 +32,14 @@ const OnThisDayWidget = (props: OnThisDayAndroidProps, environment: WidgetEnviro
   // background, accent and text written out (src/utils/colors.ts).
   /* eslint-disable i18next/no-literal-string -- the widget runtime has no i18n; once the app
      has run, its translated strings arrive as props. */
-  if (!props?.entries?.length) {
+  // Today: the last entry that has started (the widget has the next days too). Past the last day
+  // the app gave (it hasn't run for a month), the widget asks to open it again, as at first.
+  const now = Date.now();
+  const entries = props?.entries ?? [];
+  let day = entries[0];
+  for (const entry of entries) if (entry.start <= now) day = entry;
+  const stale = !day || now >= entries[entries.length - 1].start + 24 * 60 * 60 * 1000;
+  if (stale) {
     return (
       <Column
         modifiers={[
@@ -52,17 +59,15 @@ const OnThisDayWidget = (props: OnThisDayAndroidProps, environment: WidgetEnviro
     );
   }
   /* eslint-enable i18next/no-literal-string */
-  // Today: the last entry that has started (the widget has the next days too).
-  const now = Date.now();
-  let day = props.entries[0];
-  for (const entry of props.entries) if (entry.start <= now) day = entry;
   const today = day.props;
-  // A day with several concerts moves on to the next every 2 hours, as iOS does (ROTATE_HOURS in
-  // onThisDayTimeline.ts: the widget runtime can't import it), and on each press of the button.
+  // A day with several concerts moves on to the next every 2 hours of the clock, as iOS does
+  // (ROTATE_HOURS in onThisDayTimeline.ts: the widget runtime can't import it), and on each press
+  // of the button. Presses from another day don't count.
   const more = today.more ?? [];
   const total = 1 + more.length;
-  const step = Math.max(0, Math.floor((now - day.start) / (2 * 60 * 60 * 1000)));
-  const page = ((props.page ?? 0) + step) % total;
+  const step = Math.floor(new Date(now).getHours() / 2);
+  const presses = props.pageStart === day.start ? (props.page ?? 0) : 0;
+  const page = (presses + step) % total;
   const shown: WidgetMatch = page > 0 ? more[page - 1] : today;
   const palette = dark ? shown.dark : shown.light;
   // The band: the background, a little see-through, so the photo shows at its edge.
@@ -100,7 +105,7 @@ const OnThisDayWidget = (props: OnThisDayAndroidProps, environment: WidgetEnviro
               background(palette.background),
               cornerRadius(12),
               padding(8, 4, 8, 4),
-              clickable(() => ({ page: (props.page ?? 0) + 1 })),
+              clickable(() => ({ page: presses + 1, pageStart: day.start })),
             ]}
           >
             <Text color={palette.text} style={{ fontSize: 10, fontWeight: 'bold' }}>

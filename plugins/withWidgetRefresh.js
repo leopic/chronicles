@@ -31,7 +31,13 @@ const withWidgetRefresh = (config, { widgets }) =>
             `withWidgetRefresh: ${file} is missing; list this plugin before expo-widgets`,
           );
         }
-        fs.writeFileSync(file, withUpdatePeriod(fs.readFileSync(file, 'utf8')));
+        const xml = fs.readFileSync(file, 'utf8');
+        const updated = withUpdatePeriod(xml);
+        // expo-widgets wrote no updatePeriodMillis: Android would never redraw the widget.
+        if (!/android:updatePeriodMillis="\d+"/.test(xml)) {
+          throw new Error(`withWidgetRefresh: ${file} has no android:updatePeriodMillis to set`);
+        }
+        fs.writeFileSync(file, updated);
       }
       return config;
     },
