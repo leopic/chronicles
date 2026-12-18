@@ -65,6 +65,9 @@ export type ConcertCountWidgetProps = {
   topArtist: string;
   /** "seen most, 9 times". */
   topArtistLine: string;
+  /** This year's concerts and the busiest year's, as numbers: Android's bar compares them. */
+  thisYearCount: number;
+  busiestCount: number;
   /** Opens the app. */
   url: string;
   light: CountWidgetPalette;

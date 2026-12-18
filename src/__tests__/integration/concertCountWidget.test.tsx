@@ -173,12 +173,22 @@ describe('the app', () => {
     }
   });
 
-  it('leaves the count widget alone on Android', async () => {
+  // Android widgets have no timeline: today's numbers and next year's, in one snapshot.
+  it('gives the Android count widget its numbers in one snapshot', async () => {
+    const updateSnapshot = ConcertCountWidget.updateSnapshot as jest.Mock;
+    updateSnapshot.mockClear();
     const platform = jest.replaceProperty(Platform, 'OS', 'android');
     try {
       await launchApp();
       await findScreen('dashboard-screen');
+      await waitFor(() => expect(updateSnapshot).toHaveBeenCalled());
       expect(updateTimeline).not.toHaveBeenCalled();
+      const { entries, page } = updateSnapshot.mock.lastCall?.[0] ?? {};
+      expect(page).toBe(0);
+      expect(entries).toHaveLength(2);
+      const nextYear = new Date(entries[1].start);
+      expect([nextYear.getMonth(), nextYear.getDate(), nextYear.getHours()]).toEqual([0, 1, 0]);
+      expect(entries[1].props.thisYearCount).toBe(0);
     } finally {
       platform.restore();
     }

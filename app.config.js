@@ -68,11 +68,17 @@ module.exports = {
       "expo-status-bar",
       "expo-font",
       ["expo-build-properties", { ios: { useHermesV1: true }, android: { useHermesV1: true } }],
-      // The "On this day" and concert count home screen widgets (iOS). The app and the widget share the app group.
+      // Android redraws the widgets every hour (they have no timeline). Must come before
+      // expo-widgets: mods run last-added first, and it edits the files expo-widgets writes.
+      ["./plugins/withWidgetRefresh", { widgets: ["on_this_day", "concert_count"] }],
+      // The "On this day" and concert count home screen widgets. On iOS the app and the widget
+      // share the app group; on Android they're Glance widgets, one layout for every size
+      // (src/widgets/*.android.tsx).
       [
         "expo-widgets",
         {
           groupIdentifier: "group.com.leopicado.chronicles",
+          enableAndroid: true,
           widgets: [
             {
               name: "OnThisDay",
@@ -84,7 +90,15 @@ module.exports = {
                 contentMarginsDisabled: true,
                 initialLayout: "./src/widgets/OnThisDayWidget.tsx"
               },
-              android: null
+              // 2×2 at first; any size from there.
+              android: {
+                minWidth: 110,
+                minHeight: 110,
+                targetCellWidth: 2,
+                targetCellHeight: 2,
+                resizeMode: "both",
+                initialLayout: "./src/widgets/OnThisDayWidget.android.tsx"
+              }
             },
             {
               name: "ConcertCount",
@@ -94,7 +108,14 @@ module.exports = {
                 supportedFamilies: ["systemSmall", "systemMedium", "systemLarge"],
                 initialLayout: "./src/widgets/ConcertCountWidget.tsx"
               },
-              android: null
+              android: {
+                minWidth: 110,
+                minHeight: 110,
+                targetCellWidth: 2,
+                targetCellHeight: 2,
+                resizeMode: "both",
+                initialLayout: "./src/widgets/ConcertCountWidget.android.tsx"
+              }
             }
           ]
         }

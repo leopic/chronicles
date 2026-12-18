@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import type { TFunction } from 'i18next';
-import type { WidgetTimelineEntry } from 'expo-widgets';
+import type { Widget, WidgetTimelineEntry } from 'expo-widgets';
 import { dbOperations } from '@/database/operations';
 import { artistTint } from '@/utils/artistTint';
 import { chronicleDark, chronicleLight } from '@/utils/colors';
@@ -11,6 +11,8 @@ import OnThisDayWidget, {
   type WidgetMatch,
   type WidgetPalette,
 } from './OnThisDayWidget';
+import { toAndroidSnapshot } from './androidSnapshot';
+import type { OnThisDayAndroidProps } from './OnThisDayWidget.android';
 import {
   pruneWidgetPhotos,
   reportWidgetPhotos,
@@ -201,12 +203,24 @@ export function rotateTimeline(
 // could delete what the other just saved. The last one asked for runs last, so its days win.
 let updating: Promise<void> = Promise.resolve();
 
-/** Gives the widget the next days (iOS only: Android widgets have no timeline). */
+/**
+ * Gives the widget the next days: on iOS as a timeline, on Android as one snapshot that holds every
+ * day (Android widgets have no timeline, see androidSnapshot.ts). Android's layout steps through a
+ * day's concerts by itself, so its days aren't rotated.
+ */
 export function updateOnThisDayWidget(t: TFunction, now = new Date()): Promise<void> {
-  if (Platform.OS !== 'ios') return Promise.resolve();
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return Promise.resolve();
   updating = updating.then(async () => {
     try {
-      OnThisDayWidget.updateTimeline(rotateTimeline(await buildOnThisDayTimeline(now, t)));
+      const timeline = await buildOnThisDayTimeline(now, t);
+      if (Platform.OS === 'android') {
+        // On Android `OnThisDayWidget` is the Glance layout's widget (OnThisDayWidget.android.tsx).
+        (OnThisDayWidget as unknown as Widget<OnThisDayAndroidProps>).updateSnapshot(
+          toAndroidSnapshot(timeline),
+        );
+      } else {
+        OnThisDayWidget.updateTimeline(rotateTimeline(timeline));
+      }
     } catch (error) {
       console.warn('Failed to update the On this day widget:', error);
     }

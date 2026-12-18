@@ -1,6 +1,6 @@
 import { Platform } from 'react-native';
 import type { TFunction } from 'i18next';
-import type { WidgetTimelineEntry } from 'expo-widgets';
+import type { Widget, WidgetTimelineEntry } from 'expo-widgets';
 import { dbOperations } from '@/database/operations';
 import { chronicleDark, chronicleLight } from '@/utils/colors';
 import ConcertCountWidget, {
@@ -8,6 +8,8 @@ import ConcertCountWidget, {
   type CountWidgetPalette,
   type CountWidgetYear,
 } from './ConcertCountWidget';
+import { toAndroidSnapshot } from './androidSnapshot';
+import type { ConcertCountAndroidProps } from './ConcertCountWidget.android';
 
 /** The most bars the widget shows: the years before them still count in the total. */
 export const COUNT_WIDGET_YEARS = 20;
@@ -88,6 +90,8 @@ export function concertCountProps(
           times: number(counts.topArtist.count),
         })
       : '',
+    thisYearCount: byYear.get(year) ?? 0,
+    busiestCount: busiest?.count ?? 0,
     url: 'chronicles:///',
     light: countPalette(chronicleLight),
     dark: countPalette(chronicleDark),
@@ -114,12 +118,23 @@ export async function buildConcertCountTimeline(
 // asked for runs last, so its numbers win.
 let updating: Promise<void> = Promise.resolve();
 
-/** Gives the widget its numbers (iOS only: Android widgets have no timeline). */
+/**
+ * Gives the widget its numbers: on iOS as a timeline, on Android as one snapshot that holds every
+ * entry (Android widgets have no timeline, see androidSnapshot.ts).
+ */
 export function updateConcertCountWidget(t: TFunction, now = new Date()): Promise<void> {
-  if (Platform.OS !== 'ios') return Promise.resolve();
+  if (Platform.OS !== 'ios' && Platform.OS !== 'android') return Promise.resolve();
   updating = updating.then(async () => {
     try {
-      ConcertCountWidget.updateTimeline(await buildConcertCountTimeline(now, t));
+      const timeline = await buildConcertCountTimeline(now, t);
+      if (Platform.OS === 'android') {
+        // On Android `ConcertCountWidget` is the Glance layout's widget (ConcertCountWidget.android.tsx).
+        (ConcertCountWidget as unknown as Widget<ConcertCountAndroidProps>).updateSnapshot(
+          toAndroidSnapshot(timeline),
+        );
+      } else {
+        ConcertCountWidget.updateTimeline(timeline);
+      }
     } catch (error) {
       console.warn('Failed to update the concert count widget:', error);
     }
