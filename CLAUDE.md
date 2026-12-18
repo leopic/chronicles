@@ -145,6 +145,14 @@ ESLint (`i18next/no-literal-string`) fails on copy written straight into JSX, as
 
 Use `useChronicleColors()` for every color value — never hardcode hex. The hook reads the active color scheme (light/dark) and returns the Chronicle palette. Text styles start from `Type` in `src/utils/typography.ts`. Layout uses React Native `StyleSheet`.
 
+### App icon
+
+iOS uses an Icon Composer document, `assets/AppIcon.icon` (`ios.icon`), so it has light, dark,
+tinted and clear looks. `node scripts/app-icon.mjs` makes it: edit the script, not the files
+(`iconDocument.test.ts` fails when they differ). Check the looks with Xcode's `ictool` (the
+script's header has the command; it crashes inside Claude Code's sandbox). Android keeps the
+PNGs (`icon`, `android.adaptiveIcon`). A new icon is a native change: it needs a new build.
+
 ## Testing
 
 - **Unit tests** live in `src/__tests__/`: the API client (rate limiting, retries, pagination), sync, `DataProcessor` (normalization), database queries and pure utils.
