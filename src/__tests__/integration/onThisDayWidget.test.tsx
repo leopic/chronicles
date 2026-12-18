@@ -381,6 +381,44 @@ describe('a day with several concerts', () => {
     }
   });
 
+  // The tinted and clear home screens draw every shape in one color: a full photo, a fade or a
+  // chip's background turns into a white block there.
+  it.each(['systemSmall', 'systemMedium'])(
+    'keeps the photo as a grey picture on the tinted home screen (%s)',
+    async (family) => {
+      addTwoMatches();
+      const props = withPhoto((await buildOnThisDayTimeline(from, t))[7].props);
+      const tintedTree = onThisDayLayout(props, {
+        widgetFamily: family,
+        colorScheme: 'dark',
+        widgetRenderingMode: 'accented',
+      } as never);
+      const tinted = JSON.stringify(tintedTree);
+      // The photo keeps its picture, grey and dimmed, so the text over it reads.
+      const photo = elements(tintedTree).find((e) => e.props?.uiImage === props.photo);
+      expect(photo?.props?.modifiers).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ renderingMode: 'desaturated' }),
+          expect.objectContaining({ $type: 'opacity', value: 0.5 }),
+        ]),
+      );
+      const fullColor = JSON.stringify(
+        onThisDayLayout(props, {
+          widgetFamily: family,
+          colorScheme: 'dark',
+          widgetRenderingMode: 'fullColor',
+        } as never),
+      );
+      // No fade and no chip backgrounds: both would cover the photo and the text.
+      expect(tinted).not.toContain('linearGradient');
+      expect(tinted).not.toContain('"$type":"background"');
+      // The full-color home screen keeps them, and the photo at full strength.
+      expect(fullColor).toContain('"$type":"background"');
+      if (family === 'systemSmall') expect(fullColor).toContain('linearGradient');
+      expect(fullColor).not.toContain('"$type":"opacity"');
+    },
+  );
+
   it('shows the last concert when the stored page is past the end', async () => {
     addTwoMatches();
     const { props } = (await buildOnThisDayTimeline(from, t))[7];

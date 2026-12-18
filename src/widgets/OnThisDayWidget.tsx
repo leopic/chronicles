@@ -13,8 +13,10 @@ import {
   lineLimit,
   minimumScaleFactor,
   monospacedDigit,
+  opacity,
   padding,
   resizable,
+  widgetAccentedRenderingMode,
   widgetURL,
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
@@ -135,12 +137,27 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
   // Days saved before each concert had its own short heading keep it once, flat.
   const headingShort = shown.headingShort || props.headingShort;
   const small = environment.widgetFamily === 'systemSmall';
+  // The tinted and clear home screens (iOS 18+): iOS drops the background and draws every shape
+  // in one color, so a photo or a filled shape turns into a white block. There the photo stays a
+  // dimmed grey picture, and the fade and the chips' backgrounds go.
+  const accented = environment.widgetRenderingMode === 'accented';
+  // A chip's background: on the tinted screens it would cover its own text.
+  const chip = accented ? [] : [background(palette.background)];
   // The widget has no content margins (see app.config.js), so the photo reaches its edges.
   const inset = 16;
   // As large as the widget lets it be (SwiftUI's .infinity can't cross from JS).
   const fill = frame({ maxWidth: 1000, maxHeight: 1000 });
   const photo = (
-    <Image uiImage={shown.photo} modifiers={[resizable(), aspectRatio({ contentMode: 'fill' })]} />
+    <Image
+      uiImage={shown.photo}
+      modifiers={[
+        resizable(),
+        aspectRatio({ contentMode: 'fill' }),
+        widgetAccentedRenderingMode('desaturated'),
+        // Dimmed, so the text over it still reads.
+        ...(accented ? [opacity(0.5)] : []),
+      ]}
+    />
   );
   // "2 of 3 ›": shows the day's next concert, in the widget (iOS 17 runs the press here and
   // keeps the returned props). After the last, the first again. A tap anywhere else opens the
@@ -158,11 +175,7 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
       >
         <HStack
           spacing={3}
-          modifiers={[
-            padding({ horizontal: 7, vertical: 3 }),
-            background(palette.background),
-            clipShape('capsule'),
-          ]}
+          modifiers={[padding({ horizontal: 7, vertical: 3 }), ...chip, clipShape('capsule')]}
         >
           <Text
             modifiers={[
@@ -238,16 +251,18 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
         modifiers={[containerBackground(palette.background, 'widget'), widgetURL(shown.url)]}
       >
         <ZStack modifiers={[fill, clipped()]}>{photo}</ZStack>
-        <Rectangle
-          modifiers={[
-            foregroundStyle({
-              type: 'linearGradient',
-              colors: [palette.backgroundClear, palette.backgroundClear, palette.background],
-              startPoint: { x: 0.5, y: 0 },
-              endPoint: { x: 0.5, y: 0.85 },
-            }),
-          ]}
-        />
+        {accented ? null : (
+          <Rectangle
+            modifiers={[
+              foregroundStyle({
+                type: 'linearGradient',
+                colors: [palette.backgroundClear, palette.backgroundClear, palette.background],
+                startPoint: { x: 0.5, y: 0 },
+                endPoint: { x: 0.5, y: 0.85 },
+              }),
+            ]}
+          />
+        )}
         <VStack alignment="leading" spacing={2} modifiers={[padding({ all: inset - 2 }), fill]}>
           <Text
             modifiers={[
@@ -255,7 +270,7 @@ const OnThisDayWidget = (props: OnThisDayWidgetProps, environment: WidgetEnviron
               foregroundStyle(palette.accent),
               lineLimit(1),
               padding({ horizontal: 7, vertical: 3 }),
-              background(palette.background),
+              ...chip,
               clipShape('capsule'),
             ]}
           >
