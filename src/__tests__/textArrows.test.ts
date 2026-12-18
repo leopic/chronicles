@@ -13,11 +13,15 @@ const sourceFiles = (dir: string): string[] =>
 // Row arrows are the Chevron component (an SF Symbol on iOS), not a "›" character. The venue
 // concert list keeps its text arrow for now: that file is frozen for the Observe demo.
 const FROZEN = ['app/(tabs)/(venues)/concerts.tsx'];
+// Android widget layouts run in the widget's own runtime and can't import Chevron; Glance has no
+// SF Symbols, so their button says "›" (the iOS widget draws chevron.right).
+const WIDGET_RUNTIME = /^src\/widgets\/\w+\.android\.tsx$/;
 
 it('draws no row arrow as text', () => {
   const offenders = ['app', 'src']
     .flatMap((dir) => sourceFiles(join(root, dir)))
     .filter((file) => !FROZEN.includes(relative(root, file)))
+    .filter((file) => !WIDGET_RUNTIME.test(relative(root, file)))
     .flatMap((file) =>
       readFileSync(file, 'utf8')
         .split('\n')

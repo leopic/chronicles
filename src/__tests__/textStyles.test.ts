@@ -37,6 +37,9 @@ describe('text styles', () => {
     const offenders = ['app', 'src']
       .flatMap((dir) => sourceFiles(join(root, dir)))
       .filter((file) => !file.endsWith(join('utils', 'typography.ts')))
+      // Android widget layouts run in the widget's own runtime: they can't import Type, and
+      // Glance takes the size from Text's style (the iOS ones use the font() modifier).
+      .filter((file) => !/widgets\/\w+\.android\.tsx$/.test(file))
       .flatMap((file) =>
         readFileSync(file, 'utf8')
           .split('\n')
