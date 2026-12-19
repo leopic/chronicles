@@ -65,6 +65,15 @@ module.exports = tseslint.config(
     },
   },
   {
+    // Local config plugins: CommonJS, as app.config.js loads them with require.
+    files: ['plugins/**/*.js'],
+    languageOptions: {
+      sourceType: 'commonjs',
+      globals: { require: 'readonly', module: 'writable' },
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     ignores: [
       'node_modules/',
       '.expo/',

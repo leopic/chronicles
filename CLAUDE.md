@@ -145,6 +145,16 @@ ESLint (`i18next/no-literal-string`) fails on copy written straight into JSX, as
 
 Use `useChronicleColors()` for every color value — never hardcode hex. The hook reads the active color scheme (light/dark) and returns the Chronicle palette. Text styles start from `Type` in `src/utils/typography.ts`. Layout uses React Native `StyleSheet`.
 
+### Home screen widgets
+
+"On this day" and "Concert count" (`src/widgets/`, expo-widgets). The app builds their props
+(strings translated, colors picked) and hands them over; the widget runtime can't read the
+database or i18n, and only the `'widget'` function's own body runs there. iOS gets a timeline
+(SwiftUI layouts, `*.tsx`); Android gets one snapshot of every entry and its Glance layout
+(`*.android.tsx`) picks today's by the clock. Android doesn't tell the widget its size (one layout
+for every size) and redraws it hourly (`plugins/withWidgetRefresh.js`, listed before
+expo-widgets). Layout changes ship by OTA: the app hands the widget its layout on launch.
+
 ### App icon
 
 iOS uses an Icon Composer document, `assets/AppIcon.icon` (`ios.icon`), so it has light, dark,

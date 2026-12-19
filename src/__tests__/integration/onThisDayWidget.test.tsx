@@ -157,12 +157,26 @@ describe('the app', () => {
   });
 
   // Android widgets have no timeline (expo-widgets is iOS only here).
-  it('leaves the widget alone on Android', async () => {
+  // Android widgets have no timeline: the app gives every day at once, unrotated (the layout
+  // steps through a day's concerts by itself), each from its midnight.
+  it('gives the Android widget every day in one snapshot', async () => {
+    const updateSnapshot = OnThisDayWidget.updateSnapshot as jest.Mock;
+    updateSnapshot.mockClear();
     const platform = jest.replaceProperty(Platform, 'OS', 'android');
     try {
       await launchApp();
       await findScreen('dashboard-screen');
+      await waitFor(() => expect(updateSnapshot).toHaveBeenCalled());
       expect(updateTimeline).not.toHaveBeenCalled();
+      const snapshot = updateSnapshot.mock.lastCall?.[0];
+      expect(snapshot.page).toBe(0);
+      expect(snapshot.entries).toHaveLength(TIMELINE_DAYS);
+      const first = new Date(snapshot.entries[0].start);
+      expect([first.getHours(), first.getMinutes()]).toEqual([0, 0]);
+      expect(snapshot.entries[1].start - snapshot.entries[0].start).toBeGreaterThanOrEqual(
+        23 * 60 * 60 * 1000,
+      );
+      expect(snapshot.entries[0].props.page).toBe(0);
     } finally {
       platform.restore();
     }
