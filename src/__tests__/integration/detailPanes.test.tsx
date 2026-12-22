@@ -1,5 +1,5 @@
 import { BackHandler } from 'react-native';
-import { act, fireEvent } from 'expo-router/testing-library';
+import { act, fireEvent, screen, waitFor } from 'expo-router/testing-library';
 import { seedDatabase } from '../../../test/database';
 import { findScreen, launchApp, layOutLists, openTab } from '../../../test/screen';
 
@@ -70,6 +70,8 @@ it("lists a venue's concerts in the pane, older year group included", async () =
 
 // #406: a concert in an artist or venue pane opens in that pane, so the list on the left stays.
 describe('a concert opened from a pane', () => {
+  afterEach(() => jest.restoreAllMocks());
+
   const madisonSquareGarden =
     'Mar 15, 2024, Madison Square Garden, New York, United States, In Rainbows Tour';
 
@@ -112,27 +114,50 @@ describe('a concert opened from a pane', () => {
     expect(await artists.findByText('The New Abnormal Tour')).toBeOnTheScreen();
   });
 
-  // Android's Back closes the setlist first, as when it was its own screen.
-  it('closes the setlist on Android Back', async () => {
-    const back = jest.spyOn(BackHandler, 'addEventListener');
+  // Android's Back closes the setlist first, as when it was its own screen, and only while a
+  // setlist is open on the tab that shows. Counts the Back handlers in place at each step.
+  it('closes the setlist on Android Back, and takes Back only while it is open', async () => {
+    type Handler = Parameters<typeof BackHandler.addEventListener>[1];
+    const live = new Set<Handler>();
+    const add = BackHandler.addEventListener.bind(BackHandler);
+    jest.spyOn(BackHandler, 'addEventListener').mockImplementation((event, handler) => {
+      const subscription = add(event, handler);
+      if (event !== 'hardwareBackPress') return subscription;
+      live.add(handler);
+      return {
+        remove: () => {
+          live.delete(handler);
+          subscription.remove();
+        },
+      };
+    });
+
     await openTab('(artists)');
     const artists = await findScreen('artists-screen');
     await fireEvent.press(artists.getByTestId('artist-artist-1'));
     await layOutLists();
+    expect(live.size).toBe(0);
+
     await fireEvent.press(await artists.findByRole('button', { name: madisonSquareGarden }));
     expect(await artists.findByText('15 Step')).toBeOnTheScreen();
+    expect(live.size).toBe(1);
 
-    const handlers = back.mock.calls
-      .filter(([event]) => event === 'hardwareBackPress')
-      .map(([, handler]) => handler);
-    expect(handlers.length).toBeGreaterThan(0);
+    // The recognition sheet on top: Back is the sheet's.
+    await fireEvent.press(artists.getByLabelText('Show recognition for this concert'));
+    await screen.findByTestId('recognition-sheet');
+    expect(live.size).toBe(0);
+    await fireEvent.press(screen.getByTestId('recognition-done-button'));
+    await waitFor(() => expect(screen.queryByTestId('recognition-sheet')).not.toBeOnTheScreen());
+    expect(await artists.findByText('15 Step')).toBeOnTheScreen();
+    expect(live.size).toBe(1);
+
     let handled = false;
     await act(async () => {
-      handled = (handlers[handlers.length - 1] as () => boolean | null | undefined)() === true;
+      handled = [...live][0]({} as never) === true;
     });
     expect(handled).toBe(true);
     expect(artists.queryByText('15 Step')).not.toBeOnTheScreen();
-    back.mockRestore();
+    expect(live.size).toBe(0);
   });
 
   it('starts a newly picked venue on its concerts, not on the open setlist', async () => {
