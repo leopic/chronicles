@@ -169,7 +169,8 @@ export default function VenuesScreen() {
         <View style={styles.masterDetail}>
           <View style={[styles.sidebar, { width: sidebarWidth }]}>{venueList}</View>
           <View style={styles.detailPane}>
-            <VenueDetailPane venue={selectedVenue} />
+            {/* A new venue starts on its concerts, not on a setlist opened for the last one. */}
+            <VenueDetailPane key={selectedVenue?.id} venue={selectedVenue} />
           </View>
         </View>
       </SafeAreaView>

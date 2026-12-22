@@ -66,3 +66,58 @@ it("lists a venue's concerts in the pane, older year group included", async () =
     '2024',
   ]);
 });
+
+// #406: a concert in an artist or venue pane opens in that pane, so the list on the left stays.
+describe('a concert opened from a pane', () => {
+  const madisonSquareGarden =
+    'Mar 15, 2024, Madison Square Garden, New York, United States, In Rainbows Tour';
+
+  it('shows the setlist in the artist pane and goes back to its concerts', async () => {
+    await openTab('(artists)');
+    const artists = await findScreen('artists-screen');
+    await fireEvent.press(artists.getByTestId('artist-artist-1'));
+    await layOutLists();
+    await fireEvent.press(await artists.findByRole('button', { name: madisonSquareGarden }));
+
+    // set-1's main set opens with "15 Step"; the artist list is still there next to it.
+    expect(await artists.findByText('15 Step')).toBeOnTheScreen();
+    expect(artists.getByTestId('pane-setlist')).toBeOnTheScreen();
+    expect(artists.getByTestId('artist-artist-2')).toBeOnTheScreen();
+    // VoiceOver skips the concerts under the setlist.
+    expect(artists.queryByRole('button', { name: madisonSquareGarden })).not.toBeOnTheScreen();
+
+    await fireEvent.press(artists.getByLabelText('Go back'));
+    expect(artists.queryByText('15 Step')).not.toBeOnTheScreen();
+    expect(artists.getByRole('button', { name: madisonSquareGarden })).toBeOnTheScreen();
+  });
+
+  it('starts a newly picked artist on its concerts, not on the open setlist', async () => {
+    await openTab('(artists)');
+    const artists = await findScreen('artists-screen');
+    await fireEvent.press(artists.getByTestId('artist-artist-1'));
+    await layOutLists();
+    await fireEvent.press(await artists.findByRole('button', { name: madisonSquareGarden }));
+    expect(await artists.findByText('15 Step')).toBeOnTheScreen();
+
+    await fireEvent.press(artists.getByTestId('artist-artist-2'));
+    await layOutLists();
+    expect(artists.queryByTestId('pane-setlist')).not.toBeOnTheScreen();
+    expect(await artists.findByText('The New Abnormal Tour')).toBeOnTheScreen();
+  });
+
+  it('shows the setlist in the venue pane and goes back to its concerts', async () => {
+    await openTab('(venues)');
+    const venues = await findScreen('venues-screen');
+    await fireEvent.press(venues.getByTestId('venue-venue-2'));
+    await layOutLists();
+    // Columbiahalle's Kraftwerk show (set-6) opens with "Autobahn".
+    await fireEvent.press(await venues.findByRole('button', { name: /Kraftwerk/ }));
+
+    expect(await venues.findByText('Autobahn')).toBeOnTheScreen();
+    expect(venues.getByTestId('venue-venue-1')).toBeOnTheScreen();
+
+    await fireEvent.press(venues.getByLabelText('Go back'));
+    expect(venues.queryByText('Autobahn')).not.toBeOnTheScreen();
+    expect(venues.getByRole('button', { name: /Kraftwerk/ })).toBeOnTheScreen();
+  });
+});
