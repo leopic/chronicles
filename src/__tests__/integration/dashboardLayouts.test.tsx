@@ -148,6 +148,39 @@ describe('tablet layout', () => {
     expect(screen.getByText(formatDate('15-03-2024'))).toBeOnTheScreen();
     expect(screen.getAllByText('Radiohead')).toHaveLength(2);
   });
+
+  // #406: a concert opens in the panel, next to the year grid, not on its own screen.
+  const kraftwerk = `Kraftwerk, Columbiahalle · ${formatDate('14-02-2025')}`;
+
+  it('opens a show in the panel and goes back to the year', async () => {
+    await fireEvent.press(await screen.findByLabelText(kraftwerk));
+
+    // set-6 opens with "Autobahn"; the year grid is still there.
+    expect(await screen.findByText('Autobahn')).toBeOnTheScreen();
+    expect(screen.getByTestId('pane-setlist')).toBeOnTheScreen();
+    expect(screen.getByLabelText('2024, 4 shows')).toBeOnTheScreen();
+    expect(screen).toHaveSegments(['(tabs)', '(home)']);
+
+    await fireEvent.press(screen.getByLabelText('Go back'));
+    expect(screen.queryByText('Autobahn')).not.toBeOnTheScreen();
+    expect(screen.getByLabelText(kraftwerk)).toBeOnTheScreen();
+  });
+
+  it('opens a highlight in the panel too', async () => {
+    // The Strokes, the year's most recent show (set-8), opens with "Someday".
+    await fireEvent.press(await screen.findByLabelText(`The Strokes, ${formatDate('10-05-2025')}`));
+    expect(await screen.findByText('Someday')).toBeOnTheScreen();
+    expect(screen.getByTestId('pane-setlist')).toBeOnTheScreen();
+  });
+
+  it('shows the picked year again, not the open show', async () => {
+    await fireEvent.press(await screen.findByLabelText(kraftwerk));
+    expect(await screen.findByText('Autobahn')).toBeOnTheScreen();
+
+    await fireEvent.press(screen.getByLabelText('2024, 4 shows'));
+    expect(screen.queryByTestId('pane-setlist')).not.toBeOnTheScreen();
+    expect(await screen.findAllByText('2024')).toHaveLength(2);
+  });
 });
 
 describe('the large title', () => {
