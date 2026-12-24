@@ -1100,6 +1100,19 @@ describe('e2e.yml', () => {
     expect(download?.with?.name).toBe('chronicles-app');
   });
 
+  // Built with an Xcode 26 SDK the app runs in an iPhone-sized box on the open iPhone Duo (#408),
+  // so both jobs use Xcode 27.2, as on the Mac, and the simulator runs iOS 27.2.
+  it('builds and tests with Xcode 27.2 on the standard Xcode 27 runner', () => {
+    const { build, maestro } = e2e.jobs;
+    expect(build['runs-on']).toBe('xcode-27');
+    expect(maestro['runs-on']).toBe('xcode-27');
+    expect((e2e as { env?: Record<string, unknown> }).env?.DEVELOPER_DIR).toBe(
+      '/Applications/Xcode_27.2.app/Contents/Developer',
+    );
+    const boot = maestro.steps.find((s) => s.name === 'Boot simulator and install app');
+    expect(boot?.run).toContain('com.apple.CoreSimulator.SimRuntime.iOS-27-2');
+  });
+
   // A hit must run the same JS a miss would: Xcode bundles unminified with Hermes on, then
   // compiles to bytecode (react-native-xcode.sh).
   it('swaps in JS bundled as the Xcode build phase does', () => {

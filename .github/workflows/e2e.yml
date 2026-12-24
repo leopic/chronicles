@@ -44,13 +44,16 @@ env:
   SETLISTFM_API_KEY: e2e-placeholder
   # Tags the run's EAS Observe events, so CI errors stay apart from real ones.
   EXPO_PUBLIC_OBSERVE_ENVIRONMENT: e2e
+  # Xcode 27.2, as on the Mac. Built with an Xcode 26 SDK the app runs in an iPhone-sized box
+  # on the open iPhone Duo (#408). The xcode-27 image defaults to 27.1.
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
 jobs:
   build:
     name: Build the app (iOS)
-    # Standard arm64 runner: free on public repos. Do not switch to
-    # macos-26-xlarge or another larger runner — those are billed even here.
-    runs-on: macos-26
+    # Standard arm64 runner with Xcode 27: free on public repos. Do not switch to
+    # xcode-27-xlarge or another larger runner — those are billed even here.
+    runs-on: xcode-27
     # Caps the cost of a hung build. A full build usually takes ~22 min, but a slow runner
     # took 41 (2026-12-06).
     timeout-minutes: 60
@@ -193,8 +196,9 @@ jobs:
     name: Run Maestro flows (iOS)
     needs: build
     if: inputs.warm-cache-only != true
-    # A fresh runner, not the one that built: see the note at the top.
-    runs-on: macos-26
+    # A fresh runner, not the one that built: see the note at the top. The same image as the
+    # build, so the simulator runs the iOS the app was built for.
+    runs-on: xcode-27
     # Caps the cost of a hung simulator.
     timeout-minutes: 30
 
@@ -230,7 +234,7 @@ jobs:
 
       - name: Boot simulator and install app
         run: |
-          UDID=$(xcrun simctl create e2e "iPhone 16 Pro")
+          UDID=$(xcrun simctl create e2e "iPhone 17" com.apple.CoreSimulator.SimRuntime.iOS-27-2)
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" e2e-build/Chronicles.app

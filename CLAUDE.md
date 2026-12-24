@@ -182,7 +182,9 @@ these. On such a PR the Checks workflow runs E2E by itself, as the
 changes: `.maestro/` for both, `e2e.yml` for iOS, `e2e-android.yml` and the bundle swap for
 Android. The E2E checks aren't required: a
 flaky run doesn't block merging, so read them before you merge. E2E builds and tests on two runners, because Maestro's
-driver failed far more often on the runner that had just built the app.
+driver failed far more often on the runner that had just built the app. iOS E2E uses Xcode 27.2 on the `xcode-27` runner,
+as the Mac does: built with an Xcode 26 SDK, the app runs in an iPhone-sized box on the open
+iPhone Duo (#408).
 
 - Locally: `yarn test:e2e` needs a booted simulator with the app installed and launched
   once (it seeds the app's database, so use a dedicated simulator, not one with real data).
