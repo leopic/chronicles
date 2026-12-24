@@ -200,6 +200,18 @@ it('says "around this date" in the iPad top bar too', async () => {
   expect(screen.getByText('2 YRS AGO THIS WEEK')).toBeOnTheScreen();
 });
 
+// #406: the top bar's card opens the show in the year panel too, not on its own screen.
+it('opens the iPad top bar card in the year panel', async () => {
+  jest.setSystemTime(new Date(2026, 2, 16));
+  mockIsTablet = true;
+  await launchApp();
+  await fireEvent.press(await screen.findByLabelText('2 years ago this week: Radiohead'));
+  // Radiohead's set-1 opens with "15 Step".
+  expect(await screen.findByText('15 Step')).toBeOnTheScreen();
+  expect(screen.getByTestId('pane-setlist')).toBeOnTheScreen();
+  expect(screen).toHaveSegments(['(tabs)', '(home)']);
+});
+
 // The year panel also finds this year's shows, which the card leaves out (they are not in a past
 // year): one two days ago shows as "also around this date".
 it('says "also around this date" on the iPad year panel for a show a few days off', async () => {
