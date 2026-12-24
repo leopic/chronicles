@@ -16,6 +16,8 @@ import DashboardToolbar from '@/components/dashboard/DashboardToolbar';
 import { useLargeTitleOptions } from '@/utils/largeTitle';
 import { Space } from '@/utils/spacing';
 import TabletDetailPanel from '@/components/dashboard/TabletDetailPanel';
+import PaneWithSetlist from '@/components/panes/PaneWithSetlist';
+import { OpenConcertInPanel } from '@/components/dashboard/useOpenConcert';
 import TabletTopBar from '@/components/dashboard/TabletTopBar';
 import TabletYearGrid from '@/components/dashboard/TabletYearGrid';
 import { YearTimeline } from '@/components/dashboard/YearSection';
@@ -76,6 +78,8 @@ export default function DashboardScreen() {
       flex: 1,
       flexDirection: 'row',
     },
+    // The detail panel takes half the row, next to the year grid, as it did on its own.
+    tabletPanel: { flex: 1 },
   });
 
   const { lastSyncTimestamp, notifySyncComplete } = useSyncContext();
@@ -92,6 +96,8 @@ export default function DashboardScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const usernameRef = useRef('');
   const [selectedYear, setSelectedYear] = useState<string | null>(null);
+  // Wide layout: the concert the detail panel shows instead of the year (#406).
+  const [panelConcertId, setPanelConcertId] = useState<string | null>(null);
   const showOnThisDayCard = useShowOnThisDayCard();
 
   // `isCancelled` lets an effect drop a stale result once its cleanup has run.
@@ -199,6 +205,7 @@ export default function DashboardScreen() {
 
   const selectYear = (year: string) => {
     setSelectedYear(year);
+    setPanelConcertId(null);
   };
 
   if (loading) {
@@ -268,7 +275,7 @@ export default function DashboardScreen() {
     >
       {isTablet ? (
         /* ── Tablet layout ──────────────────────────────────────────────────── */
-        <>
+        <OpenConcertInPanel.Provider value={setPanelConcertId}>
           {noLargeTitle}
           {/* Two-section top bar */}
           {/* The iPad's top bar has room for one card: the most recent match. */}
@@ -286,19 +293,23 @@ export default function DashboardScreen() {
               refreshing={refreshing}
               onRefresh={onRefresh}
             />
-            {/* Right: year detail panel */}
-            <TabletDetailPanel
-              yearStr={selectedYearStr}
-              stats={stats}
-              onThisDay={onThisDay}
-              panelOnThisDay={panelOnThisDay}
-              yearConcerts={yearConcerts}
-              summary={summaryByYear[selectedYearStr]}
-              monthly={monthlyByYear[selectedYearStr]}
-              yearMilestones={milestonesByYear[selectedYearStr] ?? []}
-            />
+            {/* Right: year detail panel, or the concert opened from it */}
+            <View style={styles.tabletPanel}>
+              <PaneWithSetlist concertId={panelConcertId} onBack={() => setPanelConcertId(null)}>
+                <TabletDetailPanel
+                  yearStr={selectedYearStr}
+                  stats={stats}
+                  onThisDay={onThisDay}
+                  panelOnThisDay={panelOnThisDay}
+                  yearConcerts={yearConcerts}
+                  summary={summaryByYear[selectedYearStr]}
+                  monthly={monthlyByYear[selectedYearStr]}
+                  yearMilestones={milestonesByYear[selectedYearStr] ?? []}
+                />
+              </PaneWithSetlist>
+            </View>
           </View>
-        </>
+        </OpenConcertInPanel.Provider>
       ) : (
         /* ── Phone layout ────────────────────────────────────────────────────── */
         <>
