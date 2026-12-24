@@ -1,4 +1,4 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useEffectEvent, type ReactNode } from 'react';
 import { BackHandler, StyleSheet, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import SetlistDetailPane from '@/components/panes/SetlistDetailPane';
@@ -20,14 +20,16 @@ export default function PaneWithSetlist({ concertId, onBack, children }: Props) 
   // Android's Back closes the setlist first, as it did when the setlist was its own screen. Only
   // while this tab shows: the other tabs stay mounted.
   const isFocused = useIsFocused();
+  // The panes pass a new onBack on each render; the handler stays in place and calls the latest.
+  const closeSetlist = useEffectEvent(onBack);
   useEffect(() => {
     if (!covered || !isFocused) return;
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      onBack();
+      closeSetlist();
       return true;
     });
     return () => subscription.remove();
-  }, [covered, isFocused, onBack]);
+  }, [covered, isFocused]);
   return (
     <View style={styles.fill}>
       <View
