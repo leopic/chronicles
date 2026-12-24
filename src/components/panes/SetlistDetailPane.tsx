@@ -9,9 +9,11 @@ import { useTranslation } from 'react-i18next';
 
 interface Props {
   concertId: string | null;
+  /** Shows the setlist's back button, for a pane that opened it from its own list. */
+  onBack?: () => void;
 }
 
-export default function SetlistDetailPane({ concertId }: Props) {
+export default function SetlistDetailPane({ concertId, onBack }: Props) {
   const { t } = useTranslation();
   const colors = useChronicleColors();
   const [setlist, setSetlist] = useState<SetlistWithDetails | null>(null);
@@ -72,7 +74,7 @@ export default function SetlistDetailPane({ concertId }: Props) {
   // Setlist uses TabScrollView internally — wrap in a plain View so it fills the pane
   return (
     <View style={styles.container}>
-      <Setlist setlist={setlist} sets={sets} />
+      <Setlist setlist={setlist} sets={sets} onBackPress={onBack} />
     </View>
   );
 }

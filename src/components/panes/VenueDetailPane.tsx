@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { LegendList } from '@legendapp/list/react-native';
-import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { dbOperations } from '@/database/operations';
 import type { SetlistWithDetails } from '@/types/database';
@@ -13,6 +12,7 @@ import { RIVER_DOT_TOP } from '@/components/river';
 import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { Chevron } from '@/components/ui';
+import PaneWithSetlist from '@/components/panes/PaneWithSetlist';
 
 interface YearGroup {
   year: string;
@@ -37,7 +37,8 @@ interface Props {
 
 export default function VenueDetailPane({ venue }: Props) {
   const colors = useChronicleColors();
-  const router = useRouter();
+  // The setlist a row opened, shown in this pane (PaneWithSetlist).
+  const [openConcertId, setOpenConcertId] = useState<string | null>(null);
   const { t } = useTranslation();
 
   const [concerts, setConcerts] = useState<SetlistWithDetails[]>([]);
@@ -179,79 +180,81 @@ export default function VenueDetailPane({ venue }: Props) {
   const venueLocation = formatPlace(venue.cityName, venue.countryName);
 
   return (
-    <View style={styles.container}>
-      {/* Venue header */}
-      <View style={styles.header}>
-        <Text style={styles.headerTitle}>{venue.name}</Text>
-        {venueLocation ? <Text style={styles.headerLocation}>{venueLocation}</Text> : null}
-        {!loading && <Text style={styles.headerSubtitle}>{subtitle}</Text>}
-      </View>
+    <PaneWithSetlist concertId={openConcertId} onBack={() => setOpenConcertId(null)}>
+      <View style={styles.container}>
+        {/* Venue header */}
+        <View style={styles.header}>
+          <Text style={styles.headerTitle}>{venue.name}</Text>
+          {venueLocation ? <Text style={styles.headerLocation}>{venueLocation}</Text> : null}
+          {!loading && <Text style={styles.headerSubtitle}>{subtitle}</Text>}
+        </View>
 
-      {/* Timeline river */}
-      <LegendList
-        // Rows read the screen's styles, and a list redraws a row only when
-        // its data or extraData changes: without this a theme switch keeps
-        // the old text colors.
-        extraData={colors}
-        style={{ flex: 1 }}
-        data={timelineRows}
-        keyExtractor={(row) => row.key}
-        renderItem={({ item: row }) => {
-          if (row.kind === 'year') {
+        {/* Timeline river */}
+        <LegendList
+          // Rows read the screen's styles, and a list redraws a row only when
+          // its data or extraData changes: without this a theme switch keeps
+          // the old text colors.
+          extraData={colors}
+          style={{ flex: 1 }}
+          data={timelineRows}
+          keyExtractor={(row) => row.key}
+          renderItem={({ item: row }) => {
+            if (row.kind === 'year') {
+              return (
+                <View style={styles.yearSection}>
+                  <Text style={styles.yearGhost}>{row.year}</Text>
+                  <Text style={styles.yearSubLabel}>
+                    {t('common.concert', { count: row.count })}
+                  </Text>
+                </View>
+              );
+            }
+            const { concert, isFirst } = row;
+            const location = formatPlace(
+              concert.city?.name,
+              concert.city?.state,
+              concert.country?.name,
+            );
             return (
-              <View style={styles.yearSection}>
-                <Text style={styles.yearGhost}>{row.year}</Text>
-                <Text style={styles.yearSubLabel}>{t('common.concert', { count: row.count })}</Text>
+              <View style={styles.spineContainer}>
+                <Pressable
+                  style={({ pressed }) => [styles.riverEntry, { opacity: pressed ? 0.7 : 1 }]}
+                  onPress={() => setOpenConcertId(concert.id)}
+                  accessibilityRole="button"
+                  // The label sets what VoiceOver reads; the Chevron hides itself.
+                  accessibilityLabel={[
+                    formatDate(concert.eventDate ?? ''),
+                    concert.artist?.name ?? t('common.unknownArtist'),
+                    location,
+                    concert.tour?.name,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')}
+                >
+                  <View style={[styles.dot, isFirst && styles.dotActive]} />
+                  <View style={styles.entryRow}>
+                    <View style={styles.entryContent}>
+                      <Text style={styles.entryDate}>{formatDate(concert.eventDate ?? '')}</Text>
+                      <Text style={styles.entryPrimary}>
+                        {concert.artist?.name ?? t('common.unknownArtist')}
+                      </Text>
+                      {location ? <Text style={styles.entrySecondary}>{location}</Text> : null}
+                      {concert.tour?.name ? (
+                        <Text style={styles.entryTour}>{concert.tour.name}</Text>
+                      ) : null}
+                    </View>
+                    <Chevron style={styles.entryChevron} />
+                  </View>
+                </Pressable>
               </View>
             );
-          }
-          const { concert, isFirst } = row;
-          const location = formatPlace(
-            concert.city?.name,
-            concert.city?.state,
-            concert.country?.name,
-          );
-          return (
-            <View style={styles.spineContainer}>
-              <Pressable
-                style={({ pressed }) => [styles.riverEntry, { opacity: pressed ? 0.7 : 1 }]}
-                onPress={() =>
-                  router.push({ pathname: '/(venues)/[id]', params: { id: concert.id } })
-                }
-                accessibilityRole="button"
-                // The label sets what VoiceOver reads; the Chevron hides itself.
-                accessibilityLabel={[
-                  formatDate(concert.eventDate ?? ''),
-                  concert.artist?.name ?? t('common.unknownArtist'),
-                  location,
-                  concert.tour?.name,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-              >
-                <View style={[styles.dot, isFirst && styles.dotActive]} />
-                <View style={styles.entryRow}>
-                  <View style={styles.entryContent}>
-                    <Text style={styles.entryDate}>{formatDate(concert.eventDate ?? '')}</Text>
-                    <Text style={styles.entryPrimary}>
-                      {concert.artist?.name ?? t('common.unknownArtist')}
-                    </Text>
-                    {location ? <Text style={styles.entrySecondary}>{location}</Text> : null}
-                    {concert.tour?.name ? (
-                      <Text style={styles.entryTour}>{concert.tour.name}</Text>
-                    ) : null}
-                  </View>
-                  <Chevron style={styles.entryChevron} />
-                </View>
-              </Pressable>
-            </View>
-          );
-        }}
-        estimatedItemSize={90}
-        recycleItems={false}
-        ListFooterComponent={<View style={styles.bottomPad} />}
-        showsVerticalScrollIndicator={false}
-      />
-    </View>
+          }}
+          estimatedItemSize={90}
+          recycleItems={false}
+          ListFooterComponent={<View style={styles.bottomPad} />}
+          showsVerticalScrollIndicator={false}
+        />
+      </View>
+    </PaneWithSetlist>
   );
 }

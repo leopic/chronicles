@@ -11,6 +11,8 @@ import { seedDatabase } from '../../../test/database';
 jest.mock('expo-router', () => ({
   ...jest.requireActual('expo-router'),
   useRouter: () => ({ push: jest.fn() }),
+  // The artist pane is drawn here on its own, not in a screen: it reads whether its tab shows.
+  useIsFocused: () => true,
 }));
 
 beforeAll(seedDatabase);

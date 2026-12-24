@@ -266,7 +266,8 @@ export default function ArtistsScreen() {
             {letterIndex}
           </View>
           <View style={styles.detailPane}>
-            <ArtistDetailPane artistMbid={selectedArtistMbid} />
+            {/* A new artist starts on its concerts, not on a setlist opened for the last one. */}
+            <ArtistDetailPane key={selectedArtistMbid} artistMbid={selectedArtistMbid} />
           </View>
         </View>
       </SafeAreaView>
