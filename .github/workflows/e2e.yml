@@ -248,6 +248,18 @@ jobs:
           echo "::error title=App did not start::Its database never appeared; see this step's log."
           exit 1
 
+      # Maestro lists real devices through devicectl before every run. On a fresh macOS 27 runner
+      # devicectl once answered without a result, and Maestro crashed on that before any flow
+      # (#423): ask until it answers properly.
+      - name: Wait for devicectl
+        run: |
+          for _ in $(seq 1 24); do
+            xcrun devicectl --json-output "$RUNNER_TEMP/devicectl.json" list devices >/dev/null 2>&1 || true
+            grep -q '"result"' "$RUNNER_TEMP/devicectl.json" 2>/dev/null && exit 0
+            sleep 5
+          done
+          echo "::warning title=devicectl::No answer with a result after 2 minutes; Maestro may fail to list devices."
+
       # The script yarn test:e2e runs, called directly: this job has no node_modules.
       - name: Run the Maestro flows on seeded data
         run: |

@@ -1113,6 +1113,14 @@ describe('e2e.yml', () => {
     expect(boot?.run).toContain('com.apple.CoreSimulator.SimRuntime.iOS-27-2');
   });
 
+  // Maestro crashed listing devices when devicectl answered without a result (#423).
+  it('waits for devicectl to answer before Maestro runs', () => {
+    const names = e2e.jobs.maestro.steps.map((s) => s.name);
+    const wait = names.indexOf('Wait for devicectl');
+    expect(wait).toBeGreaterThan(-1);
+    expect(wait).toBeLessThan(names.indexOf('Run the Maestro flows on seeded data'));
+  });
+
   // A hit must run the same JS a miss would: Xcode bundles unminified with Hermes on, then
   // compiles to bytecode (react-native-xcode.sh).
   it('swaps in JS bundled as the Xcode build phase does', () => {
