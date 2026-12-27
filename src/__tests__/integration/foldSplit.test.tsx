@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react-native';
 import { Dimensions } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import { useTabletLayout } from '@/utils/tablet';
 
 // #407: on the open iPhone Duo held sideways, the split between list and detail sits on the fold.
@@ -8,15 +9,7 @@ jest.mock('../../../modules/fold-region', () => ({
   __esModule: true,
   default: { verticalFold: () => mockVerticalFold() },
 }));
-const mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
-jest.mock('react-native-safe-area-context', () => ({
-  ...jest.requireActual('react-native-safe-area-context'),
-  useSafeAreaInsets: () => mockInsets,
-}));
-beforeEach(() => {
-  mockVerticalFold.mockReset();
-  Object.assign(mockInsets, { right: 0, left: 0 });
-});
+beforeEach(() => mockVerticalFold.mockReset());
 
 // The open Duo sideways: 951 pt wide, the fold (margins included) around x = 475.
 const DUO_OPEN = { width: 951, height: 669, scale: 3, fontScale: 1 };
@@ -39,9 +32,13 @@ it('puts the split on the middle of the fold', async () => {
 // Turned the other way, the camera inset is on the left, and the split screens start after it.
 it('puts the split on the fold when the left safe area moves the screen', async () => {
   await setWindow(DUO_OPEN);
-  Object.assign(mockInsets, { left: 84 });
   mockVerticalFold.mockResolvedValue({ x: 455, width: 40 });
-  const { result } = await renderHook(() => useTabletLayout());
+  const insets = { top: 0, right: 0, bottom: 0, left: 84 };
+  const { result } = await renderHook(() => useTabletLayout(), {
+    wrapper: ({ children }) => (
+      <SafeAreaInsetsContext.Provider value={insets}>{children}</SafeAreaInsetsContext.Provider>
+    ),
+  });
   await act(async () => {});
   expect(result.current.sidebarWidth).toBe(475 - 84);
 });

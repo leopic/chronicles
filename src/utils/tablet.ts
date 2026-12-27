@@ -1,6 +1,6 @@
-import { useSyncExternalStore } from 'react';
+import { useContext, useSyncExternalStore } from 'react';
 import { Dimensions, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 import FoldRegion, { type Fold } from '../../modules/fold-region';
 
 const TABLET_BREAKPOINT = 768;
@@ -55,7 +55,8 @@ export function useTabletLayout() {
   const currentFold = useSyncExternalStore(subscribe, getFold);
   // The fold is in window points, but the split screens start after the left safe area: turned
   // the other way, the Duo's camera inset is on the left.
-  const { left: leftInset } = useSafeAreaInsets();
+  // Read from the context, not useSafeAreaInsets: that throws in a component drawn on its own.
+  const leftInset = useContext(SafeAreaInsetsContext)?.left ?? 0;
   const isTablet = width >= TABLET_BREAKPOINT;
   // On the open Duo the list takes the half left of the fold and the detail the other (#407),
   // so the fold doesn't cut through the detail. The iPad has no fold and keeps its sidebar.
