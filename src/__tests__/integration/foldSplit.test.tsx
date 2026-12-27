@@ -8,7 +8,15 @@ jest.mock('../../../modules/fold-region', () => ({
   __esModule: true,
   default: { verticalFold: () => mockVerticalFold() },
 }));
-beforeEach(() => mockVerticalFold.mockReset());
+const mockInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+jest.mock('react-native-safe-area-context', () => ({
+  ...jest.requireActual('react-native-safe-area-context'),
+  useSafeAreaInsets: () => mockInsets,
+}));
+beforeEach(() => {
+  mockVerticalFold.mockReset();
+  Object.assign(mockInsets, { right: 0, left: 0 });
+});
 
 // The open Duo sideways: 951 pt wide, the fold (margins included) around x = 475.
 const DUO_OPEN = { width: 951, height: 669, scale: 3, fontScale: 1 };
@@ -26,6 +34,16 @@ it('puts the split on the middle of the fold', async () => {
   const { result } = await renderHook(() => useTabletLayout());
   await act(async () => {});
   expect(result.current).toEqual({ isTablet: true, sidebarWidth: 475, splitAtFold: true });
+});
+
+// Turned the other way, the camera inset is on the left, and the split screens start after it.
+it('puts the split on the fold when the left safe area moves the screen', async () => {
+  await setWindow(DUO_OPEN);
+  Object.assign(mockInsets, { left: 84 });
+  mockVerticalFold.mockResolvedValue({ x: 455, width: 40 });
+  const { result } = await renderHook(() => useTabletLayout());
+  await act(async () => {});
+  expect(result.current.sidebarWidth).toBe(475 - 84);
 });
 
 it('keeps the 360 pt sidebar on a screen with no fold', async () => {

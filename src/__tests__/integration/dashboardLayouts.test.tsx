@@ -139,6 +139,9 @@ describe('tablet layout', () => {
       const atFold = await screen.findByTestId('dashboard-year-grid');
       expect(StyleSheet.flatten(atFold.props.style)).toMatchObject({ width: 475, flexGrow: 0 });
       expect(StyleSheet.flatten(atFold.props.style).flex).toBeUndefined();
+      // The top bar's divider sits on the fold too, over the grid's.
+      const title = screen.getByTestId('dashboard-top-bar-title');
+      expect(StyleSheet.flatten(title.props.style)).toMatchObject({ width: 475 });
     } finally {
       mockSplitAtFold = false;
     }

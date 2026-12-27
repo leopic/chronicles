@@ -14,8 +14,10 @@ public final class FoldRegionModule {
 
   @MainActor
   private static func readVerticalFold() -> Fold? {
-    // The iOS 27.1 SDK came with Xcode 27.1 and Swift 6.4: older SDKs don't know the API.
-    #if compiler(>=6.4)
+    // Only an SDK that has the API compiles it: CI's iOS E2E still builds with Xcode 26, and
+    // Xcode 27.0's Swift 6.4 comes with an SDK from before it. UIKit 9127.1 is the iOS 27.2 SDK's
+    // (checked); an iOS 27.1 SDK may be older and then builds without the fold.
+    #if canImport(UIKit, _version: 9127.1)
       guard #available(iOS 27.1, *) else { return nil }
       let window = UIApplication.shared.connectedScenes
         .compactMap { $0 as? UIWindowScene }
