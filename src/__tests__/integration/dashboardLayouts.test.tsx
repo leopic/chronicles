@@ -16,8 +16,14 @@ import { Radius } from '@/utils/radius';
 
 // Each test picks the layout; the mock reads the flag when the hook runs.
 let mockIsTablet = false;
+// The open iPhone Duo held sideways: its fold at x = 475 (#407).
+let mockSplitAtFold = false;
 jest.mock('@/utils/tablet', () => ({
-  useTabletLayout: () => ({ isTablet: mockIsTablet, sidebarWidth: 360 }),
+  useTabletLayout: () => ({
+    isTablet: mockIsTablet,
+    sidebarWidth: mockSplitAtFold ? 475 : 360,
+    splitAtFold: mockSplitAtFold,
+  }),
 }));
 
 beforeAll(seedDatabase);
@@ -120,6 +126,22 @@ describe('tablet layout', () => {
   beforeEach(async () => {
     mockIsTablet = true;
     await launchApp();
+  });
+
+  it('splits in halves, or at the fold of an open Duo', async () => {
+    const grid = await screen.findByTestId('dashboard-year-grid');
+    expect(StyleSheet.flatten(grid.props.style)).toMatchObject({ flex: 1 });
+    expect(StyleSheet.flatten(grid.props.style).width).toBeUndefined();
+
+    mockSplitAtFold = true;
+    try {
+      await launchApp();
+      const atFold = await screen.findByTestId('dashboard-year-grid');
+      expect(StyleSheet.flatten(atFold.props.style)).toMatchObject({ width: 475, flexGrow: 0 });
+      expect(StyleSheet.flatten(atFold.props.style).flex).toBeUndefined();
+    } finally {
+      mockSplitAtFold = false;
+    }
   });
 
   it('shows a tile per year and the newest year in the panel', async () => {

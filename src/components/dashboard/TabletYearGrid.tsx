@@ -8,6 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useTranslation } from 'react-i18next';
+import { useTabletLayout } from '@/utils/tablet';
 import { useChronicleColors } from '@/utils/colors';
 import { Type } from '@/utils/typography';
 import type { DashboardStats } from './types';
@@ -34,11 +35,14 @@ export default function TabletYearGrid({
   const colors = useChronicleColors();
   const { t } = useTranslation();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
+  // On the open Duo the grid ends at the fold, so the panel starts on the other side of it (#407).
+  const { sidebarWidth, splitAtFold } = useTabletLayout();
   const isLandscape = windowWidth > windowHeight;
   const styles = StyleSheet.create({
     // ── Year grid (left column) ───────────────────────────────────────────
     yearGridCol: {
-      flex: 1,
+      // A ScrollView grows by default (flexGrow 1): at the fold it must keep its width.
+      ...(splitAtFold ? { width: sidebarWidth, flexGrow: 0 } : { flex: 1 }),
       borderRightWidth: 1,
       borderRightColor: colors.border,
       backgroundColor: colors.background,
