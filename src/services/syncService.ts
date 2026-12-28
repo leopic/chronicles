@@ -137,6 +137,14 @@ export async function syncConcertData(
       // is caught up. Not when an older concert was added later (#428): it sits on a page further
       // back, so keep reading while the app holds fewer concerts than setlist.fm counts.
       const caughtUp = knownBefore + totalNewConcerts >= pageData.total;
+      // Caught up again: forget the short total, so an old one can't match a later total by chance.
+      if (
+        caughtUp &&
+        fullScanTotal !== null &&
+        (newOnThisPage === 0 || currentPage >= totalPages)
+      ) {
+        await dbOperations.upsertMetadata(FULL_SCAN_TOTAL_KEY, '');
+      }
       if (newOnThisPage === 0 && (caughtUp || pageData.total === fullScanTotal)) {
         break;
       }

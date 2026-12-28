@@ -159,6 +159,34 @@ describe('syncConcertData', () => {
         expect(apiInstance.getUserAttendedConcerts).toHaveBeenCalledTimes(1);
       });
 
+      it('saves nothing when a sync is caught up', async () => {
+        mockDbOps.getSetlistCount.mockResolvedValue(41);
+        mockDbOps.getMetadata.mockResolvedValue(null);
+        apiInstance.getUserAttendedConcerts.mockImplementation(pages(41));
+        processorInstance.importSetlistsFromResponse.mockResolvedValue(0);
+
+        await syncConcertData('leopic');
+
+        expect(mockDbOps.upsertMetadata).not.toHaveBeenCalledWith(
+          'fullScanTotal',
+          expect.anything(),
+        );
+      });
+
+      it('forgets the short total once the app is caught up again', async () => {
+        // The broken concert stores after all (an app fix): page 3 brings it in.
+        mockDbOps.getSetlistCount.mockResolvedValue(40);
+        mockDbOps.getMetadata.mockImplementation(async (key) =>
+          key === 'fullScanTotal' ? '41' : null,
+        );
+        apiInstance.getUserAttendedConcerts.mockImplementation(pages(41));
+        processorInstance.importSetlistsFromResponse.mockResolvedValue(0).mockResolvedValueOnce(1);
+
+        await syncConcertData('leopic');
+
+        expect(mockDbOps.upsertMetadata).toHaveBeenCalledWith('fullScanTotal', '');
+      });
+
       it('reads every page again once a concert is added', async () => {
         mockDbOps.getSetlistCount.mockResolvedValue(40);
         mockDbOps.getMetadata.mockImplementation(async (key) =>
