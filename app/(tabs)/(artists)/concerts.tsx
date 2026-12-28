@@ -254,6 +254,11 @@ export default function ArtistConcertsListScreen() {
   const concertHref = (concert: ConcertWithDetails): Href | undefined =>
     isTablet ? undefined : { pathname: '/(artists)/[id]', params: { id: concert.id } };
 
+  // Only a concert still in this list, and only next to it: the screen can take another artist or
+  // venue, a sync can drop the concert, and a phone has no pane.
+  const shownConcertId =
+    isTablet && concerts.some((c) => c.id === selectedConcertId) ? selectedConcertId : null;
+
   const yearGroups = ((): YearGroup[] => {
     const groups: { [year: string]: ConcertWithDetails[] } = {};
 
@@ -359,7 +364,7 @@ export default function ArtistConcertsListScreen() {
       testID="artist-concerts-screen"
     >
       {bar}
-      <ListWithSetlist split={isTablet} width={sidebarWidth} concertId={selectedConcertId}>
+      <ListWithSetlist split={isTablet} width={sidebarWidth} concertId={shownConcertId}>
         {tint && <ArtistGlow tint={tint} />}
         {showHero && <ArtistHero photoUrl={heroPhoto} bgColor={tint?.accent} />}
         {/* Inline header */}
@@ -417,12 +422,11 @@ export default function ArtistConcertsListScreen() {
                         <Pressable
                           style={({ pressed }) => [
                             styles.riverEntry,
-                            isTablet &&
-                              concert.id === selectedConcertId &&
-                              styles.riverEntrySelected,
+                            concert.id === shownConcertId && styles.riverEntrySelected,
                             { opacity: pressed ? 0.7 : 1 },
                           ]}
                           testID={`artist-concert-${concert.id}`}
+                          accessibilityState={{ selected: concert.id === shownConcertId }}
                           onPress={isTablet ? () => setSelectedConcertId(concert.id) : undefined}
                           accessibilityRole="button"
                           accessibilityLabel={`${concert.artistName}, ${concert.venueName}, ${formatDate(concert.eventDate ?? '')}`}

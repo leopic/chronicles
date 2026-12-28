@@ -244,6 +244,11 @@ export default function VenueConcertsListScreen() {
     });
   };
 
+  // Only a concert still in this list, and only next to it: the screen can take another artist or
+  // venue, a sync can drop the concert, and a phone has no pane.
+  const shownConcertId =
+    isTablet && concerts.some((c) => c.id === selectedConcertId) ? selectedConcertId : null;
+
   const yearGroups = ((): YearGroup[] => {
     const groups: { [year: string]: ConcertWithDetails[] } = {};
 
@@ -305,7 +310,7 @@ export default function VenueConcertsListScreen() {
       testID="venue-concerts-screen"
     >
       {bar}
-      <ListWithSetlist split={isTablet} width={sidebarWidth} concertId={selectedConcertId}>
+      <ListWithSetlist split={isTablet} width={sidebarWidth} concertId={shownConcertId}>
         {/* Inline header */}
         {!nativeHeader && (
           <View style={styles.inlineHeader}>
@@ -361,10 +366,11 @@ export default function VenueConcertsListScreen() {
                         key={concert.id}
                         style={({ pressed }) => [
                           styles.riverEntry,
-                          isTablet && concert.id === selectedConcertId && styles.riverEntrySelected,
+                          concert.id === shownConcertId && styles.riverEntrySelected,
                           { opacity: pressed ? 0.7 : 1 },
                         ]}
                         testID={`venue-concert-${concert.id}`}
+                        accessibilityState={{ selected: concert.id === shownConcertId }}
                         onPress={() => handleConcertPress(concert)}
                         accessibilityRole="button"
                         accessibilityLabel={`${concert.artistName}, ${formatDate(concert.eventDate ?? '')}`}

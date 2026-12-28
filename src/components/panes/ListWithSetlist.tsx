@@ -19,15 +19,21 @@ interface Props {
  */
 export default function ListWithSetlist({ split, width, concertId, children }: Props) {
   const colors = useChronicleColors();
-  if (!split) return children;
+  // The same views either way, so the list keeps its scroll spot (and the photo stays) when the
+  // window grows or shrinks, as when the Duo opens.
   return (
     <View style={styles.row}>
-      <View style={[styles.list, { width, borderRightColor: colors.border }]} testID="split-list">
+      <View
+        style={split ? [styles.list, { width, borderRightColor: colors.border }] : styles.fill}
+        testID={split ? 'split-list' : undefined}
+      >
         {children}
       </View>
-      <View style={styles.fill} testID="split-setlist">
-        <SetlistDetailPane concertId={concertId} />
-      </View>
+      {split && (
+        <View style={styles.fill} testID="split-setlist">
+          <SetlistDetailPane concertId={concertId} />
+        </View>
+      )}
     </View>
   );
 }
