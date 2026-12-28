@@ -9,6 +9,9 @@ import type { Setlist } from '@/types/api';
 const setlistApi = new SetlistApiService();
 const dataProcessor = new DataProcessor();
 
+// Metadata key for the total of the last sync that read every page and still came up short.
+const FULL_SCAN_TOTAL_KEY = 'fullScanTotal';
+
 export interface SyncResult {
   success: boolean;
   pagesProcessed: number;
@@ -80,6 +83,11 @@ export async function syncConcertData(
     let totalNewConcerts = 0;
     let totalPages = 0;
     let totalConcerts = 0;
+    // The concerts the app held before this sync, read before any page is stored.
+    const knownBefore = await dbOperations.getSetlistCount();
+    // setlist.fm's total when a sync last read every page and still came up short (a concert the
+    // app can't store). Until that total changes, reading every page again would find nothing.
+    const fullScanTotal = Number(await dbOperations.getMetadata(FULL_SCAN_TOTAL_KEY)) || null;
 
     // Accumulated state for quip generation
     const allSetlists: Setlist[] = [];
@@ -125,12 +133,27 @@ export async function syncConcertData(
       totalPagesProcessed++;
       totalNewConcerts += newOnThisPage;
 
-      if (newOnThisPage === 0) {
+      // setlist.fm lists concerts newest first, so a page with nothing new usually means the app
+      // is caught up. Not when an older concert was added later (#428): it sits on a page further
+      // back, so keep reading while the app holds fewer concerts than setlist.fm counts.
+      const caughtUp = knownBefore + totalNewConcerts >= pageData.total;
+      // Caught up again: forget the short total, so an old one can't match a later total by chance.
+      if (
+        caughtUp &&
+        fullScanTotal !== null &&
+        (newOnThisPage === 0 || currentPage >= totalPages)
+      ) {
+        await dbOperations.upsertMetadata(FULL_SCAN_TOTAL_KEY, '');
+      }
+      if (newOnThisPage === 0 && (caughtUp || pageData.total === fullScanTotal)) {
         break;
       }
 
       if (currentPage >= totalPages) {
         hasMorePages = false;
+        // Every page read and still short: remember the total, so the next syncs stop early again.
+        if (!caughtUp)
+          await dbOperations.upsertMetadata(FULL_SCAN_TOTAL_KEY, String(pageData.total));
       } else {
         currentPage++;
       }

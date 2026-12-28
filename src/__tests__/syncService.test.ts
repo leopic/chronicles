@@ -20,6 +20,7 @@ jest.mock('@/database/operations', () => ({
     upsertMetadata: jest.fn(),
     updateLastFetchedAt: jest.fn(),
     getArtistsWithoutImages: jest.fn().mockResolvedValue([]),
+    getSetlistCount: jest.fn(),
   },
 }));
 
@@ -53,6 +54,7 @@ const mockDbOps = dbOperations as jest.Mocked<typeof dbOperations>;
 beforeEach(() => {
   jest.clearAllMocks();
   mockDbOps.updateLastFetchedAt.mockResolvedValue(undefined);
+  mockDbOps.getSetlistCount.mockResolvedValue(0);
 });
 
 describe('syncConcertData', () => {
@@ -72,6 +74,7 @@ describe('syncConcertData', () => {
   });
 
   it('returns success with zero new concerts when already caught up', async () => {
+    mockDbOps.getSetlistCount.mockResolvedValue(1);
     apiInstance.getUserAttendedConcerts.mockResolvedValue({
       setlist: [{ id: 'a' }],
       total: 1,
@@ -84,6 +87,139 @@ describe('syncConcertData', () => {
 
     expect(result.success).toBe(true);
     expect(result.newConcerts).toBe(0);
+  });
+
+  // #428: setlist.fm lists concerts newest first, so an old concert added later sits on a page
+  // further back, behind pages with nothing new on them.
+  describe('a concert added in the past', () => {
+    const page = (n: number) => ({
+      setlist: [{ id: `p${n}` }],
+      total: 41,
+      itemsPerPage: 20,
+      page: n,
+    });
+
+    it('keeps reading pages while the app has fewer concerts than setlist.fm', async () => {
+      mockDbOps.getSetlistCount.mockResolvedValue(40);
+      apiInstance.getUserAttendedConcerts.mockImplementation(
+        async (_user, n) => page(n as number) as never,
+      );
+      // Pages 1 and 2 hold only known concerts; the 2018 one is on page 3.
+      processorInstance.importSetlistsFromResponse
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(0)
+        .mockResolvedValueOnce(1);
+
+      const result = await syncConcertData('leopic');
+
+      expect(result.newConcerts).toBe(1);
+      expect(apiInstance.getUserAttendedConcerts).toHaveBeenCalledTimes(3);
+      expect(apiInstance.getUserAttendedConcerts).toHaveBeenLastCalledWith('leopic', 3);
+    });
+
+    it('still stops at the first page with nothing new once the counts match', async () => {
+      mockDbOps.getSetlistCount.mockResolvedValue(41);
+      apiInstance.getUserAttendedConcerts.mockImplementation(
+        async (_user, n) => page(n as number) as never,
+      );
+      processorInstance.importSetlistsFromResponse.mockResolvedValue(0);
+
+      await syncConcertData('leopic');
+
+      expect(apiInstance.getUserAttendedConcerts).toHaveBeenCalledTimes(1);
+    });
+
+    // A concert the app can't store keeps it one short of setlist.fm for good.
+    describe('when one concert never stores', () => {
+      const pages = (total: number) => (_user: unknown, n: unknown) =>
+        Promise.resolve({ ...page(n as number), total } as never);
+
+      it('reads every page once, then remembers the total', async () => {
+        mockDbOps.getSetlistCount.mockResolvedValue(40);
+        mockDbOps.getMetadata.mockResolvedValue(null);
+        apiInstance.getUserAttendedConcerts.mockImplementation(pages(41));
+        processorInstance.importSetlistsFromResponse.mockResolvedValue(0);
+
+        await syncConcertData('leopic');
+
+        expect(apiInstance.getUserAttendedConcerts).toHaveBeenCalledTimes(3);
+        expect(mockDbOps.upsertMetadata).toHaveBeenCalledWith('fullScanTotal', '41');
+      });
+
+      it('stops early again while the total stays the same', async () => {
+        mockDbOps.getSetlistCount.mockResolvedValue(40);
+        mockDbOps.getMetadata.mockImplementation(async (key) =>
+          key === 'fullScanTotal' ? '41' : null,
+        );
+        apiInstance.getUserAttendedConcerts.mockImplementation(pages(41));
+        processorInstance.importSetlistsFromResponse.mockResolvedValue(0);
+
+        await syncConcertData('leopic');
+
+        expect(apiInstance.getUserAttendedConcerts).toHaveBeenCalledTimes(1);
+      });
+
+      it('saves nothing when a sync is caught up', async () => {
+        mockDbOps.getSetlistCount.mockResolvedValue(41);
+        mockDbOps.getMetadata.mockResolvedValue(null);
+        apiInstance.getUserAttendedConcerts.mockImplementation(pages(41));
+        processorInstance.importSetlistsFromResponse.mockResolvedValue(0);
+
+        await syncConcertData('leopic');
+
+        expect(mockDbOps.upsertMetadata).not.toHaveBeenCalledWith(
+          'fullScanTotal',
+          expect.anything(),
+        );
+      });
+
+      it('forgets the short total once the app is caught up again', async () => {
+        // The broken concert stores after all (an app fix): page 3 brings it in.
+        mockDbOps.getSetlistCount.mockResolvedValue(40);
+        mockDbOps.getMetadata.mockImplementation(async (key) =>
+          key === 'fullScanTotal' ? '41' : null,
+        );
+        apiInstance.getUserAttendedConcerts.mockImplementation(pages(41));
+        processorInstance.importSetlistsFromResponse.mockResolvedValue(0).mockResolvedValueOnce(1);
+
+        await syncConcertData('leopic');
+
+        expect(mockDbOps.upsertMetadata).toHaveBeenCalledWith('fullScanTotal', '');
+      });
+
+      it('reads every page again once a concert is added', async () => {
+        mockDbOps.getSetlistCount.mockResolvedValue(40);
+        mockDbOps.getMetadata.mockImplementation(async (key) =>
+          key === 'fullScanTotal' ? '41' : null,
+        );
+        apiInstance.getUserAttendedConcerts.mockImplementation(pages(42));
+        processorInstance.importSetlistsFromResponse
+          .mockResolvedValueOnce(0)
+          .mockResolvedValueOnce(0)
+          .mockResolvedValueOnce(1);
+
+        const result = await syncConcertData('leopic');
+
+        expect(result.newConcerts).toBe(1);
+        expect(apiInstance.getUserAttendedConcerts).toHaveBeenCalledTimes(3);
+      });
+    });
+
+    it('stops reading once the new concerts make up the difference', async () => {
+      mockDbOps.getSetlistCount.mockResolvedValue(39);
+      apiInstance.getUserAttendedConcerts.mockImplementation(
+        async (_user, n) => page(n as number) as never,
+      );
+      // Two new ones on page 1, then a page of known concerts: nothing left to find.
+      processorInstance.importSetlistsFromResponse
+        .mockResolvedValueOnce(2)
+        .mockResolvedValueOnce(0);
+
+      const result = await syncConcertData('leopic');
+
+      expect(result.newConcerts).toBe(2);
+      expect(apiInstance.getUserAttendedConcerts).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('returns failure with "User not found" when the API throws that error', async () => {
