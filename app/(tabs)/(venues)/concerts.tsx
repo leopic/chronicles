@@ -17,6 +17,7 @@ import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
+import ListWithSetlist, { usePickedConcert } from '@/components/panes/ListWithSetlist';
 
 interface ConcertWithDetails extends SetlistWithDetails {
   artistName: string;
@@ -112,6 +113,7 @@ export default function VenueConcertsListScreen() {
       paddingRight: Space.edge,
       position: 'relative',
     },
+    riverEntrySelected: { backgroundColor: colors.accentSoft },
     dot: {
       position: 'absolute',
       left: -26,
@@ -181,7 +183,7 @@ export default function VenueConcertsListScreen() {
 
   // Get venue parameter from navigation
   const venueId = params.venue as string;
-  const { isTablet } = useTabletLayout();
+  const { isTablet, sidebarWidth } = useTabletLayout();
   // Phone: the native bar and back button, like the list it opens from, with the name in the
   // page, where a long one can wrap. The iPad keeps its own header.
   const nativeHeader = !isTablet;
@@ -230,11 +232,18 @@ export default function VenueConcertsListScreen() {
   };
 
   const handleConcertPress = (concert: ConcertWithDetails) => {
+    if (isTablet) {
+      pick(concert.id);
+      return;
+    }
     router.push({
       pathname: '/(venues)/[id]',
       params: { id: concert.id },
     });
   };
+
+  // Wide screen: the setlist a row picked, shown next to the list (#406).
+  const { shownConcertId, pick } = usePickedConcert(venueId, concerts, isTablet);
 
   const yearGroups = ((): YearGroup[] => {
     const groups: { [year: string]: ConcertWithDetails[] } = {};
@@ -297,91 +306,100 @@ export default function VenueConcertsListScreen() {
       testID="venue-concerts-screen"
     >
       {bar}
-      {/* Inline header */}
-      {!nativeHeader && (
-        <View style={styles.inlineHeader}>
-          <View style={styles.backRow}>
-            <BackButton onPress={() => router.back()} />
-          </View>
-          {headerBody}
-        </View>
-      )}
-
-      {/* Concerts list */}
-      <TabScrollView
-        testID="venue-concerts-scroll"
-        style={styles.scrollView}
-        showsVerticalScrollIndicator={false}
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
-        onScroll={nativeHeader ? scrollTitle.onScroll : undefined}
-        scrollEventThrottle={16}
-      >
-        {nativeHeader && (
-          <>
-            {/* Room for the Android bar, which lies over the page (iOS insets the page itself). */}
-            <View style={{ height: scrollTitle.contentTop }} />
-            <View style={styles.pageHeader}>{headerBody}</View>
-          </>
-        )}
-        {concerts.length === 0 ? (
-          <View style={styles.emptyState}>
-            <Text style={styles.emptyStateText}>{t('venues.noConcertsFound')}</Text>
-          </View>
-        ) : (
-          yearGroups.map((yearGroup, yearIndex) => (
-            <View key={yearGroup.year} style={styles.yearSection}>
-              {/* Year ghost + count */}
-              <Text style={styles.yearGhost}>{yearGroup.year}</Text>
-              <Text style={styles.yearSubLabel}>
-                {t('common.concert', { count: yearGroup.concerts.length })}
-              </Text>
-
-              {/* Spine + concert entries */}
-              <View style={styles.spineContainer}>
-                {yearGroup.concerts.map((concert, concertIndex) => {
-                  const isFirstOfMostRecentYear = yearIndex === 0 && concertIndex === 0;
-                  const location = formatPlace(
-                    concert.cityName,
-                    concert.stateName,
-                    concert.countryName,
-                  );
-
-                  return (
-                    <Pressable
-                      key={concert.id}
-                      style={({ pressed }) => [styles.riverEntry, { opacity: pressed ? 0.7 : 1 }]}
-                      testID={`venue-concert-${concert.id}`}
-                      onPress={() => handleConcertPress(concert)}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${concert.artistName}, ${formatDate(concert.eventDate ?? '')}`}
-                    >
-                      {/* Timeline dot */}
-                      <View style={[styles.dot, isFirstOfMostRecentYear && styles.dotActive]} />
-
-                      <View style={styles.entryRow}>
-                        <View style={styles.entryContent}>
-                          <Text style={styles.entryDate}>
-                            {formatDate(concert.eventDate ?? '')}
-                          </Text>
-                          {/* Primary: artist name */}
-                          <Text style={styles.entryPrimary}>{concert.artistName}</Text>
-                          {/* Secondary: location */}
-                          {location ? <Text style={styles.entrySecondary}>{location}</Text> : null}
-                          {concert.tour?.name && (
-                            <Text style={styles.entryTour}>{concert.tour.name}</Text>
-                          )}
-                        </View>
-                        <Text style={styles.entryChevron}>›</Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
-              </View>
+      <ListWithSetlist split={isTablet} width={sidebarWidth} concertId={shownConcertId}>
+        {/* Inline header */}
+        {!nativeHeader && (
+          <View style={styles.inlineHeader}>
+            <View style={styles.backRow}>
+              <BackButton onPress={() => router.back()} />
             </View>
-          ))
+            {headerBody}
+          </View>
         )}
-      </TabScrollView>
+
+        {/* Concerts list */}
+        <TabScrollView
+          testID="venue-concerts-scroll"
+          style={styles.scrollView}
+          showsVerticalScrollIndicator={false}
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+          contentInsetAdjustmentBehavior={nativeHeader ? 'automatic' : undefined}
+          onScroll={nativeHeader ? scrollTitle.onScroll : undefined}
+          scrollEventThrottle={16}
+        >
+          {nativeHeader && (
+            <>
+              {/* Room for the Android bar, which lies over the page (iOS insets the page itself). */}
+              <View style={{ height: scrollTitle.contentTop }} />
+              <View style={styles.pageHeader}>{headerBody}</View>
+            </>
+          )}
+          {concerts.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyStateText}>{t('venues.noConcertsFound')}</Text>
+            </View>
+          ) : (
+            yearGroups.map((yearGroup, yearIndex) => (
+              <View key={yearGroup.year} style={styles.yearSection}>
+                {/* Year ghost + count */}
+                <Text style={styles.yearGhost}>{yearGroup.year}</Text>
+                <Text style={styles.yearSubLabel}>
+                  {t('common.concert', { count: yearGroup.concerts.length })}
+                </Text>
+
+                {/* Spine + concert entries */}
+                <View style={styles.spineContainer}>
+                  {yearGroup.concerts.map((concert, concertIndex) => {
+                    const isFirstOfMostRecentYear = yearIndex === 0 && concertIndex === 0;
+                    const location = formatPlace(
+                      concert.cityName,
+                      concert.stateName,
+                      concert.countryName,
+                    );
+
+                    return (
+                      <Pressable
+                        key={concert.id}
+                        style={({ pressed }) => [
+                          styles.riverEntry,
+                          concert.id === shownConcertId && styles.riverEntrySelected,
+                          { opacity: pressed ? 0.7 : 1 },
+                        ]}
+                        testID={`venue-concert-${concert.id}`}
+                        accessibilityState={{ selected: concert.id === shownConcertId }}
+                        onPress={() => handleConcertPress(concert)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${concert.artistName}, ${formatDate(concert.eventDate ?? '')}`}
+                      >
+                        {/* Timeline dot */}
+                        <View style={[styles.dot, isFirstOfMostRecentYear && styles.dotActive]} />
+
+                        <View style={styles.entryRow}>
+                          <View style={styles.entryContent}>
+                            <Text style={styles.entryDate}>
+                              {formatDate(concert.eventDate ?? '')}
+                            </Text>
+                            {/* Primary: artist name */}
+                            <Text style={styles.entryPrimary}>{concert.artistName}</Text>
+                            {/* Secondary: location */}
+                            {location ? (
+                              <Text style={styles.entrySecondary}>{location}</Text>
+                            ) : null}
+                            {concert.tour?.name && (
+                              <Text style={styles.entryTour}>{concert.tour.name}</Text>
+                            )}
+                          </View>
+                          <Text style={styles.entryChevron}>›</Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            ))
+          )}
+        </TabScrollView>
+      </ListWithSetlist>
     </SafeAreaView>
   );
 }
