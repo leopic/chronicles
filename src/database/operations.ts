@@ -813,6 +813,12 @@ export class DatabaseOperations {
     );
   }
 
+  // How many concerts the app holds, to compare with setlist.fm's total during a sync.
+  async getSetlistCount(): Promise<number> {
+    const row = await this.db.getFirstAsync<CountRow>('SELECT COUNT(*) as count FROM setlists');
+    return row?.count ?? 0;
+  }
+
   // Get statistics
   async getDatabaseCounts(): Promise<{
     totalSetlists: number;

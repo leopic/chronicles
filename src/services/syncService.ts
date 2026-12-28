@@ -80,6 +80,8 @@ export async function syncConcertData(
     let totalNewConcerts = 0;
     let totalPages = 0;
     let totalConcerts = 0;
+    // The concerts the app held before this sync, read before any page is stored.
+    const knownBefore = await dbOperations.getSetlistCount();
 
     // Accumulated state for quip generation
     const allSetlists: Setlist[] = [];
@@ -125,7 +127,10 @@ export async function syncConcertData(
       totalPagesProcessed++;
       totalNewConcerts += newOnThisPage;
 
-      if (newOnThisPage === 0) {
+      // setlist.fm lists concerts newest first, so a page with nothing new usually means the app
+      // is caught up. Not when an older concert was added later (#428): it sits on a page further
+      // back, so keep reading while the app holds fewer concerts than setlist.fm counts.
+      if (newOnThisPage === 0 && knownBefore + totalNewConcerts >= pageData.total) {
         break;
       }
 
