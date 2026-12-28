@@ -5,10 +5,27 @@ import { findScreen, launchApp } from '../../../test/screen';
 
 // #406: an artist's or a venue's concerts, pushed as their own screen (a concert row's menu, a
 // city's venues), keep their list on a wide screen and open the setlist next to it.
+// A store, so a test can change the width of a mounted screen (the Duo opening).
 let mockIsTablet = true;
-jest.mock('@/utils/tablet', () => ({
-  useTabletLayout: () => ({ isTablet: mockIsTablet, sidebarWidth: 360 }),
-}));
+const mockWidthListeners = new Set<() => void>();
+jest.mock('@/utils/tablet', () => {
+  const { useSyncExternalStore } = jest.requireActual('react');
+  const subscribe = (listener: () => void) => {
+    mockWidthListeners.add(listener);
+    return () => mockWidthListeners.delete(listener);
+  };
+  return {
+    useTabletLayout: () => ({
+      isTablet: useSyncExternalStore(subscribe, () => mockIsTablet),
+      sidebarWidth: 360,
+    }),
+  };
+});
+
+async function setWide(wide: boolean) {
+  mockIsTablet = wide;
+  await act(async () => mockWidthListeners.forEach((listener) => listener()));
+}
 
 beforeAll(seedDatabase);
 
@@ -77,6 +94,31 @@ it('forgets the picked concert when the screen takes another venue', async () =>
   const pane = (await findScreen('venue-concerts-screen')).getByTestId('split-setlist');
   expect(await within(pane).findByText('Select a concert')).toBeOnTheScreen();
   expect(within(pane).queryByText('15 Step')).not.toBeOnTheScreen();
+});
+
+it('forgets the picked concert when the screen takes another artist', async () => {
+  const list = await openPushed('/(artists)/concerts', 'artist-1');
+  await fireEvent.press(list.getByTestId('artist-concert-set-1'));
+  expect(await within(list.getByTestId('split-setlist')).findByText('15 Step')).toBeOnTheScreen();
+
+  await act(async () => router.setParams({ artist: 'artist-2' }));
+
+  const pane = (await findScreen('artist-concerts-screen')).getByTestId('split-setlist');
+  expect(within(pane).queryByText('15 Step')).not.toBeOnTheScreen();
+  expect(await within(pane).findByText('Select a concert')).toBeOnTheScreen();
+});
+
+it('keeps the same list, scroll spot included, when the window narrows and grows', async () => {
+  const list = await openPushed('/(venues)/concerts', 'venue-1');
+  const scroll = list.getByTestId('venue-concerts-scroll');
+
+  await setWide(false);
+  expect(screen.queryByTestId('split-setlist')).not.toBeOnTheScreen();
+  expect(screen.getByTestId('venue-concerts-scroll')).toBe(scroll);
+
+  await setWide(true);
+  expect(screen.getByTestId('split-setlist')).toBeOnTheScreen();
+  expect(screen.getByTestId('venue-concerts-scroll')).toBe(scroll);
 });
 
 it("keeps the phone's artist list as it was: a row opens the setlist screen", async () => {
