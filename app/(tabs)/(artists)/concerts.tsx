@@ -21,7 +21,7 @@ import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
-import ListWithSetlist from '@/components/panes/ListWithSetlist';
+import ListWithSetlist, { usePickedConcert } from '@/components/panes/ListWithSetlist';
 import MapButton from '@/components/MapButton';
 import ArtistBar from '@/components/ArtistBar';
 import { useSyncContext } from '@/contexts/SyncContext';
@@ -211,8 +211,6 @@ export default function ArtistConcertsListScreen() {
   const showHero = !!heroPhoto || photoComing;
   const tinted = tint ? { color: tint.accent } : null;
   const { isTablet, sidebarWidth } = useTabletLayout();
-  // Wide screen: the setlist a row picked, shown next to the list (#406), and whose list it is.
-  const [picked, setPicked] = useState<{ owner: string; concertId: string } | null>(null);
   // Phone: the native bar and back button, like the list it opens from, with the name in the
   // page, where a long one can wrap. The iPad keeps its own header.
   const nativeHeader = !isTablet;
@@ -254,13 +252,8 @@ export default function ArtistConcertsListScreen() {
   const concertHref = (concert: ConcertWithDetails): Href | undefined =>
     isTablet ? undefined : { pathname: '/(artists)/[id]', params: { id: concert.id } };
 
-  // Only a concert of this list, and only next to it: the screen can take another artist or venue
-  // (its old concerts stay until the new ones load), a sync can drop the concert, and a phone has
-  // no pane.
-  const shownConcertId =
-    isTablet && picked?.owner === artistMbid && concerts.some((c) => c.id === picked.concertId)
-      ? picked.concertId
-      : null;
+  // Wide screen: the setlist a row picked, shown next to the list (#406).
+  const { shownConcertId, pick } = usePickedConcert(artistMbid, concerts, isTablet);
 
   const yearGroups = ((): YearGroup[] => {
     const groups: { [year: string]: ConcertWithDetails[] } = {};
@@ -430,11 +423,7 @@ export default function ArtistConcertsListScreen() {
                           ]}
                           testID={`artist-concert-${concert.id}`}
                           accessibilityState={{ selected: concert.id === shownConcertId }}
-                          onPress={
-                            isTablet
-                              ? () => setPicked({ owner: artistMbid, concertId: concert.id })
-                              : undefined
-                          }
+                          onPress={isTablet ? () => pick(concert.id) : undefined}
                           accessibilityRole="button"
                           accessibilityLabel={`${concert.artistName}, ${concert.venueName}, ${formatDate(concert.eventDate ?? '')}`}
                         >

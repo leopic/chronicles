@@ -17,7 +17,7 @@ import { Radius } from '@/utils/radius';
 import { formatPlace } from '@/utils/place';
 import { useScrollTitle } from '@/utils/scrollTitle';
 import { useTabletLayout } from '@/utils/tablet';
-import ListWithSetlist from '@/components/panes/ListWithSetlist';
+import ListWithSetlist, { usePickedConcert } from '@/components/panes/ListWithSetlist';
 
 interface ConcertWithDetails extends SetlistWithDetails {
   artistName: string;
@@ -184,8 +184,6 @@ export default function VenueConcertsListScreen() {
   // Get venue parameter from navigation
   const venueId = params.venue as string;
   const { isTablet, sidebarWidth } = useTabletLayout();
-  // Wide screen: the setlist a row picked, shown next to the list (#406), and whose list it is.
-  const [picked, setPicked] = useState<{ owner: string; concertId: string } | null>(null);
   // Phone: the native bar and back button, like the list it opens from, with the name in the
   // page, where a long one can wrap. The iPad keeps its own header.
   const nativeHeader = !isTablet;
@@ -235,7 +233,7 @@ export default function VenueConcertsListScreen() {
 
   const handleConcertPress = (concert: ConcertWithDetails) => {
     if (isTablet) {
-      setPicked({ owner: venueId, concertId: concert.id });
+      pick(concert.id);
       return;
     }
     router.push({
@@ -244,13 +242,8 @@ export default function VenueConcertsListScreen() {
     });
   };
 
-  // Only a concert of this list, and only next to it: the screen can take another artist or venue
-  // (its old concerts stay until the new ones load), a sync can drop the concert, and a phone has
-  // no pane.
-  const shownConcertId =
-    isTablet && picked?.owner === venueId && concerts.some((c) => c.id === picked.concertId)
-      ? picked.concertId
-      : null;
+  // Wide screen: the setlist a row picked, shown next to the list (#406).
+  const { shownConcertId, pick } = usePickedConcert(venueId, concerts, isTablet);
 
   const yearGroups = ((): YearGroup[] => {
     const groups: { [year: string]: ConcertWithDetails[] } = {};

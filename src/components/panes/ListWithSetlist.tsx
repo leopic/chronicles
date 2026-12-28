@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import SetlistDetailPane from '@/components/panes/SetlistDetailPane';
 import { useChronicleColors } from '@/utils/colors';
@@ -44,3 +44,18 @@ const styles = StyleSheet.create({
   list: { borderRightWidth: 1, overflow: 'hidden' },
   fill: { flex: 1 },
 });
+
+/**
+ * The concert a row picked for the pane, and whose list it is. Only a concert of this list shows,
+ * and only next to it: the screen can take another artist or venue (its old concerts stay until
+ * the new ones load), a sync can drop the concert, and a phone has no pane.
+ */
+export function usePickedConcert(owner: string, concerts: { id: string }[], split: boolean) {
+  const [picked, setPicked] = useState<{ owner: string; concertId: string } | null>(null);
+  const isShown =
+    split && picked?.owner === owner && concerts.some((c) => c.id === picked.concertId);
+  return {
+    shownConcertId: isShown ? picked.concertId : null,
+    pick: (concertId: string) => setPicked({ owner, concertId }),
+  };
+}
